@@ -1,0 +1,67 @@
+# Plan KNX instalacije za pametnu kuću.
+# Ovaj fajl opisuje prostorije i funkcije; ga_generator.py iz njega pravi
+# grupne adrese i fajlove za uvoz u ETS.
+#
+# Konvencija (3 nivoa, Glavna/Srednja/Pod):
+#   Glavna grupa  = funkcija (0 Svetla, 1 Roletne, 2 Grejanje, 3 Senzori, 4 Centralno)
+#   Srednja grupa = vrsta komande (uključi, status, dimuj, pozicija...)
+#   Podgrupa      = id_prostorije * 10 + redni_broj_uredjaja (0-9)
+#
+# Primer: prostorija id=1 (Dnevna soba), drugo svetlo -> 0/0/11 (uključi), 0/1/11 (status)
+#
+# Ograničenja: id prostorije 1-25, najviše 10 uređaja po vrsti u jednoj prostoriji.
+
+[projekat]
+naziv = "Kuća"
+izlaz = "out"          # folder u koji se upisuju generisani fajlovi
+
+[[prostorije]]
+id = 1
+naziv = "Dnevna soba"
+svetla = ["Plafon", "Zidne lampe"]     # on/off kanali
+dimeri = ["Trpezarija"]                 # dimovani kanali
+roletne = ["Prozor jug", "Terasa"]      # roletne / žaluzine
+grejanje = true                         # sobni termostat + ventil
+prisustvo = true                        # senzor prisustva sa lux senzorom
+kontakti = ["Vrata terase"]             # magnetni kontakti prozora/vrata
+
+[[prostorije]]
+id = 2
+naziv = "Kuhinja"
+svetla = ["Plafon", "Radna ploča"]
+roletne = ["Prozor"]
+grejanje = true
+prisustvo = true
+
+[[prostorije]]
+id = 3
+naziv = "Spavaća soba"
+dimeri = ["Plafon"]
+svetla = ["Noćna levo", "Noćna desno"]
+roletne = ["Prozor"]
+grejanje = true
+kontakti = ["Prozor"]
+
+[[prostorije]]
+id = 4
+naziv = "Kupatilo"
+svetla = ["Plafon", "Ogledalo"]
+grejanje = true
+prisustvo = true
+vlaznost = true                         # senzor vlažnosti (ventilacija)
+
+[[prostorije]]
+id = 5
+naziv = "Hodnik"
+svetla = ["Plafon"]
+prisustvo = true
+
+[[prostorije]]
+id = 6
+naziv = "Spoljašnje"
+svetla = ["Ulaz", "Terasa", "Dvorište"]
+
+# Centralne funkcije i vremenska stanica (bez prostorije)
+[centralno]
+vremenska_stanica = true   # temperatura spolja, vetar, kiša, osvetljenost, noć/dan
+scene = ["Dobrodošli", "Odlazak", "Film", "Noć"]
