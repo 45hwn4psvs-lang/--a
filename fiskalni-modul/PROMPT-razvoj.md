@@ -26,6 +26,11 @@ izda i preko našeg ESIR-a: ispravno, bez duplikata i bez gubitka, sa A4 **i** t
 
 ## 2. Ključna arhitektonska odluka: adapter za „fiskalno jezgro“
 
+**Odluka (12. 12. 2026):** gradimo **Napredni** ESIR sa **prenosivim** odobrenjem PU. Internet prodaja
+ide preko **V-PFR-a**. Radnja ide preko **softverskog L-PFR-a**, a V-PFR je rezerva. Podrazumevani L-PFR
+je Badi/StoreBuddy, na mini računaru u radnji sa čitačem kartica. Komunikacija je po standardnom TaxCore
+protokolu, pa radi i sa svakim drugim odobrenim L-PFR-om. Preporučeni štampač je Epson TM-m30III.
+
 **Suština zadatka je jedno podešavanje klijenta: ko fiskalizuje, Minimax ili naš fiskalni modul.**
 To je odvojeno od pitanja **gde se vodi** knjigovodstvo i magacin. Naš modul radi **samo
 fiskalizaciju**; Minimax (ili Shopify za magacin) i dalje vodi sve ostalo. Glavni ciljni slučaj:
