@@ -27,9 +27,18 @@ izda i preko našeg ESIR-a: ispravno, bez duplikata i bez gubitka, sa A4 **i** t
 ## 2. Ključna arhitektonska odluka: adapter za „fiskalno jezgro“
 
 **Odluka (12. 12. 2026):** gradimo **Napredni** ESIR sa **prenosivim** odobrenjem PU. Internet prodaja
-ide preko **V-PFR-a**. Radnja ide preko **softverskog L-PFR-a**, a V-PFR je rezerva. Podrazumevani L-PFR
-je Badi/StoreBuddy, na mini računaru u radnji sa čitačem kartica. Komunikacija je po standardnom TaxCore
-protokolu, pa radi i sa svakim drugim odobrenim L-PFR-om. Preporučeni štampač je Epson TM-m30III.
+ide preko **V-PFR-a** (sertifikat u fajlu, bez ikakve kartice). Preporučeni štampač je Epson TM-m30III.
+
+**Vlasnik ne želi čitač kartica ni rukovanje karticama.** Bezbednosni element za L-PFR je uvek pametna
+kartica (za V-PFR je fajl), pa za radnju važi:
+- Preporuka: **hardverski L-PFR uređaj** sa karticom ugrađenom jednom pri postavljanju (servis
+  dobavljača), uključen u mrežu; niko u radnji ne dira karticu. PIN posle restarta šalje naš agent
+  automatski (`/api/v3/pin`, PIN šifrovan u e-mostu), nikad ga ne kuca radnik. Komunikacija je po
+  standardnom TaxCore protokolu, pa radi sa svakim odobrenim L-PFR-om.
+- Ako ni to nije prihvatljivo: radnja samo preko V-PFR-a, uz pravni rizik (prema PU i dobavljačima,
+  Zakon o fiskalizaciji čl. 6 st. 4 traži L-PFR u poslovnom prostoru). `TODO(pravno)`: odluka uz
+  knjigovođu ili advokata pre puštanja. Kod u oba slučaja ostaje isti; razlika je samo podešavanje
+  `fiskalizacija.pfr` po lokaciji.
 
 **Suština zadatka je jedno podešavanje klijenta: ko fiskalizuje, Minimax ili naš fiskalni modul.**
 To je odvojeno od pitanja **gde se vodi** knjigovodstvo i magacin. Naš modul radi **samo
