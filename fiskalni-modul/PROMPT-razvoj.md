@@ -4,6 +4,7 @@
 > Delove u `[ZAGRADAMA]` popunite pre slanja. U folder `docs/` stavite zvaničnu dokumentaciju
 > (TaxCore „POS-to-SDC protocol“, „Create Invoice“, ESIR upitnik za samoprocenu, ručni testovi ESIR-a)
 > i OpenAPI izabranog dobavljača, da agent radi iz izvora, a ne iz pamćenja.
+> Uz prompt priložite i `ANALIZA-konkurencije.md` (dizajn koji preuzimamo i poznate zamke).
 
 ---
 
@@ -76,16 +77,26 @@ Modul Računi (A4 računi) ───┘        │        ▲                   
 - Stavke: naziv (sa jedinicom mere), GTIN 8–14 (ako postoji), količina do 3 decimale, jedinična cena
   i ukupno posle popusta, poreske oznake. **Poreske oznake i stope se nikad ne zakucavaju**:
   čitaju se iz PFR-a (`/api/v3/status`) ili od dobavljača i keširaju sa datumom važenja.
-- Stanja dokumenta: `pending → fiscalized | failed_retryable | uncertain | rejected`.
+- Stanja dokumenta: `RECEIVED → SUBMITTING → FISCALIZED | REJECTED | NOT_FISCALIZED | OUTCOME_UNKNOWN → RECONCILING`.
+- Tokovi kao jedan poziv API-ja modula: `refund` (pun ili po stavkama, količine ograničene originalom),
+  `void` (storno greškom izdatog računa: refundacija sa PIB-om prodavca kao kupcem), `copy`,
+  `advance-case` (avans → dodatne uplate → `close`: Avans Refundacija pa Promet Prodaja; ako refundacija
+  ne prođe, konačni račun se ne izdaje), automatska Kopija Refundacije sa linijom za potpis kod gotovine.
 
 ## 5. Pouzdanost i idempotentnost
 
 - Svaki zahtev nosi naš `externalId` (npr. Shopify order ID + vrsta dokumenta). Isti `externalId`
   nikada ne pravi drugi račun, ni kod istovremenih zahteva (unique constraint + zaključavanje).
-- Prema TaxCore-u šalji `RequestId` header (max 32 znaka). Kod timeout-a prvo
+- Ključ se rezerviše PRE poziva PFR-a. Isti ključ i isto telo → isti dokument (200);
+  isti ključ i drugo telo → 409.
+- Prema TaxCore-u šalji `RequestId` header (max 32 znaka). **Format proveri u sandbox-u**: jedan
+  dobavljač prijavljuje da pravi V-PFR prihvata samo numerički RequestId. Kod timeout-a prvo
   `GET /api/v3/invoices/{requestId}`, pa tek onda ponovni pokušaj.
-- Stanje `uncertain` (PFR je možda potpisao, mi nismo zabeležili) se **ne ponavlja automatski**;
-  ide na ručnu proveru u admin ekranu.
+- Stanje `OUTCOME_UNKNOWN` (PFR je možda potpisao, mi nismo zabeležili) se **ne ponavlja automatski**;
+  ide u `RECONCILING` i na ručnu proveru u admin ekranu.
+- Retry samo za mrežne greške, 409, 429 i 503; nikad za greške validacije (422).
+- Kad PFR nije dostupan: dokument se čuva, API vraća 202 sa `ok:false`, modul sam ponavlja i javlja
+  webhook-om `racun.fiskalizovan` / `racun.greska`.
 - Outbox obrazac za slanje ka PFR-u i za webhook-ove ka našim sistemima; retry sa eksponencijalnim
   odlaganjem; HMAC potpis webhook-ova.
 - Kod V-PFR-a ne postoji rad bez interneta. U poslovnom prostoru zakon traži i L-PFR
@@ -108,11 +119,17 @@ Modul Računi (A4 računi) ───┘        │        ▲                   
 - Shopify-jev sopstveni (nefiskalni) račun mora biti isključen ili jasno označen, da kupac ne dobije
   dva papira od kojih jedan nije fiskalni.
 - Upiši PFR broj nazad u Shopify porudžbinu (metafield + note) radi praćenja.
+- Pokrij i: zamenu robe (refundacija + nova prodaja), podeljeno plaćanje i poklon kartice,
+  unos ID kupca/PIB-a na kasi, povraćaj u drugoj radnji, mapiranje
+  `Shopify lokacija → poslovni prostor → bezbednosni element`.
+- Online Shopify porudžbine (ako ih bude): da li je kartica naplaćena pre isporuke avans ili promet
+  je `TODO(pravno)`.
 
 ## 7. Izgled računa (kad štampamo sami)
 
 Između linija „FISKALNI RAČUN“ i „KRAJ FISKALNOG RAČUNA“ ide tačno ono što vrati PFR (`journal`),
-bez izmena. QR kod 40–50 mm. „OVO NIJE FISKALNI RAČUN“ duplo većim fontom na Kopiji, Predračunu i Obuci.
+bez izmena (pazi: stiže sa CRLF). QR ide između poslednje `====` linije i „KRAJ FISKALNOG RAČUNA“;
+ništa naše ispod završne linije osim reklamnog polja. QR kod 40–50 mm. „OVO NIJE FISKALNI RAČUN“ duplo većim fontom na Kopiji, Predračunu i Obuci.
 ESIR broj u formatu `IB/verzija`. Formati:
 - **Termalni (58 mm i 80 mm)**: HTML/slika za Shopify POS štampač (Printing API), isti šablon i za druge termalne štampače.
 - **A4**: PDF iz modula Računi (za B2B, avanse, račune sa ID kupca), sa istim fiskalnim delom i QR kodom.
