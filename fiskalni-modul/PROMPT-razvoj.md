@@ -1,0 +1,127 @@
+# Prompt za razvoj: fiskalni modul (ESIR jezgro) za Shopify POS
+
+> Kako se koristi: ceo ovaj fajl se daje AI agentu (npr. Claude Code) ili razvojnom timu kao početni zadatak.
+> Delove u `[ZAGRADAMA]` popunite pre slanja. U folder `docs/` stavite zvaničnu dokumentaciju
+> (TaxCore „POS-to-SDC protocol“, „Create Invoice“, ESIR upitnik za samoprocenu, ručni testovi ESIR-a)
+> i OpenAPI izabranog dobavljača, da agent radi iz izvora, a ne iz pamćenja.
+
+---
+
+## 1. Uloga i cilj
+
+Ti si senior backend inženjer sa iskustvom u fiskalizaciji u Srbiji (TaxCore/SUF, ESIR, V-PFR, L-PFR).
+Gradiš **samo modul za izdavanje fiskalnih računa**. Prodaja (Shopify POS), zalihe, knjigovodstvo i
+ostali procesi su u drugim sistemima i nisu deo ovog zadatka.
+
+Cilj: svaka prodaja i svaki povraćaj u Shopify POS-u (i u našim ostalim sistemima: `[NAZIVI SISTEMA]`)
+dobija ispravan fiskalni račun, u trenutku plaćanja, bez duplikata i bez gubitka.
+
+## 2. Ključna arhitektonska odluka: adapter za „fiskalno jezgro“
+
+Modul mora imati interfejs `FiscalProvider` sa dve implementacije, izabranim konfiguracijom:
+
+1. **`VendorEsirProvider`**: poziva API već odobrenog ESIR-a (`[DOBAVLJAČ, npr. Tezga / Teron / OFS]`).
+   Ovo je put za brz izlazak u produkciju, bez sopstvenog odobrenja kod Poreske uprave.
+2. **`TaxCoreProvider`**: naš ESIR koji direktno zove V-PFR i L-PFR (TaxCore API v3).
+   Ovo se gradi u drugoj fazi i koristi tek kad dobijemo rešenje PU.
+
+Ostatak modula (Shopify integracija, model podataka, štampa, izveštaji) ne sme da zavisi od toga
+koja implementacija je aktivna.
+
+```
+Shopify POS (UI extension) ─┐
+Shopify webhooks ───────────┼─> Fiscal API (naš servis) ─> FiscalProvider ─┬─> Vendor ESIR API
+Ostali naši sistemi (REST) ─┘        │                                     └─> V-PFR (HTTPS, mTLS+PAC)
+                                     │                                         L-PFR (HTTP, LAN, preko lokalnog agenta)
+                                     └─> baza (outbox, dokumenti, audit), webhook ka našim sistemima
+```
+
+## 3. Tehnološki okvir
+
+- Backend: `[npr. Node.js 22 + TypeScript + Fastify]`, baza `[PostgreSQL]`, red poruka `[npr. pg-boss / SQS]`.
+- Shopify: app sa POS UI extensions (Preact, verzija API-ja `[2026-10]`), Admin GraphQL API, webhooks.
+- Hosting: `[...]`, podaci u EU.
+- Ne uvodi nove zavisnosti bez obrazloženja u PR opisu.
+
+## 4. Domenski model (obavezno)
+
+- `FiscalDocument` je **nepromenljiv** kad dobije PFR broj. Ispravka ide samo kroz novi dokument
+  (refundacija ili storno) sa pozivom na original.
+- Vrste računa: `Normal | Proforma | Copy | Training | Advance`. Transakcije: `Sale | Refund`.
+- Plaćanja: `Other=0, Cash=1, Card=2, Check=3, WireTransfer=4, Voucher=5, MobileMoney=6`;
+  više plaćanja na jednom računu; iznos gotovine = ono što ostaje u kasi (bez kusura).
+- `buyerId` po šifarniku PU (`10:PIB`, `11:JMBG`, `12:PIB:JBKJS`, `20:broj LK`, `30:pasoš stranca`...),
+  `buyerCostCenterId` samo uz `buyerId`.
+- `referentDocumentNumber` (format `JID-JID-brojač`) obavezan za Kopiju i Refundaciju i za Promet koji
+  zatvara Avans; `referentDocumentDT` uz njega.
+- Stavke: naziv (sa jedinicom mere), GTIN 8–14 (ako postoji), količina do 3 decimale, jedinična cena
+  i ukupno posle popusta, poreske oznake. **Poreske oznake i stope se nikad ne zakucavaju**:
+  čitaju se iz PFR-a (`/api/v3/status`) ili od dobavljača i keširaju sa datumom važenja.
+- Stanja dokumenta: `pending → fiscalized | failed_retryable | uncertain | rejected`.
+
+## 5. Pouzdanost i idempotentnost
+
+- Svaki zahtev nosi naš `externalId` (npr. Shopify order ID + vrsta dokumenta). Isti `externalId`
+  nikada ne pravi drugi račun, ni kod istovremenih zahteva (unique constraint + zaključavanje).
+- Prema TaxCore-u šalji `RequestId` header (max 32 znaka). Kod timeout-a prvo
+  `GET /api/v3/invoices/{requestId}`, pa tek onda ponovni pokušaj.
+- Stanje `uncertain` (PFR je možda potpisao, mi nismo zabeležili) se **ne ponavlja automatski**;
+  ide na ručnu proveru u admin ekranu.
+- Outbox obrazac za slanje ka PFR-u i za webhook-ove ka našim sistemima; retry sa eksponencijalnim
+  odlaganjem; HMAC potpis webhook-ova.
+- Kod V-PFR-a ne postoji rad bez interneta. U poslovnom prostoru zakon traži i L-PFR
+  (Zakon o fiskalizaciji, čl. 6 st. 4), pa `TaxCoreProvider` mora podržati oba.
+
+## 6. Shopify integracija
+
+- **Okidač:** POS UI extension na `pos.purchase.post.*` (posle naplate) poziva naš backend sa
+  `order.id`. Webhook `orders/create` i `refunds/create` je **sigurnosna mreža**: ako račun za
+  porudžbinu ne postoji posle `[N]` sekundi, izdaje se automatski.
+- Mapiranje: poreska oznaka po proizvodu iz metafield-a `[fiscal.tax_label]`; GTIN iz barkoda;
+  način plaćanja iz `transactions.gateway` po tabeli u konfiguraciji; kupac/ID iz metafield-a porudžbine.
+- Povraćaj u POS-u → Promet Refundacija sa pozivom na original; kod gotovine traži ID kupca i
+  izdaje Kopiju Refundacije sa linijom za potpis.
+- Prikaz računa kasiru u modalu (PFR broj, QR, link); štampa preko POS print extension-a ili
+  slanje kupcu mejlom/SMS-om (link za proveru umesto QR-a).
+- Upiši PFR broj nazad u Shopify porudžbinu (metafield + note) radi praćenja.
+
+## 7. Izgled računa (kad štampamo sami)
+
+Između linija „FISKALNI RAČUN“ i „KRAJ FISKALNOG RAČUNA“ ide tačno ono što vrati PFR (`journal`),
+bez izmena. QR kod 40–50 mm. „OVO NIJE FISKALNI RAČUN“ duplo većim fontom na Kopiji, Predračunu i Obuci.
+ESIR broj u formatu `IB/verzija`. Formati: termalna 58 mm, 80 mm, A4 PDF.
+
+## 8. Bezbednost
+
+- Bezbednosni element (PFX), lozinka, PAC i PIN se čuvaju šifrovano (`[KMS/Vault]`), nikad se ne
+  loguju i nikad se ne vraćaju kroz API.
+- Audit log svakog zahteva i odgovora (bez tajni), append-only.
+- URL-ovi okruženja se ne zakucavaju; za V-PFR čitaju se iz sertifikata (OID `1.3.6.1.4.1.49952.X.Y.7`).
+
+## 9. Obavezne ESIR funkcije (važi za `TaxCoreProvider` i odobrenje PU)
+
+Elektronski žurnal sa pretragom (min. 30 dana), prikaz aktivnih poreskih stopa, izveštaj
+„presek stanja“ za period (broj računa po vrsti, artikli, iznosi po načinu plaćanja),
+podrška za GTIN, zaokruživanje half-up na 2 decimale, sve vrste računa iz klasifikacije
+`[Napredni | Za sopstvene potrebe]`.
+
+## 10. Faze i kriterijumi prihvatanja
+
+1. **Faza 0 (1–2 dana):** skelet servisa, `FiscalProvider` interfejs, model podataka, migracije,
+   ugovorni testovi protiv OpenAPI-ja dobavljača.
+2. **Faza 1:** `VendorEsirProvider` + Shopify webhook sigurnosna mreža + admin ekran.
+   Prihvatanje: 100 test porudžbina u sandbox-u, nula duplikata pri dvostrukom slanju.
+3. **Faza 2:** POS UI extension (okidač, prikaz, štampa/mejl), refundacije iz POS-a.
+4. **Faza 3:** `TaxCoreProvider` (V-PFR sandbox + razvojni L-PFR, lokalni agent za L-PFR),
+   svi test slučajevi iz „Ručno testiranje ESIR proizvoda“, uzorci računa za prijavu PU.
+
+Testovi koji moraju postojati: primeri zaokruživanja iz PU dokumenta (5,1 → 5,10; 10,267 → 10,27;
+20,143 → 20,14; 0,123 × 9,90 → 1,22), refundacija bez reference mora da padne, nepostojeća poreska
+oznaka mora da padne, timeout posle potpisa ne sme da napravi duplikat.
+
+## 11. Pravila rada
+
+- Ne izmišljaj polja API-ja: koristi samo `docs/`. Ako nešto nije definisano, pitaj i predloži opciju.
+- Pre svake faze napiši kratak plan, pa tek onda kod. Posle faze: šta je urađeno, šta nije, rizici.
+- Svaka poslovna odluka koja zavisi od propisa (npr. ko je izdavalac računa, kada treba ID kupca)
+  se označava `TODO(pravno)` i ide na proveru knjigovođi.
