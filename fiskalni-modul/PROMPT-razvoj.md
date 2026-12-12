@@ -295,6 +295,28 @@ ESIR broj u formatu `IB/verzija`. Formati:
 - Tihu štampu na A4 mrežni štampač (bez dijaloga) i Zebru može da preuzme isti lokalni agent u radnji
   koji radi sa L-PFR-om (IPP / port 9100). Ovo je opcija, ne deo prve faze.
 
+## 7a. Fiskalna kutija (naš Linux uređaj za radnju), faza 3
+
+Umesto „agenta na nekom računaru“ isporučujemo **sopstveni uređaj**: mali računar sa našim Linux
+sistemom koji se uključi u ruter i radi sam. Niko u radnji ne dira karticu, drajvere ni podešavanja.
+
+- **Hardver:** bez ventilatora, sa satom realnog vremena na bateriju (L-PFR mora imati tačno vreme i
+  posle nestanka struje): npr. Raspberry Pi 5 sa RTC baterijom ili mali x86 računar; ugrađen USB čitač
+  pametnih kartica; Ethernet. Kartica se ubaci jednom pri pripremi uređaja kod nas.
+- **Sistem:** minimalan Debian/Ubuntu, koren sistema samo za čitanje, atomska ažuriranja sa vraćanjem
+  na prethodnu verziju (A/B), daljinsko praćenje stanja (L-PFR, kartica, vreme, mreža, štampač).
+  Pri podizanju pokreće samo naše servise:
+  1. **L-PFR**: odobren softverski L-PFR drugog proizvođača (npr. Badi/StoreBuddy, radi na Linux/ARM).
+     `TODO(ugovor)`: OEM/preprodajni ugovor sa proizvođačem (licenca po uređaju, ažuriranja, podrška).
+     Sopstveni L-PFR tek kasnije, kao poseban proizvod sa posebnim odobrenjem PU.
+  2. **Naš agent**: odlazna veza ka e-mostu, prosleđivanje računa L-PFR-u, automatski PIN.
+  3. **Štampa** (opciono): mrežni ili USB termalni štampač (ESC/POS) i A4 za radnje bez Shopify POS-a.
+- **Priprema uređaja:** u e-mostu „Dodaj fiskalnu kutiju“ → serijski broj → vezivanje za Shopify
+  lokaciju i bezbednosni element; uređaj se sam javi posle uključenja.
+- **Kasnije, opciono: kasa.** Ista kutija sa ekranom osetljivim na dodir pokreće naš ekran kase u
+  kiosk režimu, za klijente bez Shopify POS-a. To je i dalje **naš isti ESIR** (isti kod i isto
+  odobrenje); svaka promena izgleda računa i dalje traži novo odobrenje PU.
+
 ## 8. Bezbednost
 
 - Bezbednosni element (PFX), lozinka, PAC i PIN se čuvaju šifrovano (`[KMS/Vault]`), nikad se ne
@@ -320,7 +342,8 @@ podrška za GTIN, zaokruživanje half-up na 2 decimale, sve vrste računa iz kla
 3. **Faza 2:** `TaxCoreProvider` na sandbox V-PFR-u: svi tokovi iz 2a (avans, konačni sa refundacijom
    avansa, storno, transport, POS prodaja i povraćaj), odvojeno razduženje zaliha i knjiženje iz 2b.
    Prijava na sandbox portal PU i sertifikati teku paralelno od prvog dana.
-4. **Faza 3:** L-PFR (razvojni L-PFR, lokalni agent u radnji), svi slučajevi iz „Ručno testiranje
+4. **Faza 3:** L-PFR preko **fiskalne kutije** (7a): Linux slika, agent, ugrađen L-PFR, priprema
+   uređaja i daljinsko praćenje (procena 15–25 dana uz agent), svi slučajevi iz „Ručno testiranje
    ESIR proizvoda“, uzorci računa i upitnik za prijavu PU. `VendorEsirProvider` samo ako klijent
    mora da radi bez Minimax-a pre rešenja PU.
 
