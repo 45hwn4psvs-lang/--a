@@ -74,6 +74,20 @@ ali je jedini primer koji radi fiskalizaciju **u Shopify POS-u** sa štampom 80 
 - povraćaji kroz Shopify return flow, uključujući povraćaj u drugoj radnji;
 - skidanje stanja preko e-mosta bez duplog skidanja kada magacin vodi Shopify.
 
+## Minimax ESIR (Seyfor), pregledano 12. 12. 2026.
+
+Izvor: pomoć Minimax-a, „MiniMax ESIR, proizvođač SEYFOR D.O.O.; verzija softvera 1.1; IB broj 1701“
+(rs-minimax.knowledgeowl.com).
+
+- Napredni ESIR, veb aplikacija, radi **samo preko V-PFR-a**; „**L-PFR nije podržan**“.
+- „MiniMax ESIR je namenjen **isključivo za online (WEB) prodaju**“; bez interneta „računi se NE MOGU izdavati“.
+- Štampa: **samo A4** račun sa QR kodom i linkom; podržan OS Windows.
+- Fiskalna blagajna = oznaka poslovnog prostora + oznaka uređaja + sertifikat (.chain.p12, lozinka, PAK);
+  numeracija se pravi automatski i šifra se ne menja; „Režim obuke“ je kvačica na numeraciji.
+- **Posledica za nas:** Minimax po sopstvenom uputstvu nije rešenje za salon (prodaja u poslovnom prostoru).
+  Za salon treba ESIR sa L-PFR-om, a to je naš modul. `TODO(pravno)`: proveriti sa knjigovođom kako se
+  salon danas fiskalizuje.
+
 ## Badi (DVSoftware), pregledano 12. 12. 2026.
 
 Izvor: badi.rs (dokumentacija, OpenAPI `badi.rs/redocusaurus/openapi.yaml`), dvsoftware.rs (L-PFR).

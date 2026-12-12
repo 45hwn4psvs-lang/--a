@@ -100,6 +100,7 @@ postaje izričit korak sa sopstvenim stanjem, ponavljanjem i testom:
 
 | Danas (Minimax) | Naš put (`TaxCoreProvider`) |
 |---|---|
+| Minimax ESIR (IB 1701) radi samo preko V-PFR-a, „isključivo za online (WEB) prodaju“, L-PFR nije podržan | naš ESIR radi i sa L-PFR-om, pa je jedini izbor za salon (poslovni prostor) |
 | Fiskalizacija, PDF A4 sa QR-om i PURS linkom | `journal`, `verificationUrl`, QR iz PFR odgovora; mi pravimo A4 PDF **i** termalni HTML/PNG |
 | Konačni račun „u pozadini“ refundira avans | dva poziva PFR-a: Avans Refundacija pa Promet Prodaja sa `referentDocumentNumber`; ako refundacija ne prođe, konačni se ne izdaje |
 | Izdavanje računa razdužuje skladište (`minimax.salesWarehouses`, skladište po lokaciji i kanalu web/pos) | e-most posle fiskalizacije šalje **poseban** izlaz zaliha: Minimax dokument bez fiskalizacije ako magacin vodi Minimax, ili Shopify inventory; pravilo protiv duplog skidanja iz 2a važi i dalje |
