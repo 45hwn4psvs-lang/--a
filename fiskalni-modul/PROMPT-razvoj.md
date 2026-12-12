@@ -92,7 +92,13 @@ U kodu to je interfejs `FiscalProvider`, izabran ovim podešavanjem. Implementac
    Izdaje u Minimax-u; Minimax fiskalizuje (ESIR preko V-PFR-a), vraća PDF (A4) sa QR-om i linkom.
    Postojeći testovi Računa moraju ostati zeleni posle refaktora; to je prvi kriterijum prihvatanja.
 2. **`TaxCoreProvider`**: naš ESIR, direktno V-PFR i L-PFR (TaxCore API v3). Koristi se tek kad
-   dobijemo rešenje PU.
+   dobijemo rešenje PU. Unutar njega veza sa PFR-om je poseban interfejs **`PfrConnector`**
+   (`status`, `attention`, `pin`, `createInvoice`, `getInvoice`), sa dve implementacije:
+   - `VpfrConnector` (**gradi se prvi**, faza 2): HTTPS, mTLS sertifikat + PAC, adrese iz sertifikata;
+   - `LpfrConnector` (**faza 3**): isti zahtevi, preko agenta / fiskalne kutije (7a), PIN.
+   Ostatak ESIR-a (računi, avansni lanac, žurnal, štampa) ne zna koji je konektor aktivan.
+   U podešavanju je `l-pfr` od početka vidljiv izbor, ali zaključan sa oznakom „uskoro“ dok faza 3
+   ne prođe proveru; promena je samo izbor konektora po lokaciji, bez izmene koda.
 3. **`VendorEsirProvider`** (opciono, nije izbor u podešavanju klijenta): API već odobrenog ESIR-a
    (`[DOBAVLJAČ, npr. Otkucaj / Tezga Enterprise / Teron]`), samo ako zatreba most do rešenja PU.
 
