@@ -134,6 +134,21 @@ ESIR broj u formatu `IB/verzija`. Formati:
 - **Termalni (58 mm i 80 mm)**: HTML/slika za Shopify POS štampač (Printing API), isti šablon i za druge termalne štampače.
 - **A4**: PDF iz modula Računi (za B2B, avanse, račune sa ID kupca), sa istim fiskalnim delom i QR kodom.
 
+### Podržani štampači (matrica)
+
+| Štampač | Kako štampamo | Napomena |
+|---|---|---|
+| **Epson TM-m30III / TM-m30II / T20 / T88** (preporuka, Shopify ga prodaje) | `shopify.printing.print(url, { printer })` direktno, HTML ili PNG | POS 11.11.0+; papir 80 mm (i 58 mm); 203 dpi |
+| Star TSP143 / mC-Print3 / mPOP | isto kao Epson | podržani u Shopify POS-u |
+| **A4 mrežni štampač** (bilo koji AirPrint/Mopria) | `shopify.printing.print(url)` bez `printer` → sistemski dijalog | iOS: PDF ili HTML; **Android ne štampa PDF**, tamo šalji HTML; jedan dodatni dodir. A4 iz modula Računi na računaru ide iz pregledača |
+| **Zebra** | nije podržana kao štampač računa u Shopify POS-u | koristi se za etikete; ako klijent insistira, samo preko lokalnog agenta (ZPL/raw 9100), faza 3+ |
+
+- QR na termalnom računu mora fizički imati 40–50 mm: na 203 dpi to je ~320–400 tačaka. Renderuj PNG
+  u tačnoj širini štampača (80 mm ≈ 576 tačaka, 58 mm ≈ 384) i **izmeri odštampan QR na uređaju**,
+  jer PU proverava dimenzije.
+- Tihu štampu na A4 mrežni štampač (bez dijaloga) i Zebru može da preuzme isti lokalni agent u radnji
+  koji radi sa L-PFR-om (IPP / port 9100). Ovo je opcija, ne deo prve faze.
+
 ## 8. Bezbednost
 
 - Bezbednosni element (PFX), lozinka, PAC i PIN se čuvaju šifrovano (`[KMS/Vault]`), nikad se ne
