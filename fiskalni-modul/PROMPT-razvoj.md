@@ -10,8 +10,11 @@
 ## 1. Uloga i cilj
 
 Ti si senior backend inženjer sa iskustvom u fiskalizaciji u Srbiji (TaxCore/SUF, ESIR, V-PFR, L-PFR).
-Gradiš **samo modul za izdavanje fiskalnih računa**. Prodaja (Shopify POS), zalihe, knjigovodstvo i
-ostali procesi su u drugim sistemima i nisu deo ovog zadatka.
+Gradiš **samo fiskalni modul**, koji živi unutar našeg modula **Računi**. Klasifikacija ESIR-a je
+**Napredni** (sve vrste računa, uključujući Avans), a modul se isporučuje našim klijentima
+(prenosivo odobrenje PU). Prodaja (Shopify POS), zalihe (Minimax ili Shopify), artikli (PIM)
+i knjigovodstvo su u drugim sistemima i nisu deo ovog zadatka; sa njima se razgovara isključivo
+preko **e-mosta** (naš integracioni sloj).
 
 Cilj: svaka prodaja i svaki povraćaj u Shopify POS-u (i u našim ostalim sistemima: `[NAZIVI SISTEMA]`)
 dobija ispravan fiskalni račun, u trenutku plaćanja, bez duplikata i bez gubitka.
@@ -29,12 +32,28 @@ Ostatak modula (Shopify integracija, model podataka, štampa, izveštaji) ne sme
 koja implementacija je aktivna.
 
 ```
-Shopify POS (UI extension) ─┐
-Shopify webhooks ───────────┼─> Fiscal API (naš servis) ─> FiscalProvider ─┬─> Vendor ESIR API
-Ostali naši sistemi (REST) ─┘        │                                     └─> V-PFR (HTTPS, mTLS+PAC)
-                                     │                                         L-PFR (HTTP, LAN, preko lokalnog agenta)
-                                     └─> baza (outbox, dokumenti, audit), webhook ka našim sistemima
+Shopify POS (UI extension) ─┐                                              ┌─> Vendor ESIR API
+Shopify webhooks ───────────┼─> Fiskalni modul (u modulu Računi) ─> FiscalProvider ─┤
+Modul Računi (A4 računi) ───┘        │        ▲                                     └─> V-PFR (HTTPS, mTLS+PAC)
+                                     │        │ artikli (PIM)                           L-PFR (HTTP, LAN, lokalni agent)
+                                     ▼        │
+                                   e-most ────┴─> skidanje stanja: Minimax ILI Shopify (po podešavanju klijenta)
 ```
+
+## 2a. Integracija preko e-mosta
+
+- **Artikli dolaze iz PIM-a preko e-mosta**: naziv, jedinica mere, GTIN, poreska oznaka, šifra (SKU).
+  PIM je jedini izvor istine za poresku oznaku; Shopify proizvod nosi istu šifru (SKU) radi uparivanja.
+  Artikal bez poreske oznake ne sme da uđe na fiskalni račun (greška, ne podrazumevana vrednost).
+- **Skidanje stanja**: posle uspešne fiskalizacije modul šalje događaj na e-most
+  (`racun.fiskalizovan`, `refundacija.izvrsena`, `storno.izvrsen`) sa stavkama, količinama, lokacijom
+  i PFR brojem. E-most, po podešavanju klijenta (`magacin = minimax | shopify`), skida ili vraća stanje.
+- **Pravilo protiv duplog skidanja:** prodaja iz Shopify POS-a već umanjuje zalihe u Shopify-u.
+  Ako klijent vodi magacin u Shopify-u, za POS prodaju se stanje NE skida ponovo; skida se samo za
+  račune izdate van Shopify-a (npr. A4 račun iz modula Računi). Ako magacin vodi Minimax, skida se
+  za sve račune. Ovo pravilo mora biti eksplicitno pokriveno testovima.
+- Događaji ka e-mostu idu kroz outbox, sa idempotentnim ključem (PFR broj + vrsta događaja).
+  Stanje se menja samo po fiskalizovanom dokumentu, nikad po predračunu ili obuci.
 
 ## 3. Tehnološki okvir
 
@@ -81,15 +100,22 @@ Ostali naši sistemi (REST) ─┘        │                                   
   način plaćanja iz `transactions.gateway` po tabeli u konfiguraciji; kupac/ID iz metafield-a porudžbine.
 - Povraćaj u POS-u → Promet Refundacija sa pozivom na original; kod gotovine traži ID kupca i
   izdaje Kopiju Refundacije sa linijom za potpis.
-- Prikaz računa kasiru u modalu (PFR broj, QR, link); štampa preko POS print extension-a ili
-  slanje kupcu mejlom/SMS-om (link za proveru umesto QR-a).
+- Prikaz računa kasiru u modalu (PFR broj, QR, link) i **automatska štampa na Shopify POS štampaču**:
+  extension na `pos.purchase.post.*` posle fiskalizacije poziva `shopify.printing.getPrinters()` i
+  `shopify.printing.print(url, { printer })`; backend vraća račun kao **HTML ili sliku** širine
+  58/80 mm (POS štampači ne primaju PDF). Ako štampač nije povezan: sistemski dijalog, slanje mejlom/SMS-om
+  (link za proveru umesto QR-a) i ponovna štampa iz istorije računa.
+- Shopify-jev sopstveni (nefiskalni) račun mora biti isključen ili jasno označen, da kupac ne dobije
+  dva papira od kojih jedan nije fiskalni.
 - Upiši PFR broj nazad u Shopify porudžbinu (metafield + note) radi praćenja.
 
 ## 7. Izgled računa (kad štampamo sami)
 
 Između linija „FISKALNI RAČUN“ i „KRAJ FISKALNOG RAČUNA“ ide tačno ono što vrati PFR (`journal`),
 bez izmena. QR kod 40–50 mm. „OVO NIJE FISKALNI RAČUN“ duplo većim fontom na Kopiji, Predračunu i Obuci.
-ESIR broj u formatu `IB/verzija`. Formati: termalna 58 mm, 80 mm, A4 PDF.
+ESIR broj u formatu `IB/verzija`. Formati:
+- **Termalni (58 mm i 80 mm)**: HTML/slika za Shopify POS štampač (Printing API), isti šablon i za druge termalne štampače.
+- **A4**: PDF iz modula Računi (za B2B, avanse, račune sa ID kupca), sa istim fiskalnim delom i QR kodom.
 
 ## 8. Bezbednost
 
