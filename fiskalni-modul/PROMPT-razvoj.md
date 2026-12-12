@@ -244,8 +244,10 @@ račun dobijamo i bez sopstvenog ESIR-a. `TODO(pravno)`: pitati PU i podršku Mi
 - **Okidač:** POS UI extension na `pos.purchase.post.*` (posle naplate) poziva naš backend sa
   `order.id`. Webhook `orders/create` i `refunds/create` je **sigurnosna mreža**: ako račun za
   porudžbinu ne postoji posle `[N]` sekundi, izdaje se automatski.
-- Shopify Payments i Shopify čitači kartica (Tap & Chip, POS Terminal) nisu dostupni u Srbiji, a
-  Shopify Hardware Store ne isporučuje u Srbiju. Kartica se naplaćuje na POS terminalu banke, a u
+- Shopify hardver nabavljamo preko partnerskog pristupa (štampač, Hub, skener, fioka rade bez obzira
+  na zemlju). Shopify čitači kartica (Tap & Chip, POS Terminal) naplaćuju samo uz Shopify Payments,
+  koji za prodavnicu u Srbiji nije dostupan; `TODO(Shopify partner podrška)`: potvrditi. Do tada se
+  kartica naplaćuje na POS terminalu banke, a u
   Shopify POS-u se beleži kao prilagođen način plaćanja (npr. „Kartica (banka)“). Tabela u podešavanju
   mapira naziv načina plaćanja u vrstu plaćanja na računu (`Card=2`, `Cash=1`, `WireTransfer=4`...);
   nepoznat naziv ide u „Za pregled“, nikad u `Other`.
