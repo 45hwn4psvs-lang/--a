@@ -241,9 +241,33 @@ račun dobijamo i bez sopstvenog ESIR-a. `TODO(pravno)`: pitati PU i podršku Mi
 
 ## 6. Shopify integracija
 
-- **Okidač:** POS UI extension na `pos.purchase.post.*` (posle naplate) poziva naš backend sa
-  `order.id`. Webhook `orders/create` i `refunds/create` je **sigurnosna mreža**: ako račun za
-  porudžbinu ne postoji posle `[N]` sekundi, izdaje se automatski.
+Veza Shopify POS → fiskalni modul ide kroz **postojeću aplikaciju eMost** (ista aplikacija, dodaje se
+POS UI extension, API `2026-10`; proveriti u `docs/` pre koda). Četiri dela, svaki sa svojom ulogom:
+
+1. **Pozadina, `pos.app.ready.data`** (bez ekrana, radi dok je POS otvoren): sluša događaj
+   `transactioncomplete` za **prodaju, povraćaj i zamenu** (`transactionType: Sale | Return | Exchange`)
+   i odmah šalje e-mostu `orderId`, vrstu transakcije, `executedAt`, stavke, `paymentMethods`,
+   lokaciju i radnika, uz `shopify.session.getSessionToken()`. Kasir ne dodiruje ništa.
+   Ključ idempotentnosti: `orderId + transactionType + executedAt`. Ako je `orderId` još `undefined`
+   (porudžbina se pravi), e-most čeka webhook. Pozadina **nema Printing API**; ona samo javlja.
+2. **Ekran posle naplate, `pos.purchase.post.block.render`**: blok „Fiskalni račun“ pita e-most za
+   rezultat po `orderId`. Kad stigne: **automatska štampa** (`shopify.printing.print` na Epson),
+   prikaz PFR broja, a dugme „Štampaj ponovo“ ostaje. Kod greške: crven blok, „Pokušaj ponovo“, i
+   zapis u „Za pregled“. `TODO(proba)`: da li POS posle povraćaja i zamene prikazuje isti ekran; ako ne,
+   štampa ide kroz tačku 3.
+3. **Detalji porudžbine, `pos.order-details.block.render`**: svi fiskalni računi porudžbine
+   (prodaja, refundacija, kopija), ponovna štampa, kopija, i ručno „Izdaj refundaciju“ ako nedostaje.
+4. **Webhook-ovi `orders/create` (izvor `pos`), `refunds/create`**: sigurnosna mreža. Ako za
+   transakciju posle `[N]` sekundi nema računa (iPad izgubio vezu, POS zatvoren), e-most izdaje sam
+   sa istim ključem; račun se štampa kroz tačku 3 ili šalje e-poštom.
+
+- Aplikacija eMost na prodavnici mora imati `read_orders` i `write_orders` (metapolje računa) i ispravan
+  URL aplikacije (danas na stofitapet-com otvara example.com i nema pristup porudžbinama): to je
+  preduslov, prvi korak faze 1.
+- Kod gotovine `paymentMethods` nosi iznos koji je kupac dao (može biti veći od računa); na
+  fiskalnom računu gotovina je iznos umanjen za kusur.
+- **Bez interneta nema fiskalnog računa** (ni V-PFR ni e-most nisu dostupni): u POS-u isključiti
+  plaćanje van mreže, ili kasnije ići na fiskalnu kutiju u lokalnoj mreži (7a).
 - Shopify hardver nabavljamo preko partnerskog pristupa (štampač, Hub, skener, fioka rade bez obzira
   na zemlju). Shopify čitači kartica (Tap & Chip, POS Terminal) naplaćuju samo uz Shopify Payments,
   koji za prodavnicu u Srbiji nije dostupan; `TODO(Shopify partner podrška)`: potvrditi. Do tada se
