@@ -1,51 +1,100 @@
-# Prompt za razvoj: fiskalni modul (ESIR jezgro) za Shopify POS
+# Prompt za razvoj: sopstveni fiskalni modul (ESIR jezgro) u e-most › Računi
 
 > Kako se koristi: ceo ovaj fajl se daje AI agentu (npr. Claude Code) ili razvojnom timu kao početni zadatak.
 > Delove u `[ZAGRADAMA]` popunite pre slanja. U folder `docs/` stavite zvaničnu dokumentaciju
 > (TaxCore „POS-to-SDC protocol“, „Create Invoice“, ESIR upitnik za samoprocenu, ručni testovi ESIR-a)
 > i OpenAPI izabranog dobavljača, da agent radi iz izvora, a ne iz pamćenja.
-> Uz prompt priložite i `ANALIZA-konkurencije.md` (dizajn koji preuzimamo i poznate zamke).
+> Uz prompt priložite i `ANALIZA-konkurencije.md` (dizajn koji preuzimamo i poznate zamke) i iz e-mosta
+> `docs/plan/PLAN.md` (2.3c, 2.3g, 2.4b, 2.4c), `docs/plan/TAX-ARCHITECTURE.md` i `docs/plan/PROBE-PRE-PRENOSA-2026-12-08.md`.
 
 ---
 
 ## 1. Uloga i cilj
 
 Ti si senior backend inženjer sa iskustvom u fiskalizaciji u Srbiji (TaxCore/SUF, ESIR, V-PFR, L-PFR).
-Gradiš **samo fiskalni modul**, koji živi unutar našeg modula **Računi**. Klasifikacija ESIR-a je
-**Napredni** (sve vrste računa, uključujući Avans), a modul se isporučuje našim klijentima
-(prenosivo odobrenje PU). Prodaja (Shopify POS), zalihe (Minimax ili Shopify), artikli (PIM)
-i knjigovodstvo su u drugim sistemima i nisu deo ovog zadatka; sa njima se razgovara isključivo
-preko **e-mosta** (naš integracioni sloj).
+Gradiš **samo fiskalno jezgro** unutar postojećeg modula **Računi** aplikacije **e-most**
+(javna Shopify aplikacija, izdavač NOVV Analytics LLC). Modul Računi danas radi i izdaje
+fiskalne račune **preko Minimax API-ja**; taj put ostaje. Tvoj zadatak je da dodaš **naš fiskalni put**,
+koji klijent bira kad ne želi vezu sa Minimax-om ili mu treba termalni račun.
+Klasifikacija ESIR-a je **Napredni** (sve vrste računa, uključujući Avans), a modul se isporučuje
+klijentima e-mosta (prenosivo odobrenje PU). Artikli (PIM), zalihe (Minimax ili Shopify) i
+knjigovodstvo nisu deo ovog zadatka; sa njima se razgovara isključivo kroz postojeće ugovore e-mosta.
 
-Cilj: svaka prodaja i svaki povraćaj u Shopify POS-u (i u našim ostalim sistemima: `[NAZIVI SISTEMA]`)
-dobija ispravan fiskalni račun, u trenutku plaćanja, bez duplikata i bez gubitka.
+Cilj: svaki dokument koji modul Računi danas izdaje preko Minimax-a (avans na uplatu, konačni na
+slanje, storno, račun za transport povrata) i svaka prodaja i povraćaj u Shopify POS-u može da se
+izda i preko našeg ESIR-a: ispravno, bez duplikata i bez gubitka, sa A4 **i** termalnim računom.
 
 ## 2. Ključna arhitektonska odluka: adapter za „fiskalno jezgro“
 
-Modul mora imati interfejs `FiscalProvider` sa dve implementacije, izabranim konfiguracijom:
+Modul Računi dobija interfejs `FiscalProvider`. Provajder se bira **po prodavnici** (podešavanje sa
+četiri oka, kao ostala podešavanja e-mosta), a za POS i po lokaciji. Tri implementacije:
 
-1. **`VendorEsirProvider`**: poziva API već odobrenog ESIR-a (`[DOBAVLJAČ, npr. Tezga / Teron / OFS]`).
-   Ovo je put za brz izlazak u produkciju, bez sopstvenog odobrenja kod Poreske uprave.
-2. **`TaxCoreProvider`**: naš ESIR koji direktno zove V-PFR i L-PFR (TaxCore API v3).
-   Ovo se gradi u drugoj fazi i koristi tek kad dobijemo rešenje PU.
+1. **`MinimaxProvider`**: postojeći kod modula Računi, izvučen iza interfejsa **bez promene ponašanja**.
+   Izdaje u Minimax-u; Minimax fiskalizuje (ESIR preko V-PFR-a), vraća PDF (A4) sa QR-om i linkom.
+   Postojeći testovi Računa moraju ostati zeleni posle refaktora; to je prvi kriterijum prihvatanja.
+2. **`TaxCoreProvider`**: naš ESIR, direktno V-PFR i L-PFR (TaxCore API v3). Koristi se tek kad
+   dobijemo rešenje PU.
+3. **`VendorEsirProvider`** (opciono, most do rešenja PU): API već odobrenog ESIR-a
+   (`[DOBAVLJAČ, npr. Otkucaj / Tezga Enterprise / Teron]`).
 
-Ostatak modula (Shopify integracija, model podataka, štampa, izveštaji) ne sme da zavisi od toga
-koja implementacija je aktivna.
+Ostatak modula (tok porudžbine, „Za pregled“, Tok, `fiskal.racuni`, racun-posta, štampa, izveštaji)
+ne sme da zavisi od toga koji provajder je aktivan.
 
 ```
-Shopify POS (UI extension) ─┐                                              ┌─> Vendor ESIR API
-Shopify webhooks ───────────┼─> Fiskalni modul (u modulu Računi) ─> FiscalProvider ─┤
-Modul Računi (A4 računi) ───┘        │        ▲                                     └─> V-PFR (HTTPS, mTLS+PAC)
-                                     │        │ artikli (PIM)                           L-PFR (HTTP, LAN, lokalni agent)
-                                     ▼        │
-                                   e-most ────┴─> skidanje stanja: Minimax ILI Shopify (po podešavanju klijenta)
+Shopify porudžbina (uplata, slanje, povrat) ─┐                                   ┌─> Minimax API (danas; A4 PDF)
+Shopify POS (UI extension, posle naplate) ───┼─> e-most › Računi ─> FiscalProvider ─┼─> V-PFR (HTTPS, mTLS+PAC)
+Ručno iz e-mosta (A4 račun) ─────────────────┘      │      ▲                       └─> L-PFR (LAN, lokalni agent)
+                                                    │      │ artikli i oznaka PDV iz PIM-a (pdv_stopa)
+                                                    ▼      │
+                     fiskal.racuni (metapolje) · racun-posta (e-poruka) · štampa A4/termalno
+                     zalihe: Minimax ILI Shopify (po podešavanju) · knjiženje: Minimax ili izvoz
 ```
+
+## 2b. Šta Minimax danas radi „usput“, a naš put mora da uradi sam
+
+Kad Minimax izda račun, uz fiskalizaciju se dešava još nekoliko stvari. Bez Minimax-a svaka od njih
+postaje izričit korak sa sopstvenim stanjem, ponavljanjem i testom:
+
+| Danas (Minimax) | Naš put (`TaxCoreProvider`) |
+|---|---|
+| Fiskalizacija, PDF A4 sa QR-om i PURS linkom | `journal`, `verificationUrl`, QR iz PFR odgovora; mi pravimo A4 PDF **i** termalni HTML/PNG |
+| Konačni račun „u pozadini“ refundira avans | dva poziva PFR-a: Avans Refundacija pa Promet Prodaja sa `referentDocumentNumber`; ako refundacija ne prođe, konačni se ne izdaje |
+| Izdavanje računa razdužuje skladište (`minimax.salesWarehouses`, skladište po lokaciji i kanalu web/pos) | e-most posle fiskalizacije šalje **poseban** izlaz zaliha: Minimax dokument bez fiskalizacije ako magacin vodi Minimax, ili Shopify inventory; pravilo protiv duplog skidanja iz 2a važi i dalje |
+| Knjiženje prihoda, POPDV 3.9 na avansu, SEF zbirno | ako klijent knjigovodstvo vodi u Minimax-u: e-most upisuje **već fiskalizovan** račun kao knjigovodstveni dokument, `TODO(Seyfor)`: koji API poziv to radi bez ponovne fiskalizacije; bez Minimax-a: izvoz za knjigovođu (`[CSV/XML]`) `TODO(pravno)` |
+| Režim obuke je kvačica na numeraciji, API ga ne vidi | vrsta računa `Training` u svakom zahtevu; sandbox V-PFR je posebno okruženje; nikad zajednički brojač probe i prave prodaje |
+| Numeracija ecom-mm / FSR (šifra se ne menja) | broj računa daje PFR (`JID-JID-brojač`); naš broj dokumenta (`FSR-01RS010703-…`) živi u e-mostu i Shopify-u, ne u žurnalu |
+| Firme: račun sa PIB-om, SEF | `buyerId 10:PIB`; e-faktura na SEF ostaje kroz Minimax ili poseban SEF modul, `TODO(pravno)` |
+
+Pravila prelaza:
+- Dokument zatvara **isti provajder koji ga je otvorio**: avans izdat preko Minimax-a zatvara se
+  konačnim preko Minimax-a. Mešanje (avans Minimax, konačni naš ESIR) dozvoljeno je tek kad se u
+  sandbox-u potvrdi da PFR prihvata referencu na račun drugog ESIR-a istog PIB-a.
+- Promena provajdera za prodavnicu važi samo za porudžbine plaćene posle promene.
+- `fiskal.racuni` i racun-posta se ne menjaju: svaki provajder upisuje isti oblik zapisa
+  (provajder, vrsta, transakcija, PFR broj, brojač, `sdcDateTime`, iznos, `verificationUrl`, žurnal
+  **bez izmene i bez preslovljavanja**, veza na PDF i na termalni prikaz).
+
+Brz dobitak koji treba proveriti pre gradnje: smemo li **žurnal koji vrati Minimax** odštampati na
+termalnom štampaču kao račun kupcu (Shopify POS Printing API)? Ako PU/Minimax kažu da, termalni
+račun dobijamo i bez sopstvenog ESIR-a. `TODO(pravno)`: pitati PU i podršku Minimax-a.
 
 ## 2a. Integracija preko e-mosta
 
-- **Artikli dolaze iz PIM-a preko e-mosta**: naziv, jedinica mere, GTIN, poreska oznaka, šifra (SKU).
-  PIM je jedini izvor istine za poresku oznaku; Shopify proizvod nosi istu šifru (SKU) radi uparivanja.
-  Artikal bez poreske oznake ne sme da uđe na fiskalni račun (greška, ne podrazumevana vrednost).
+- **Artikli dolaze iz PIM-a preko e-mosta**: naziv, jedinica mere, GTIN, oznaka PDV, šifra (SKU).
+  PIM nosi stopu na kategoriji i proizvodu sa izvorom (plan e-mosta 2.4b; ključ u paketu
+  `proizvodi[].atributi.pdv_stopa`; oznake `S20, S10, Z, E, OE`; za `Z` i `E` i osnov oslobođenja).
+  Stavka bez stope se odbija i ide u „Za pregled“, nikad podrazumevana vrednost.
+  Naš provajder preslikava PIM oznaku u poresku oznaku PFR-a (čitanu iz `/api/v3/status`), kao što
+  `MinimaxProvider` danas preslikava u stopu Minimax-a.
+- **Postojeći tokovi Računa se zadržavaju** (izvor: plan e-mosta i dnevnik izmena): avans na uplatu
+  (jedan red „Avans“ po stopi, nazivi `10: Аванс (Ђ)` 20 %, `11: Аванс (Е)` 10 %, `12: Аванс (Г)`,
+  `13: Аванс (А)`, broj porudžbine u redu ispod); konačni kad je porudžbina poslata (opciono po paketu,
+  poslednji paket zatvara tačan ostatak avansa po stopi); povraćaj pre konačnog vraća avans; povrat
+  robe posle konačnog: storno celog konačnog i nov račun samo za transport; delimičan povrat, drugi
+  avans i delimičan povraćaj avansa idu u „Za pregled“ dok se ne potvrde. Iznosi u celim parama,
+  provera do pare pre i posle izdavanja; neslaganje se ne izdaje. Broj porudžbine ide u napomenu
+  svakog dokumenta. Pre svake radnje proveri da li je dokument već izdat („Proveri“ povezuje postojeći).
+- Redosled kod povraćaja (odluka vlasnika): storno kupcu na potpis, pa izdavanje, pa povrat novca.
 - **Skidanje stanja**: posle uspešne fiskalizacije modul šalje događaj na e-most
   (`racun.fiskalizovan`, `refundacija.izvrsena`, `storno.izvrsen`) sa stavkama, količinama, lokacijom
   i PFR brojem. E-most, po podešavanju klijenta (`magacin = minimax | shopify`), skida ili vraća stanje.
@@ -58,9 +107,11 @@ Modul Računi (A4 računi) ───┘        │        ▲                   
 
 ## 3. Tehnološki okvir
 
-- Backend: `[npr. Node.js 22 + TypeScript + Fastify]`, baza `[PostgreSQL]`, red poruka `[npr. pg-boss / SQS]`.
-- Shopify: app sa POS UI extensions (Preact, verzija API-ja `[2026-10]`), Admin GraphQL API, webhooks.
-- Hosting: `[...]`, podaci u EU.
+- Kod ide u postojeći repozitorijum e-mosta (`novv-dev/e-most`), u modul Računi; **nije novi servis**.
+  Isti jezik, baza, red poslova, testovi (TypeScript, `tsc`, vitest) i pravila e-mosta: podešavanja sa
+  četiri oka, šifrovani pristupni podaci, dnevnik bez izmena, „Za pregled“ za sve što nije sigurno.
+- Shopify: POS UI extension se dodaje u postojeću aplikaciju eMost (Preact, API `[2026-10]`).
+- Lokalni agent za L-PFR (faza 3) je jedini novi program: mali servis u radnji, `[jezik]`.
 - Ne uvodi nove zavisnosti bez obrazloženja u PR opisu.
 
 ## 4. Domenski model (obavezno)
@@ -122,8 +173,10 @@ Modul Računi (A4 računi) ───┘        │        ▲                   
 - Pokrij i: zamenu robe (refundacija + nova prodaja), podeljeno plaćanje i poklon kartice,
   unos ID kupca/PIB-a na kasi, povraćaj u drugoj radnji, mapiranje
   `Shopify lokacija → poslovni prostor → bezbednosni element`.
-- Online Shopify porudžbine (ako ih bude): da li je kartica naplaćena pre isporuke avans ili promet
-  je `TODO(pravno)`.
+- Online porudžbine već imaju tok (avans na uplatu, konačni na slanje, vidi 2a); naš provajder ga
+  preuzima bez promene pravila. Konačni račun se štampa i stavlja u paket uz otpremnicu (A4 ili
+  termalno, po podešavanju magacina) i šalje e-poštom kroz racun-posta.
+- POS prodaja u radnji je Promet Prodaja u trenutku naplate (ne avans), sa skladištem lokacije.
 
 ## 7. Izgled računa (kad štampamo sami)
 
@@ -165,17 +218,24 @@ podrška za GTIN, zaokruživanje half-up na 2 decimale, sve vrste računa iz kla
 
 ## 10. Faze i kriterijumi prihvatanja
 
-1. **Faza 0 (1–2 dana):** skelet servisa, `FiscalProvider` interfejs, model podataka, migracije,
-   ugovorni testovi protiv OpenAPI-ja dobavljača.
-2. **Faza 1:** `VendorEsirProvider` + Shopify webhook sigurnosna mreža + admin ekran.
-   Prihvatanje: 100 test porudžbina u sandbox-u, nula duplikata pri dvostrukom slanju.
-3. **Faza 2:** POS UI extension (okidač, prikaz, štampa/mejl), refundacije iz POS-a.
-4. **Faza 3:** `TaxCoreProvider` (V-PFR sandbox + razvojni L-PFR, lokalni agent za L-PFR),
-   svi test slučajevi iz „Ručno testiranje ESIR proizvoda“, uzorci računa za prijavu PU.
+1. **Faza 0:** `FiscalProvider` interfejs; postojeći Minimax kod izvučen u `MinimaxProvider`
+   bez promene ponašanja. Prihvatanje: svi postojeći testovi Računa zeleni, isti dokumenti u Minimax-u
+   na probnoj prodavnici (režim obuke).
+2. **Faza 1:** zajednički izlaz: zapis u `fiskal.racuni`, termalni HTML/PNG (58/80 mm) i A4 PDF iz
+   žurnala; POS UI extension (okidač, prikaz, štampa na Epson/Star). Radi i sa `MinimaxProvider`-om
+   ako je odgovor na „brz dobitak“ iz 2b pozitivan.
+3. **Faza 2:** `TaxCoreProvider` na sandbox V-PFR-u: svi tokovi iz 2a (avans, konačni sa refundacijom
+   avansa, storno, transport, POS prodaja i povraćaj), odvojeno razduženje zaliha i knjiženje iz 2b.
+   Prijava na sandbox portal PU i sertifikati teku paralelno od prvog dana.
+4. **Faza 3:** L-PFR (razvojni L-PFR, lokalni agent u radnji), svi slučajevi iz „Ručno testiranje
+   ESIR proizvoda“, uzorci računa i upitnik za prijavu PU. `VendorEsirProvider` samo ako klijent
+   mora da radi bez Minimax-a pre rešenja PU.
 
 Testovi koji moraju postojati: primeri zaokruživanja iz PU dokumenta (5,1 → 5,10; 10,267 → 10,27;
 20,143 → 20,14; 0,123 × 9,90 → 1,22), refundacija bez reference mora da padne, nepostojeća poreska
-oznaka mora da padne, timeout posle potpisa ne sme da napravi duplikat.
+oznaka mora da padne, timeout posle potpisa ne sme da napravi duplikat, konačni posle neuspele
+refundacije avansa ne sme da se izda, ista porudžbina preko oba provajdera daje iste iznose po stopi
+do pare, zalihe se ne razdužuju dvaput (Minimax provajder razdužuje sam, naš put poseban izlaz).
 
 ## 11. Pravila rada
 
