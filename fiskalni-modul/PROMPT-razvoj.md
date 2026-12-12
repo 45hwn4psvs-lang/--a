@@ -104,9 +104,11 @@ postaje izričit korak sa sopstvenim stanjem, ponavljanjem i testom:
 | Firme: račun sa PIB-om, SEF | `buyerId 10:PIB`; e-faktura na SEF ostaje kroz Minimax ili poseban SEF modul, `TODO(pravno)` |
 
 Pravila prelaza:
-- Dokument zatvara **isti provajder koji ga je otvorio**: avans izdat preko Minimax-a zatvara se
-  konačnim preko Minimax-a. Mešanje (avans Minimax, konačni naš ESIR) dozvoljeno je tek kad se u
-  sandbox-u potvrdi da PFR prihvata referencu na račun drugog ESIR-a istog PIB-a.
+- Podrazumevano dokument zatvara **isti provajder koji ga je otvorio**. Za prelaz napravi i
+  **uvoz avansa iz prethodnog sistema** (uzor: Badi, „Ručno dodavanje avansa“): PFR broj poslednjeg
+  avansa, datum, prodajno mesto, kupac, plaćanja i specifikacija po poreskoj oznaci (zbir plaćanja =
+  zbir specifikacije), pa se taj avans zatvara našim ESIR-om. Pre puštanja potvrdi u sandbox-u da
+  PFR prihvata referencu na račun drugog ESIR-a istog PIB-a.
 - Promena provajdera za prodavnicu važi samo za porudžbine plaćene posle promene.
 - `fiskal.racuni` i racun-posta se ne menjaju: svaki provajder upisuje isti oblik zapisa
   (provajder, vrsta, transakcija, PFR broj, brojač, `sdcDateTime`, iznos, `verificationUrl`, žurnal
@@ -149,7 +151,15 @@ račun dobijamo i bez sopstvenog ESIR-a. `TODO(pravno)`: pitati PU i podršku Mi
   Isti jezik, baza, red poslova, testovi (TypeScript, `tsc`, vitest) i pravila e-mosta: podešavanja sa
   četiri oka, šifrovani pristupni podaci, dnevnik bez izmena, „Za pregled“ za sve što nije sigurno.
 - Shopify: POS UI extension se dodaje u postojeću aplikaciju eMost (Preact, API `[2026-10]`).
-- Lokalni agent za L-PFR (faza 3) je jedini novi program: mali servis u radnji, `[jezik]`.
+- **L-PFR ne gradimo.** Klijent koristi odobren softverski L-PFR (npr. Badi/StoreBuddy L-PFR,
+  rešenje 000-092-00-00181/2022-0000, radi uz bilo koji odobren ESIR, Windows/macOS/Linux/ARM i
+  Raspberry Pi, 600 RSD mesečno) ili hardverski L-PFR, uz čitač pametnih kartica sa bezbednosnim
+  elementom. Jedan bezbednosni element obradi najviše ~2 računa u sekundi.
+- **Lokalni agent** (faza 3) je jedini novi program: mali servis na istom računaru kao L-PFR. Sam
+  otvara **odlaznu** vezu ka e-mostu (WebSocket/HTTPS), prima zahteve i prosleđuje ih L-PFR-u na
+  `localhost`. Shopify POS na iPad-u **ne sme** direktno da zove L-PFR preko `http://` u lokalnoj
+  mreži: WebKit to ne radi pouzdano (Badi to izričito navodi za Safari; CORS i mešani sadržaj).
+  Agent vraća jasnu grešku ako zahtev stane pre PFR-a, nikad ne ostaje bez odgovora.
 - Ne uvodi nove zavisnosti bez obrazloženja u PR opisu.
 
 ## 4. Domenski model (obavezno)
@@ -171,6 +181,20 @@ račun dobijamo i bez sopstvenog ESIR-a. `TODO(pravno)`: pitati PU i podršku Mi
   `void` (storno greškom izdatog računa: refundacija sa PIB-om prodavca kao kupcem), `copy`,
   `advance-case` (avans → dodatne uplate → `close`: Avans Refundacija pa Promet Prodaja; ako refundacija
   ne prođe, konačni račun se ne izdaje), automatska Kopija Refundacije sa linijom za potpis kod gotovine.
+- **Oblik API-ja modula** (uzor: Badi API v2, radnje nad računom umesto sirovog TaxCore-a):
+  `POST /fiscal/receipts` (prodaja, avans, predračun, obuka), `POST /fiscal/receipts/{pfr}/add-advance-payment`,
+  `POST /fiscal/receipts/{pfr}/close-advance` (vraća **niz**: Avans Refundacija + Promet Prodaja),
+  `POST /fiscal/receipts/{pfr}/refund` (`buyerId` obavezan, stavke i količine ograničene originalom),
+  `POST /fiscal/receipts/{pfr}/copy`. Svaki zahtev: `receiptDelivery` (`thermal`, `a4`, `pdf`, `email`),
+  `additionalText` (ispod fiskalnog dela), `posTime` za avans uplaćen ranijeg datuma (ESIR vreme =
+  datum uplate, u vremenskoj zoni Srbije sa eksplicitnim pomakom).
+- **Avansni lanac** kao entitet: prva uplata, dodatne uplate, refundacije, konačni; status
+  `Otvoren | Delimično zatvoren | Zatvoren`; uplaćeno, zatvoreno, preostalo. Avans bez poznatog
+  konačnog iznosa nosi `advanceSpecification` po poreskoj oznaci (obavezno kad ima više oznaka).
+  Validacije kao posebne greške: zbir plaćanja manji od iznosa, zbir 0, specifikacija se ne poklapa
+  sa oznakama stavki, avans već zatvoren, avans već ceo uplaćen.
+- Popust na celom računu raspoređuje se po stavkama tačno do pare (e-most to već radi); ne
+  primenjivati procenat na svaku stavku posebno, jer to pravi razliku u zbiru (Badi to navodi kao ograničenje).
 
 ## 5. Pouzdanost i idempotentnost
 
@@ -190,6 +214,8 @@ račun dobijamo i bez sopstvenog ESIR-a. `TODO(pravno)`: pitati PU i podršku Mi
   odlaganjem; HMAC potpis webhook-ova.
 - Kod V-PFR-a ne postoji rad bez interneta. U poslovnom prostoru zakon traži i L-PFR
   (Zakon o fiskalizaciji, čl. 6 st. 4), pa `TaxCoreProvider` mora podržati oba.
+- Badi API nema ključ idempotentnosti (duplikat sprečava samo u svojoj kasi). Naš API ga **mora**
+  imati na svakoj radnji, uključujući `add-advance-payment`, `close-advance` i `refund`.
 
 ## 6. Shopify integracija
 
