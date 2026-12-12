@@ -27,6 +27,23 @@ izda i preko našeg ESIR-a: ispravno, bez duplikata i bez gubitka, sa A4 **i** t
 ## 2. Ključna arhitektonska odluka: adapter za „fiskalno jezgro“
 
 **Suština zadatka je jedno podešavanje klijenta: ko fiskalizuje, Minimax ili naš fiskalni modul.**
+To je odvojeno od pitanja **gde se vodi** knjigovodstvo i magacin. Naš modul radi **samo
+fiskalizaciju**; Minimax (ili Shopify za magacin) i dalje vodi sve ostalo. Glavni ciljni slučaj:
+
+| Kombinacija | Fiskalizuje | Vodi knjige | Vodi magacin |
+|---|---|---|---|
+| A: današnje stanje | Minimax (ESIR Minimax-a, V-PFR) | Minimax | Minimax ili Shopify |
+| **B: cilj** | **naš modul (L-PFR u radnji, V-PFR za internet)** | **Minimax** | Minimax ili Shopify |
+| C: bez Minimax-a | naš modul | izvoz za knjigovođu | Shopify |
+
+U kombinaciji B e-most posle fiskalizacije šalje u Minimax **već fiskalizovan** dokument (sa našim
+PFR brojem i vremenom), samo radi knjiženja i razduženja skladišta. Minimax ga **ne sme ponovo
+fiskalizovati**. Ovo je najveća otvorena tačka i proverava se pre gradnje (`TODO(Seyfor)`), dve opcije:
+1. **po računu**: izdat račun u Minimax-u na **nefiskalnoj numeraciji**, sa PFR brojem u napomeni i
+   skladištem na redu; knjiži prihod i razdužuje magacin kao danas;
+2. **dnevno**: zbir dana po stopi i načinu plaćanja (presek stanja) kao temeljnica, plus izlaz robe
+   po artiklima iz e-mosta.
+Knjigovođa bira opciju; ugovor ka Minimax-u ide kroz postojeći Minimax klijent e-mosta.
 
 Podešavanje u e-mostu, Računi › Fiskalizacija (četiri oka, verzija podešavanja, upis u dnevnik):
 
@@ -35,6 +52,8 @@ Podešavanje u e-mostu, Računi › Fiskalizacija (četiri oka, verzija podešav
 | `fiskalizacija.izdavalac` | `minimax` \| `emost` | `minimax` = današnje stanje (ESIR Minimax-a, samo A4). `emost` = naš ESIR (A4 i termalno) |
 | `fiskalizacija.pfr` (samo za `emost`) | `v-pfr` \| `l-pfr` | **po poslovnom prostoru (Shopify lokaciji)**: internet prodavnica obično V-PFR; radnja L-PFR (zakon traži L-PFR u poslovnom prostoru) uz V-PFR kao rezervu |
 | `fiskalizacija.bezbednosniElement` (samo za `emost`) | sertifikat (PFX + lozinka + PAC) za V-PFR, ili adresa lokalnog agenta i PIN za L-PFR | šifrovano, nikad se ne prikazuje posle upisa |
+| `vodjenje.knjige` | `minimax` \| `izvoz` | nezavisno od izdavaoca; uz `minimax` važi kombinacija B |
+| `vodjenje.magacin` | `minimax` \| `shopify` | postojeće podešavanje e-mosta (2a) |
 | `fiskalizacija.okruzenje` | `proba` \| `produkcija` | proba = sandbox PU i vrsta računa Obuka; nema zajedničkog brojača |
 | `fiskalizacija.stampa` | `a4` \| `termalno-80` \| `termalno-58` (po lokaciji) | termalno samo uz `emost` (dok se ne potvrdi štampa Minimax žurnala, vidi 2b) |
 
@@ -79,7 +98,7 @@ postaje izričit korak sa sopstvenim stanjem, ponavljanjem i testom:
 | Fiskalizacija, PDF A4 sa QR-om i PURS linkom | `journal`, `verificationUrl`, QR iz PFR odgovora; mi pravimo A4 PDF **i** termalni HTML/PNG |
 | Konačni račun „u pozadini“ refundira avans | dva poziva PFR-a: Avans Refundacija pa Promet Prodaja sa `referentDocumentNumber`; ako refundacija ne prođe, konačni se ne izdaje |
 | Izdavanje računa razdužuje skladište (`minimax.salesWarehouses`, skladište po lokaciji i kanalu web/pos) | e-most posle fiskalizacije šalje **poseban** izlaz zaliha: Minimax dokument bez fiskalizacije ako magacin vodi Minimax, ili Shopify inventory; pravilo protiv duplog skidanja iz 2a važi i dalje |
-| Knjiženje prihoda, POPDV 3.9 na avansu, SEF zbirno | ako klijent knjigovodstvo vodi u Minimax-u: e-most upisuje **već fiskalizovan** račun kao knjigovodstveni dokument, `TODO(Seyfor)`: koji API poziv to radi bez ponovne fiskalizacije; bez Minimax-a: izvoz za knjigovođu (`[CSV/XML]`) `TODO(pravno)` |
+| Knjiženje prihoda, POPDV 3.9 na avansu, SEF zbirno | kombinacija B iz odeljka 2: e-most upisuje **već fiskalizovan** račun u Minimax (po računu na nefiskalnoj numeraciji ili dnevno), `TODO(Seyfor)`; bez Minimax-a: izvoz za knjigovođu (`[CSV/XML]`) `TODO(pravno)` |
 | Režim obuke je kvačica na numeraciji, API ga ne vidi | vrsta računa `Training` u svakom zahtevu; sandbox V-PFR je posebno okruženje; nikad zajednički brojač probe i prave prodaje |
 | Numeracija ecom-mm / FSR (šifra se ne menja) | broj računa daje PFR (`JID-JID-brojač`); naš broj dokumenta (`FSR-01RS010703-…`) živi u e-mostu i Shopify-u, ne u žurnalu |
 | Firme: račun sa PIB-om, SEF | `buyerId 10:PIB`; e-faktura na SEF ostaje kroz Minimax ili poseban SEF modul, `TODO(pravno)` |
