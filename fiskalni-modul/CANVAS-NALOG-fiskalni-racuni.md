@@ -103,13 +103,17 @@ Shopify radnik → ime kasira na računu. Podrazumevano za internet: „WEB KASA
 
 ## 2. Lista: Računi › Fiskalni računi (elektronski žurnal)
 
-- **Kolone:** PFR broj (sa dugmetom za kopiranje), brojač, datum i vreme PFR-a, vrsta, transakcija,
+- **Jedna lista za oba izdavaoca (vlasnik, 12. 12. 2026.):** vide se i računi koje je izdao Minimax i
+  računi koje je izdao e-most. Na vrhu je prekidač **Izdavalac: Svi · e-most · Minimax**, a brojke iznad
+  tabele prate izbor. Isti prekidač je i na Avansima.
+- **Kolone:** PFR broj (sa dugmetom za kopiranje), datum i vreme PFR-a, vrsta, transakcija,
   iznos, način plaćanja, porudžbina (ceo broj, npr. ORD-01RS010703-1012), lokacija, kasir,
   izdavalac (Minimax / e-most), stanje.
 - **Vrsta:** Promet · Avans · Kopija · Predračun · Obuka. **Transakcija:** Prodaja · Refundacija.
 - **Stanja:** Izdat · U obradi · Odbijen · Ishod nepoznat (provera u toku) · Za pregled.
   Ishod nepoznat se nikad ne ponavlja sam, ima posebnu oznaku.
-- **Filteri:** period (podrazumevano 30 dana), vrsta, transakcija, stanje, lokacija, izdavalac,
+- Brojač računa je u detaljima, ne u listi (zbog širine).
+- **Filteri:** period (podrazumevano 30 dana), vrsta, transakcija, stanje, lokacija,
   način plaćanja, pretraga po PFR broju ili porudžbini.
 - **Prazno stanje:** „Još nema fiskalnih računa.“ U probi: „Računi obuke se ovde vide sa oznakom PROBA.“
 
@@ -131,6 +135,10 @@ Shopify radnik → ime kasira na računu. Podrazumevano za internet: „WEB KASA
   - traži ID kupca;
   - kod gotovine se automatski pravi i kopija sa linijom za potpis kupca.
 - **Storno** greškom izdatog računa je posebna radnja sa obaveznim razlogom.
+- **Račun koji je izdao Minimax** [pretpostavka]: podaci dolaze iz dnevnika porudžbine (`fiskal.racuni`),
+  levo je A4 PDF iz Minimax-a. Akcije: Preuzmi PDF, Pošalji e-poštom. Refundacija i storno idu
+  preko Minimax-a (kao danas), sa napomenom „Izdao Minimax: refundacija se izdaje u Minimax-u“.
+  Termalna štampa i kopija iz e-mosta nisu ponuđene.
 
 ## 4. Avansi
 
