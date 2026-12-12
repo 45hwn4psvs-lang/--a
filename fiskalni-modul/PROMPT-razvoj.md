@@ -26,16 +26,35 @@ izda i preko našeg ESIR-a: ispravno, bez duplikata i bez gubitka, sa A4 **i** t
 
 ## 2. Ključna arhitektonska odluka: adapter za „fiskalno jezgro“
 
-Modul Računi dobija interfejs `FiscalProvider`. Provajder se bira **po prodavnici** (podešavanje sa
-četiri oka, kao ostala podešavanja e-mosta), a za POS i po lokaciji. Tri implementacije:
+**Suština zadatka je jedno podešavanje klijenta: ko fiskalizuje, Minimax ili naš fiskalni modul.**
+
+Podešavanje u e-mostu, Računi › Fiskalizacija (četiri oka, verzija podešavanja, upis u dnevnik):
+
+| Polje | Vrednosti | Napomena |
+|---|---|---|
+| `fiskalizacija.izdavalac` | `minimax` \| `emost` | `minimax` = današnje stanje (ESIR Minimax-a, samo A4). `emost` = naš ESIR (A4 i termalno) |
+| `fiskalizacija.pfr` (samo za `emost`) | `v-pfr` \| `l-pfr` | **po poslovnom prostoru (Shopify lokaciji)**: internet prodavnica obično V-PFR; radnja L-PFR (zakon traži L-PFR u poslovnom prostoru) uz V-PFR kao rezervu |
+| `fiskalizacija.bezbednosniElement` (samo za `emost`) | sertifikat (PFX + lozinka + PAC) za V-PFR, ili adresa lokalnog agenta i PIN za L-PFR | šifrovano, nikad se ne prikazuje posle upisa |
+| `fiskalizacija.okruzenje` | `proba` \| `produkcija` | proba = sandbox PU i vrsta računa Obuka; nema zajedničkog brojača |
+| `fiskalizacija.stampa` | `a4` \| `termalno-80` \| `termalno-58` (po lokaciji) | termalno samo uz `emost` (dok se ne potvrdi štampa Minimax žurnala, vidi 2b) |
+
+Pravila podešavanja:
+- „Proveri vezu“ pre čuvanja: za `minimax` postojeća provera; za `emost` poziv `/api/v3/status`
+  (i `/api/v3/attention` za L-PFR), prikaz poreskih stopa i datuma isteka sertifikata.
+- Promena izdavaoca važi za porudžbine plaćene posle promene; otvoreni avansi se zatvaraju kod
+  izdavaoca koji ih je izdao (2b).
+- Izbor `emost` je onemogućen dok rešenje PU za naš ESIR nije upisano (broj rešenja, IB ESIR-a);
+  do tada je dostupan samo u okruženju `proba`.
+
+U kodu to je interfejs `FiscalProvider`, izabran ovim podešavanjem. Implementacije:
 
 1. **`MinimaxProvider`**: postojeći kod modula Računi, izvučen iza interfejsa **bez promene ponašanja**.
    Izdaje u Minimax-u; Minimax fiskalizuje (ESIR preko V-PFR-a), vraća PDF (A4) sa QR-om i linkom.
    Postojeći testovi Računa moraju ostati zeleni posle refaktora; to je prvi kriterijum prihvatanja.
 2. **`TaxCoreProvider`**: naš ESIR, direktno V-PFR i L-PFR (TaxCore API v3). Koristi se tek kad
    dobijemo rešenje PU.
-3. **`VendorEsirProvider`** (opciono, most do rešenja PU): API već odobrenog ESIR-a
-   (`[DOBAVLJAČ, npr. Otkucaj / Tezga Enterprise / Teron]`).
+3. **`VendorEsirProvider`** (opciono, nije izbor u podešavanju klijenta): API već odobrenog ESIR-a
+   (`[DOBAVLJAČ, npr. Otkucaj / Tezga Enterprise / Teron]`), samo ako zatreba most do rešenja PU.
 
 Ostatak modula (tok porudžbine, „Za pregled“, Tok, `fiskal.racuni`, racun-posta, štampa, izveštaji)
 ne sme da zavisi od toga koji provajder je aktivan.
