@@ -35,6 +35,13 @@ kartica (za V-PFR je fajl), pa za radnju važi:
   dobavljača), uključen u mrežu; niko u radnji ne dira karticu. PIN posle restarta šalje naš agent
   automatski (`/api/v3/pin`, PIN šifrovan u e-mostu), nikad ga ne kuca radnik. Komunikacija je po
   standardnom TaxCore protokolu, pa radi sa svakim odobrenim L-PFR-om.
+- **Shopify POS Hub ne rešava L-PFR**: podržava samo navedene uređaje (štampače računa, čitače
+  platnih kartica Tap & Chip / WisePad 3, skenere, tastature), a iPad ne može da pokreće L-PFR niti
+  drajver čitača pametne kartice. Hub koristimo samo za Epson štampač preko USB-a.
+- Raspored u radnji bez računara: uz ruter stoje hardverski L-PFR (mrežni uređaj) i naš agent na
+  malom uređaju (npr. Raspberry Pi), oba podešava naš servis jednom. `TODO(proba)`: da li POS UI
+  extension sme direktno da zove L-PFR u lokalnoj mreži (tada agent nije potreban); dok se ne dokaže,
+  ide preko agenta.
 - Ako ni to nije prihvatljivo: radnja samo preko V-PFR-a, uz pravni rizik (prema PU i dobavljačima,
   Zakon o fiskalizaciji čl. 6 st. 4 traži L-PFR u poslovnom prostoru). `TODO(pravno)`: odluka uz
   knjigovođu ili advokata pre puštanja. Kod u oba slučaja ostaje isti; razlika je samo podešavanje
