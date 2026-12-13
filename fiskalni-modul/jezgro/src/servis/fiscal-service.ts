@@ -2,7 +2,9 @@ import type { AvansniLanac } from '../domen/avans.js';
 import { FiskalnaGreska, jeFiskalnaGreska } from '../domen/greske.js';
 import { jeZakljucano, type FiskalnoMesto, type ResenjePU } from '../domen/fiskalno-mesto.js';
 import type { Pravilo } from '../domen/pravilo.js';
-import type { RazlogZaPregled, Stampa, Transakcija, VrstaRacuna } from '../domen/tipovi.js';
+import { VrstaPlacanja, type Placanje, type RazlogZaPregled, type Stampa, type Transakcija, type VrstaRacuna } from '../domen/tipovi.js';
+import type { Kupac } from '../domen/zahtev.js';
+import { proveriKupca } from '../racun/kupac.js';
 import type { ZahtevZaRacun } from '../domen/zahtev.js';
 import type { ZapisRacuna } from '../domen/zapis.js';
 import type { IshodPoziva, RezultatPFR } from '../pfr/pfr-connector.js';
@@ -15,7 +17,8 @@ import type { FiscalProvider, StanjeVeze } from '../provajderi/fiscal-provider.j
 import { proveriDoPare } from '../racun/provera-iznosa.js';
 import type { OpcijeSastavljanja, PripremljenRacun, Referenca, Tabele } from '../racun/sastavljanje.js';
 import { izaberiFiskalnoMesto } from '../rutiranje/pravila.js';
-import { hesTela, PosloviUToku } from './idempotentnost.js';
+import { Brava, hesTela, PosloviUToku } from './idempotentnost.js';
+import { stavkeRefundacije, vecRefundirano, izvedeniRacun, zahtevIzRacuna, type StavkaRefundacije } from './refundacija.js';
 import { dodajRazlog, prelaz, type Prelaz } from './stanja.js';
 import { razduziZalihe, type Magacin } from './zalihe.js';
 
@@ -48,7 +51,7 @@ export interface OpcijeIzdavanja {
 
 /** Interni opis dokumenta (koriste ga i refundacija, avansi, storno). */
 export interface Nacrt {
-  vrsta: Exclude<VrstaRacuna, 'Training'>;
+  vrsta: VrstaRacuna;
   transakcija: Transakcija;
   referenca?: Referenca;
   /** Zadato mesto (refundacija, lanac): pravila se ne pitaju. */
@@ -59,8 +62,21 @@ export interface Nacrt {
   razlogStorna?: string;
   /** Lanac porudžbine pri rutiranju (avans i konačni na istom mestu). */
   lanac?: AvansniLanac;
-  /** Ulazi u heš tela (npr. lista stavki za refundaciju). */
-  dodatakHesu?: unknown;
+  /** Gotov račun (izveden iz originala): sastavljanje se preskače. */
+  pripremljen?: PripremljenRacun;
+  refundiraneStavke?: StavkaRefundacije[];
+  potpisKupca?: boolean;
+}
+
+export interface OpcijeRefundacije {
+  kljuc: string;
+  /** Obavezan (PU): `šifra:broj`. */
+  kupac: Kupac;
+  /** Bez stavki: sav ostatak. */
+  stavke?: StavkaRefundacije[];
+  /** Obavezna kad je original plaćen na više načina, a refundacija nije cela. */
+  placanja?: Placanje[];
+  kasir?: string;
 }
 
 export interface IshodObrade {
@@ -75,6 +91,7 @@ const PODRAZUMEVANO_PONAVLJANJE = { pocetnoMs: 30_000, najviseMs: 60 * 60_000 };
 export class FiscalService {
   protected readonly o: OpcijeServisa;
   protected readonly poslovi = new PosloviUToku();
+  protected readonly brava = new Brava();
 
   constructor(o: OpcijeServisa) {
     this.o = o;
@@ -86,10 +103,10 @@ export class FiscalService {
   }
 
   /** Zajednički tok za sve dokumente. Rezervacija ključa je pre svakog poziva PFR-a. */
-  protected obradi(zahtev: ZahtevZaRacun, n: Nacrt): Promise<ZapisRacuna> {
+  protected obradi(zahtev: ZahtevZaRacun, n: Nacrt, osnovaHesa?: unknown): Promise<ZapisRacuna> {
     const kljuc = zahtev.kljucIdempotentnosti;
     const { lanac: _lanac, ...nacrtZaHes } = n;
-    const hes = hesTela({ zahtev, nacrt: nacrtZaHes });
+    const hes = hesTela(osnovaHesa ?? { zahtev, nacrt: nacrtZaHes });
     return this.poslovi.pokreni(kljuc, hes, async () => {
       const requestId = requestIdIzKljuca(kljuc);
       const id = requestId;
@@ -131,6 +148,8 @@ export class FiscalService {
         if (n.lanacId !== undefined) z.lanacId = n.lanacId;
         if (n.razlogStorna !== undefined) z.razlogStorna = n.razlogStorna;
         if (n.referenca !== undefined) z.referenca = n.referenca;
+        if (n.refundiraneStavke !== undefined) z.refundiraneStavke = n.refundiraneStavke;
+        if (n.potpisKupca) z.potpisKupca = true;
         await this.o.skladiste.sacuvaj(z);
         await this.o.skladiste.dodajTok({ zapisId: id, vreme: sad, dogadjaj: 'primljen', uStanje: 'RECEIVED' });
       }
@@ -178,12 +197,12 @@ export class FiscalService {
       });
     }
 
-    // 3. Sastavljanje
-    const opcije: OpcijeSastavljanja = { vrsta: n.vrsta, transakcija: n.transakcija };
+    // 3. Sastavljanje (izvedeni dokumenti ga već imaju)
+    const opcije: OpcijeSastavljanja = { vrsta: n.vrsta === 'Training' ? 'Normal' : n.vrsta, transakcija: n.transakcija };
     if (n.referenca) opcije.referenca = n.referenca;
     let pr;
     try {
-      pr = await prov.pripremi(zahtev, mesto, p.tabele, opcije);
+      pr = n.pripremljen ? { ok: true as const, racun: n.pripremljen } : await prov.pripremi(zahtev, mesto, p.tabele, opcije);
     } catch (e) {
       const razlog: RazlogZaPregled = jeFiskalnaGreska(e)
         ? { kod: 'neispravan_zahtev', detalj: e.message }
@@ -312,6 +331,8 @@ export class FiscalService {
 
   // TODO(e-most): `sacuvaj` i `objavi` u istoj transakciji baze (pravi outbox).
   private async objaviIzdat(z: ZapisRacuna): Promise<void> {
+    // Kopija nije nov promet: ne sme da pokrene ni zalihe ni povraćaj novca.
+    if (z.vrsta === 'Copy') return;
     const vrsta = this.vrstaDogadjaja(z);
     const pfrBroj = z.rezultat?.pfrBroj ?? z.id;
     const d: Dogadjaj = {
@@ -414,6 +435,128 @@ export class FiscalService {
     const prov = this.provajder(mesto);
     if (!prov) return { ok: false, greska: 'Izdavanje kroz Minimax nije povezano.' };
     return prov.proveriVezu(mesto);
+  }
+
+  /** Originalni račun po PFR broju; refundacija/kopija/storno samo nad našim izdatim računom. */
+  protected async original(pfrBroj: string, dozvoljeneVrste: VrstaRacuna[]): Promise<ZapisRacuna & { pripremljen: PripremljenRacun; rezultat: RezultatPFR }> {
+    const o = await this.o.skladiste.poPfrBroju(pfrBroj);
+    if (!o) throw new FiskalnaGreska('NEPOZNAT_RACUN', `Račun ${pfrBroj} nije poznat.`, { pfrBroj });
+    if (o.provajder === 'minimax') {
+      throw new FiskalnaGreska('IZDAO_MINIMAX', 'Izdao Minimax: refundacija, kopija i storno se izdaju u Minimax-u.', { pfrBroj });
+    }
+    if (o.stanje !== 'FISCALIZED' || !o.pripremljen || !o.rezultat) {
+      throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', `Račun ${pfrBroj} nije izdat.`, { pfrBroj });
+    }
+    if (!dozvoljeneVrste.includes(o.vrsta)) {
+      throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', `Radnja nije dozvoljena nad dokumentom vrste ${o.vrsta}.`, { pfrBroj });
+    }
+    return o as ZapisRacuna & { pripremljen: PripremljenRacun; rezultat: RezultatPFR };
+  }
+
+  private referenca(o: { rezultat: RezultatPFR }): Referenca {
+    return { pfrBroj: o.rezultat.pfrBroj, vreme: o.rezultat.sdcDateTime };
+  }
+
+  /**
+   * Refundacija (cela ili po stavkama) na istom fiskalnom mestu kao original.
+   * Kod gotovine se odmah izdaje i Kopija Refundacije sa linijom za potpis kupca.
+   * Vraća [refundacija] ili [refundacija, kopija].
+   */
+  async refundiraj(pfrBroj: string, r: OpcijeRefundacije): Promise<ZapisRacuna[]> {
+    if (!r.kupac?.buyerId?.trim()) {
+      throw new FiskalnaGreska('REFUNDACIJA_BEZ_KUPCA', 'Za refundaciju je obavezan ID kupca.', { pfrBroj });
+    }
+    const kupac = proveriKupca(r.kupac);
+    const original = await this.original(pfrBroj, ['Normal', 'Training']);
+    if (original.transakcija !== 'Sale') throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Refundira se samo prodaja.', { pfrBroj });
+    const { kljuc, ...ostalo } = r;
+    // Refundacije istog originala jedna za drugom, da dve različite ne pređu original.
+    // TODO(e-most): zaključavanje originala u bazi kad radi više procesa.
+    const refundacija = await this.brava.uRedu(`original:${original.id}`, async () => {
+      const ranije = (await this.o.skladiste.poOriginalu(original.id)).filter(
+        (z) => z.transakcija === 'Refund' && z.vrsta !== 'Copy' && z.stanje !== 'REJECTED' && z.kljuc !== kljuc,
+      );
+      const stavke = stavkeRefundacije(original.pripremljen, vecRefundirano(ranije), r.stavke);
+      const racun = izvedeniRacun(original.pripremljen, {
+        vrsta: original.vrsta,
+        transakcija: 'Refund',
+        referenca: this.referenca(original),
+        stavke,
+        kupac,
+        ...(r.placanja ? { placanja: r.placanja } : {}),
+        ...(r.kasir ? { kasir: r.kasir } : {}),
+      });
+      return this.obradi(zahtevIzRacuna(kljuc, original, racun, this.o.sat.sad()), this.nacrtIzvedenog(original, racun, { refundiraneStavke: stavke }), {
+        radnja: 'refundacija',
+        pfrBroj,
+        ...ostalo,
+      });
+    });
+    if (refundacija.stanje !== 'FISCALIZED' || !refundacija.pripremljen?.placanja.some((p) => p.vrsta === VrstaPlacanja.Cash)) {
+      return [refundacija];
+    }
+    const kopija = await this.kopijaZapisa(refundacija as ZapisRacuna & { pripremljen: PripremljenRacun; rezultat: RezultatPFR }, `${kljuc}:kopija`, true);
+    return [refundacija, kopija];
+  }
+
+  /** Kopija: `Copy`, ista transakcija, referenca na original. */
+  async kopija(pfrBroj: string, o: { kljuc: string }): Promise<ZapisRacuna> {
+    const original = await this.original(pfrBroj, ['Normal', 'Advance']);
+    return this.kopijaZapisa(original, o.kljuc, false);
+  }
+
+  private kopijaZapisa(original: ZapisRacuna & { pripremljen: PripremljenRacun; rezultat: RezultatPFR }, kljuc: string, potpisKupca: boolean): Promise<ZapisRacuna> {
+    const racun = izvedeniRacun(original.pripremljen, { vrsta: 'Copy', transakcija: original.transakcija, referenca: this.referenca(original) });
+    return this.obradi(zahtevIzRacuna(kljuc, original, racun, this.o.sat.sad()), this.nacrtIzvedenog(original, racun, { potpisKupca }), {
+      radnja: 'kopija',
+      pfrBroj: original.rezultat.pfrBroj,
+      potpisKupca,
+    });
+  }
+
+  /**
+   * Storno greškom izdatog računa: puna refundacija sa PIB-om prodavca kao kupcem i obaveznim razlogom.
+   * TODO(pravno): da li je ovo ispravan oblik storna i da li kod gotovine treba kopija sa potpisom.
+   */
+  async storno(pfrBroj: string, o: { kljuc: string; razlog: string; kasir?: string }): Promise<ZapisRacuna> {
+    const razlog = o.razlog?.trim();
+    if (!razlog) throw new FiskalnaGreska('STORNO_BEZ_RAZLOGA', 'Za storno je obavezan razlog.', { pfrBroj });
+    const original = await this.original(pfrBroj, ['Normal', 'Training']);
+    if (original.transakcija !== 'Sale') throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Stornira se samo prodaja.', { pfrBroj });
+    const p = await this.o.podesavanje();
+    const mesto = p.mesta.find((m) => m.id === original.fiskalnoMestoId);
+    if (!mesto) throw new FiskalnaGreska('NEPOZNATO_MESTO', `Fiskalno mesto ${original.fiskalnoMestoId ?? '?'} ne postoji.`);
+    return this.brava.uRedu(`original:${original.id}`, async () => {
+      const ranije = (await this.o.skladiste.poOriginalu(original.id)).filter(
+        (z) => z.transakcija === 'Refund' && z.vrsta !== 'Copy' && z.stanje !== 'REJECTED' && z.kljuc !== o.kljuc,
+      );
+      if (ranije.length) {
+        throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Račun je već (delimično) refundiran; storno nije moguć.', { pfrBroj });
+      }
+      const stavke = stavkeRefundacije(original.pripremljen, new Map());
+      const racun = izvedeniRacun(original.pripremljen, {
+        vrsta: original.vrsta,
+        transakcija: 'Refund',
+        referenca: this.referenca(original),
+        stavke,
+        kupac: { buyerId: `10:${mesto.firma.pib}` },
+        ...(o.kasir ? { kasir: o.kasir } : {}),
+      });
+      return this.obradi(
+        zahtevIzRacuna(o.kljuc, original, racun, this.o.sat.sad()),
+        this.nacrtIzvedenog(original, racun, { refundiraneStavke: stavke, razlogStorna: razlog }),
+        { radnja: 'storno', pfrBroj, razlog, kasir: o.kasir },
+      );
+    });
+  }
+
+  private nacrtIzvedenog(original: ZapisRacuna, racun: PripremljenRacun, dodatak: Partial<Nacrt>): Nacrt {
+    const n: Nacrt = { vrsta: racun.vrsta, transakcija: racun.transakcija, pripremljen: racun, originalId: original.id, ...dodatak };
+    if (racun.referenca) n.referenca = racun.referenca;
+    if (original.fiskalnoMestoId !== undefined) n.mestoId = original.fiskalnoMestoId;
+    if (original.stampa !== undefined) n.stampa = original.stampa;
+    if (original.lanacId !== undefined) n.lanacId = original.lanacId;
+    return n;
   }
 
   /** Zapis i dnevnik (za ekran detalja). */

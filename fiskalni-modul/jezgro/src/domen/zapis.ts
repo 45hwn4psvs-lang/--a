@@ -1,3 +1,4 @@
+import type { Kolicina } from './kolicina.js';
 import type { Para } from './novac.js';
 import type { Kanal, RazlogZaPregled, StanjeObrade, Stampa, Transakcija, VrstaRacuna } from './tipovi.js';
 import type { PripremljenRacun, Referenca } from '../racun/sastavljanje.js';
@@ -35,6 +36,10 @@ export interface ZapisRacuna {
   lanacId?: string;
   /** Za refundaciju: id originalnog zapisa. */
   originalId?: string;
+  /** Za refundaciju: koje stavke originala (indeks u pripremljenom računu) i koliko. */
+  refundiraneStavke?: { stavka: number; kolicina: Kolicina }[];
+  /** Kopija refundacije kod gotovine: štampa liniju za potpis kupca. */
+  potpisKupca?: boolean;
   /** Kod storna: obavezan razlog. */
   razlogStorna?: string;
   /** Broj dokumenta u Minimax-u (kad je izdao Minimax). */

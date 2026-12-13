@@ -1,4 +1,5 @@
 import type { EmostMesto } from '../domen/fiskalno-mesto.js';
+import { FiskalnaGreska } from '../domen/greske.js';
 import { jeCeoBroj, kolicina, pomnozi, type Kolicina } from '../domen/kolicina.js';
 import { izBigInt, oduzmi, podeliZaokruzi, type Para } from '../domen/novac.js';
 import type {
@@ -62,6 +63,13 @@ export interface OpcijeSastavljanja {
 
 export type RezultatSastavljanja = { ok: true; racun: PripremljenRacun } | { ok: false; razlozi: RazlogZaPregled[] };
 
+/** Refundacija i kopija bez reference na original se ne sastavljaju. */
+export function zahtevajReferencu(vrsta: VrstaRacuna, transakcija: Transakcija, referenca: Referenca | undefined): void {
+  if (!referenca && (transakcija === 'Refund' || vrsta === 'Copy')) {
+    throw new FiskalnaGreska('BEZ_REFERENCE', 'Refundacija i kopija moraju da upućuju na originalni račun.');
+  }
+}
+
 /** Porez sadržan u bruto iznosu: bruto × stopa / (100% + stopa), half-up. */
 export function porezIzBruto(bruto: Para, stopa: number): Para {
   return izBigInt(podeliZaokruzi(BigInt(bruto) * BigInt(stopa), 10000n + BigInt(stopa)));
@@ -112,6 +120,7 @@ export function sastaviRacun(
   tabele: Tabele,
   opcije: OpcijeSastavljanja,
 ): RezultatSastavljanja {
+  zahtevajReferencu(opcije.vrsta, opcije.transakcija, opcije.referenca);
   const razlozi: RazlogZaPregled[] = [];
 
   const sastavljene: { stavka: PripremljenaStavka; stopa: PoreskaStopa }[] = [];

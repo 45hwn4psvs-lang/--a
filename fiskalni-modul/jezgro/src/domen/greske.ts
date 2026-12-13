@@ -24,7 +24,9 @@ export type KodGreske =
   | 'NEISPRAVAN_ODGOVOR'
   | 'U_OBRADI'
   | 'KONFLIKT_VERZIJE'
-  | 'NEPROMENLJIV_ZAPIS';
+  | 'NEPROMENLJIV_ZAPIS'
+  | 'NEDOZVOLJENA_RADNJA'
+  | 'PLACANJE_NEJASNO';
 
 export class FiskalnaGreska extends Error {
   readonly kod: KodGreske;

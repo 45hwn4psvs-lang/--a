@@ -45,3 +45,22 @@ export class PosloviUToku {
     return p;
   }
 }
+
+/** Poslovi sa istim ključem idu jedan za drugim (npr. refundacije istog originala). */
+export class Brava {
+  private readonly repovi = new Map<string, Promise<unknown>>();
+
+  uRedu<T>(kljuc: string, posao: () => Promise<T>): Promise<T> {
+    const pre = this.repovi.get(kljuc) ?? Promise.resolve();
+    const p = pre.then(posao, posao);
+    const kraj = p.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.repovi.set(kljuc, kraj);
+    void kraj.then(() => {
+      if (this.repovi.get(kljuc) === kraj) this.repovi.delete(kljuc);
+    });
+    return p;
+  }
+}
