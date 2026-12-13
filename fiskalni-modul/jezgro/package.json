@@ -1,0 +1,26 @@
+{
+  "name": "@e-most/fiskalno-jezgro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fiskalno jezgro ESIR-a (klasa Napredni) za e-most: rutiranje, sastavljanje računa, PFR veza, avansi. Bez ekrana.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./testing": "./dist/testing.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
