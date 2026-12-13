@@ -4,6 +4,7 @@ import type { PoreskeStope, StanjeObrade } from '../domen/tipovi.js';
 import type { ZapisRacuna, ZapisToka } from '../domen/zapis.js';
 import type { Rezervacija, Skladiste } from '../portovi/skladiste.js';
 import { kanonskiJson } from '../servis/idempotentnost.js';
+import { odgovaraFilteru, vremeZapisa, type FilterRacuna, type RezultatPretrage, type Stranica } from '../servis/pretraga.js';
 
 const kopija = <T>(v: T): T => structuredClone(v);
 
@@ -64,6 +65,13 @@ export class MemorijskoSkladiste implements Skladiste {
 
   async sviZapisi(): Promise<ZapisRacuna[]> {
     return [...this.zapisi.values()].map(kopija);
+  }
+
+  async pretrazi(filter: FilterRacuna, stranica: Stranica = { od: 0, broj: 50 }): Promise<RezultatPretrage> {
+    const svi = [...this.zapisi.values()]
+      .filter((z) => odgovaraFilteru(z, filter))
+      .sort((a, b) => vremeZapisa(b).getTime() - vremeZapisa(a).getTime() || b.id.localeCompare(a.id));
+    return { zapisi: svi.slice(stranica.od, stranica.od + stranica.broj).map(kopija), ukupno: svi.length };
   }
 
   async dodajTok(t: ZapisToka): Promise<void> {

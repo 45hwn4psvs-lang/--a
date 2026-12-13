@@ -20,6 +20,7 @@ import type { Pravilo } from '../domen/pravilo.js';
 import { VrstaPlacanja, type Placanje, type RazlogZaPregled, type Stampa, type Transakcija, type VrstaRacuna } from '../domen/tipovi.js';
 import type { Kupac } from '../domen/zahtev.js';
 import { proveriKupca } from '../racun/kupac.js';
+import { zbirRacuna, type FilterRacuna, type RezultatPretrage, type Stranica, type ZbirRacuna } from './pretraga.js';
 import type { ZahtevZaRacun } from '../domen/zahtev.js';
 import type { ZapisRacuna } from '../domen/zapis.js';
 import type { IshodPoziva, RezultatPFR } from '../pfr/pfr-connector.js';
@@ -139,6 +140,32 @@ export interface IshodObrade {
   pokusano: number;
   izdato: number;
   jos: number;
+}
+
+export interface StanjeMesta {
+  id: string;
+  naziv: string;
+  sistem: 'emost' | 'minimax';
+  potpis: 'v-pfr' | 'l-pfr' | 'minimax';
+  okruzenje?: 'proba' | 'produkcija';
+  zakljucano: boolean;
+  sertifikatIsticeZaDana?: number;
+  /** Samo kad je tražena provera veze. */
+  veza?: boolean;
+}
+
+/** Kodovi su stabilni; tekst daje e-most. */
+export type Upozorenje =
+  | { kod: 'sertifikat_istice' | 'sertifikat_istekao'; mestoId: string; dana: number }
+  | { kod: 'mesto_zakljucano' | 'veza'; mestoId: string }
+  | { kod: 'ceka_izdavanje' | 'za_pregled' | 'ishod_nepoznat'; broj: number };
+
+export interface StanjeFiskalizacije {
+  mesta: StanjeMesta[];
+  cekaIzdavanje: number;
+  zaPregled: number;
+  ishodNepoznat: number;
+  upozorenja: Upozorenje[];
 }
 
 const PODRAZUMEVANO_PONAVLJANJE = { pocetnoMs: 30_000, najviseMs: 60 * 60_000 };
@@ -278,6 +305,7 @@ export class FiscalService {
       fiskalnoMestoId: mesto.id,
       provajder: mesto.sistem,
       stampa,
+      potpis: mesto.sistem === 'emost' ? mesto.pfr : 'minimax',
       pripremljen,
       ukupno: pripremljen.ukupno,
       vrsta: pripremljen.vrsta,
@@ -345,13 +373,16 @@ export class FiscalService {
   /** Posle PFR broja: provera do pare, osnovica iz našeg računa, događaj. */
   private async izdato(z: ZapisRacuna, rez: RezultatPFR, dogadjaj: string): Promise<ZapisRacuna> {
     const nasi = new Map((z.pripremljen?.porezi ?? []).map((p) => [p.oznaka, p.osnovica]));
-    const rezultat: RezultatPFR = { ...rez, porezi: rez.porezi.map((p) => ({ ...p, osnovica: nasi.get(p.oznaka) ?? p.osnovica })) };
+    const { brojUMinimaxu, ...cist } = rez as RezultatPFR & { brojUMinimaxu?: string };
+    const rezultat: RezultatPFR = { ...cist, porezi: cist.porezi.map((p) => ({ ...p, osnovica: nasi.get(p.oznaka) ?? p.osnovica })) };
     let razlozi = z.razlozi.filter((r) => r.kod !== 'ishod_nepoznat');
     if (z.ukupno !== undefined) {
       const raz = proveriDoPare(rezultat.ukupno, z.ukupno, 'Iznos iz PFR-a');
       if (raz) razlozi = dodajRazlog(razlozi, raz);
     }
-    const r = await this.upisi(prelaz(z, 'FISCALIZED', this.o.sat.sad(), dogadjaj, { rezultat, razlozi }, rezultat.pfrBroj));
+    const r = await this.upisi(
+      prelaz(z, 'FISCALIZED', this.o.sat.sad(), dogadjaj, { rezultat, razlozi, ...(brojUMinimaxu ? { brojUMinimaxu } : {}) }, rezultat.pfrBroj),
+    );
     await this.objaviIzdat(r);
     if (r.ulogaULancu) await this.upisiULanac(r);
     return r;
@@ -986,6 +1017,55 @@ export class FiscalService {
   async avans(porudzbina: string): Promise<{ lanac: AvansniLanac; presek: ReturnType<typeof stanjeLanca> } | undefined> {
     const l = await this.o.skladiste.lanacPorudzbine(porudzbina);
     return l && { lanac: l, presek: stanjeLanca(l) };
+  }
+
+  // ───────────────────────── Lista i stanje ─────────────────────────
+
+  /** Lista (CN 2) sa zbirom za ceo izbor, ne samo za stranicu. TODO(e-most): zbir kao agregat u bazi. */
+  async lista(filter: FilterRacuna, stranica?: Stranica): Promise<RezultatPretrage & { zbir: ZbirRacuna }> {
+    const r = await this.o.skladiste.pretrazi(filter, stranica);
+    const svi = await this.o.skladiste.pretrazi(filter, { od: 0, broj: Number.MAX_SAFE_INTEGER });
+    return { ...r, zbir: zbirRacuna(svi.zapisi) };
+  }
+
+  /**
+   * Kartica stanja (CN 7): po mestu okruženje, potpis, sertifikat; brojevi koji čekaju izdavanje,
+   * za pregled i nepoznatog ishoda. Sa `proveriVezu` pita i PFR/Minimax (mreža).
+   */
+  async stanjeFiskalizacije(o: { proveriVezu?: boolean; pragDana?: number } = {}): Promise<StanjeFiskalizacije> {
+    const p = await this.o.podesavanje();
+    const sad = this.o.sat.sad();
+    const prag = o.pragDana ?? 30; // TODO(e-most): prag upozorenja za sertifikat
+    const otvoreni = await this.o.skladiste.uStanju(['RECEIVED', 'SUBMITTING', 'NOT_FISCALIZED', 'OUTCOME_UNKNOWN', 'RECONCILING', 'ZA_PREGLED']);
+    const mesta: StanjeMesta[] = [];
+    const upozorenja: Upozorenje[] = [];
+    for (const m of p.mesta) {
+      const sm: StanjeMesta = { id: m.id, naziv: m.naziv, sistem: m.sistem, potpis: m.sistem === 'emost' ? m.pfr : 'minimax', zakljucano: jeZakljucano(m, p.resenjePU) };
+      if (m.sistem === 'emost') {
+        sm.okruzenje = m.okruzenje;
+        if (m.sertifikatVaziDo) {
+          const dana = Math.floor((m.sertifikatVaziDo.getTime() - sad.getTime()) / 86_400_000);
+          sm.sertifikatIsticeZaDana = dana;
+          if (dana < 0) upozorenja.push({ kod: 'sertifikat_istekao', mestoId: m.id, dana });
+          else if (dana <= prag) upozorenja.push({ kod: 'sertifikat_istice', mestoId: m.id, dana });
+        }
+      }
+      if (sm.zakljucano) upozorenja.push({ kod: 'mesto_zakljucano', mestoId: m.id });
+      if (o.proveriVezu) {
+        const v = await this.proveriVezu(m.id).catch((e: unknown) => ({ ok: false, greska: e instanceof Error ? e.message : 'greška' }));
+        sm.veza = v.ok;
+        if (!v.ok) upozorenja.push({ kod: 'veza', mestoId: m.id });
+      }
+      mesta.push(sm);
+    }
+    const broj = (stanja: ZapisRacuna['stanje'][]) => otvoreni.filter((z) => stanja.includes(z.stanje)).length;
+    const cekaIzdavanje = broj(['RECEIVED', 'SUBMITTING', 'NOT_FISCALIZED']);
+    const zaPregled = broj(['ZA_PREGLED']);
+    const ishodNepoznat = broj(['OUTCOME_UNKNOWN', 'RECONCILING']);
+    if (cekaIzdavanje) upozorenja.push({ kod: 'ceka_izdavanje', broj: cekaIzdavanje });
+    if (zaPregled) upozorenja.push({ kod: 'za_pregled', broj: zaPregled });
+    if (ishodNepoznat) upozorenja.push({ kod: 'ishod_nepoznat', broj: ishodNepoznat });
+    return { mesta, cekaIzdavanje, zaPregled, ishodNepoznat, upozorenja };
   }
 
   /** Zapis i dnevnik (za ekran detalja). */

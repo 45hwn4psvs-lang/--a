@@ -1,6 +1,7 @@
 import type { AvansniLanac } from '../domen/avans.js';
 import type { PoreskeStope, StanjeObrade } from '../domen/tipovi.js';
 import type { ZapisRacuna, ZapisToka } from '../domen/zapis.js';
+import type { FilterRacuna, RezultatPretrage, Stranica } from '../servis/pretraga.js';
 
 export type Rezervacija = { nov: true } | { nov: false; zapisId: string; hesTela: string };
 
@@ -18,6 +19,8 @@ export interface Skladiste {
   poLancu(lanacId: string): Promise<ZapisRacuna[]>;
   uStanju(stanja: StanjeObrade[]): Promise<ZapisRacuna[]>;
   sviZapisi(): Promise<ZapisRacuna[]>;
+  /** Lista (CN 2): najnoviji prvi; pravila filtera su u `odgovaraFilteru`. */
+  pretrazi(filter: FilterRacuna, stranica?: Stranica): Promise<RezultatPretrage>;
   dodajTok(t: ZapisToka): Promise<void>;
   tok(zapisId: string): Promise<ZapisToka[]>;
   stope(mestoId: string): Promise<PoreskeStope | undefined>;

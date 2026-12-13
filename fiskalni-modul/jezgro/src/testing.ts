@@ -6,3 +6,4 @@ export { MemorijskoSkladiste } from './memorija/skladiste.js';
 export { MemorijskiOutbox } from './memorija/outbox.js';
 export { PomerljiviSat } from './memorija/sat.js';
 export { LazniCitacSertifikata } from './memorija/sertifikat.js';
+export { LazniMinimax } from './memorija/minimax.js';

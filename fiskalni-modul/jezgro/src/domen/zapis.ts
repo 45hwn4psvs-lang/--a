@@ -13,6 +13,8 @@ export interface ZapisRacuna {
   requestId: string;
   provajder: 'emost' | 'minimax';
   fiskalnoMestoId?: string;
+  /** Ko potpisuje: V-PFR, L-PFR ili Minimax (filter „potpis“). */
+  potpis?: 'v-pfr' | 'l-pfr' | 'minimax';
   stampa?: Stampa;
   vrsta: VrstaRacuna;
   transakcija: Transakcija;
