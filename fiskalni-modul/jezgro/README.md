@@ -1,10 +1,7 @@
 # Fiskalno jezgro (e-most, ESIR klasa Napredni)
 
-Čist TypeScript, bez ekrana i bez zavisnosti u radu. Radi sledeće:
-- bira fiskalno mesto po pravilima;
-- sastavlja račun do pare;
-- razgovara sa PFR-om (V-PFR, a L-PFR kasnije) ili sa Minimax-om;
-- vodi stanja, idempotentnost, avanse i outbox događaje.
+Čist TypeScript, bez ekrana i bez zavisnosti u radu: bira fiskalno mesto po pravilima, sastavlja račun
+do pare, razgovara sa PFR-om (V-PFR; L-PFR kasnije) ili Minimax-om, vodi stanja, avanse i outbox.
 
 Izrađeno po `../PROMPT-izrada-jezgra.md`; izgled ekrana dolazi iz e-mosta.
 
@@ -18,11 +15,9 @@ await servis.izdaj(zahtev);                       // promet / predračun / avans
 await servis.refundiraj(pfr, { kljuc, kupac });   // [refundacija] ili [refundacija, kopija] kod gotovine
 await servis.zatvoriAvans(porudzbina, { zahtev, poslednji: true }); // [refundacija avansa, konačni]
 ```
-`FiscalService` pruža sledeće metode:
-- izdavanje: `izdaj`, `refundiraj`, `kopija`, `storno`;
-- avansi: `otvoriAvans`, `dodajUplatu`, `zatvoriAvans`, `vratiAvans`, `uveziAvans`, `obrisiUvezeniLanac`, `avans`;
-- održavanje: `proveriKodPU`, `obradiNaCekanju` (pokreće je e-most, npr. na minut), `proveriVezu`;
-- lista i stanje: `lista`, `stanjeFiskalizacije`, `zapis`.
+Ostale metode: `kopija`, `storno`, `otvoriAvans`, `dodajUplatu`, `vratiAvans`, `uveziAvans`,
+`obrisiUvezeniLanac`, `avans`, `proveriKodPU`, `obradiNaCekanju` (e-most je pokreće, npr. na minut),
+`proveriVezu`, `lista`, `stanjeFiskalizacije`, `zapis`.
 
 ## Portovi (implementira e-most)
 | Port | Šta |
@@ -52,18 +47,8 @@ Memorijske verzije svih portova i lažni PFR/Minimax: `@e-most/fiskalno-jezgro/t
 ## Otvoreno (`grep -rn "TODO(" src`)
 - **TODO(sandbox), 20:** nazivi polja i putanje TaxCore v3 (`pfr/taxcore-polja.ts`), oblik RequestId-a, odgovor „ne postoji“ (404?), Training u probi, referenca konačnog i plaćanja posle avansa, referenca na račun drugog ESIR-a.
 - **TODO(pravno), 6:** osnov oslobođenja, ugostiteljska plaćanja, šifarnik ID kupca, oblik storna, plaćanja refundacije avansa, ID kupca pri zatvaranju avansa.
-- **TODO(e-most), 12:**
-  - šta Minimax vraća;
-  - nazivi redova avansa;
-  - outbox u istoj transakciji;
-  - zaključavanje originala i lanca u bazi;
-  - zbir kao agregat;
-  - pragovi i keš stopa;
-  - L-PFR agent;
-  - zalihe za sajt kad ih vodi Shopify.
-- **[potvrditi] od vlasnika** (e-most sesija, 13. 12.):
-  - razlog nezatvorenosti avansa;
-  - zatvaranje lanca tek po izvodu banke;
-  - račun kupca za povraćaj prenosom.
-
-  Starost i zbirovi već postoje (`starostDana`, `zbiroviAvansa`).
+- **TODO(e-most), 12:** šta Minimax vraća; nazivi redova avansa; outbox u istoj transakciji;
+  zaključavanje originala i lanca u bazi; zbir kao agregat; pragovi i keš stopa; L-PFR agent;
+  zalihe za sajt kad ih vodi Shopify.
+- **[potvrditi] od vlasnika** (e-most sesija, 13. 12.): razlog nezatvorenosti avansa; zatvaranje lanca
+  tek po izvodu banke; račun kupca za povraćaj prenosom. Starost i zbirovi već postoje.
