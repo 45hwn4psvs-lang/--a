@@ -1,0 +1,40 @@
+/** Stabilni kodovi grešaka jezgra. Testovi i e-most proveravaju `kod`, ne tekst. */
+export type KodGreske =
+  | 'NEISPRAVAN_IZNOS'
+  | 'PREKORACENJE'
+  | 'NEISPRAVNA_KOLICINA'
+  | 'NEISPRAVNO_PODESAVANJE'
+  | 'KLJUC_DRUGO_TELO'
+  | 'REFUNDACIJA_BEZ_KUPCA'
+  | 'BEZ_REFERENCE'
+  | 'KOLICINA_PREKO_ORIGINALA'
+  | 'AVANS_ZATVOREN'
+  | 'AVANS_CEO_UPLACEN'
+  | 'ZBIR_NULA'
+  | 'SPECIFIKACIJA_NE_ODGOVARA'
+  | 'LPFR_USKORO'
+  | 'IZDAO_MINIMAX'
+  | 'NEDOZVOLJEN_PRELAZ'
+  | 'NEPOZNAT_RACUN'
+  | 'NEPOZNAT_LANAC'
+  | 'NEPOZNATO_MESTO'
+  | 'STORNO_BEZ_RAZLOGA'
+  | 'UVEZEN_LANAC_IMA_RACUNE'
+  | 'NEISPRAVAN_KUPAC'
+  | 'NEISPRAVAN_ODGOVOR';
+
+export class FiskalnaGreska extends Error {
+  readonly kod: KodGreske;
+  readonly detalji: Readonly<Record<string, unknown>> | undefined;
+
+  constructor(kod: KodGreske, poruka: string, detalji?: Record<string, unknown>) {
+    super(`${kod}: ${poruka}`);
+    this.name = 'FiskalnaGreska';
+    this.kod = kod;
+    this.detalji = detalji;
+  }
+}
+
+export function jeFiskalnaGreska(e: unknown, kod?: KodGreske): e is FiskalnaGreska {
+  return e instanceof FiskalnaGreska && (kod === undefined || e.kod === kod);
+}
