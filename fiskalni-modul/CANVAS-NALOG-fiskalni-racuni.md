@@ -15,6 +15,11 @@ Prvo slike, pa odobrenje vlasnika, pa kod, kao i do sada.
 
 ---
 
+> **Oblik ekrana (e-most, 13. 12. 2026.):** svaka strana je Page (naslov i radnje u naslovnoj traci)
+> + celine: sivo zaglavlje sa nazivom, belo polje, napomena ispod; najviše dva bela sloja. Status je
+> filter i kolona, nikad tabovi. Delovi iz `app/components/ui.tsx`. Prvi crtež 11 ekrana:
+> e-most, lokalna grana `fiskalni-izgled`, komit 727fe3a (`tools/screens/fiskalni.screens.tsx`).
+
 ## 0. Šta modul radi (za kontekst crtača)
 
 - Izdaje fiskalne račune Poreskoj upravi (PU). Klijent bira **ko izdaje**: **Minimax** (kao danas,
@@ -109,8 +114,8 @@ Radnik (Shopify ili e-most) → **ime i prezime** kasira na računu; mnogo kasir
 ## 2. Lista: Računi › Fiskalni računi (elektronski žurnal)
 
 - **Jedna lista za sve:** računi svih fiskalnih mesta (Minimax i e-most), svih prodavnica i lokacija.
-- **Sačuvani prikazi** kao kartice iznad liste: Svi računi, Danas, Za pregled (broj), Ishod nepoznat
-  (broj), i prikazi koje korisnik sačuva („+ Sačuvaj prikaz“, npr. „Salon Beograd“).
+- **Sačuvani prikazi** (npr. „Salon Beograd“): meni „Prikaz“ u naslovnoj traci i radnja „Sačuvaj prikaz“.
+  Ne kao tabovi: status je u e-mostu uvek filter uz pretragu i kolona tabele, nikad red tabova.
 - **Filteri** (čipovi, svaki sa višestrukim izborom i pretragom; „+ Filter“ dodaje ostale; „Očisti“):
   period · prodavnica · **fiskalno mesto** (stablo: sistem → firma/organizacija → mesto, sa „Izaberi
   sve“, „Ništa“ i „samo ovo“) · kanal · lokacija · kasir · vrsta · transakcija · plaćanje · stanje ·
@@ -120,10 +125,10 @@ Radnik (Shopify ili e-most) → **ime i prezime** kasira na računu; mnogo kasir
 - **Kolone:** PFR broj, vreme PFR, vrsta · transakcija, iznos, **kasir (ime i prezime, sa inicijalima)**,
   porudžbina, plaćanje, fiskalno mesto, prodavnica · kanal, lokacija, stanje; brojač je u detaljima.
 - **PFR broj i broj porudžbine se kopiraju** jednim klikom (ikonica; posle klika „Kopirano“).
-- **Širina:** tabela se pomera levo-desno; PFR broj (levo) i Stanje (desno) ostaju na mestu.
+- **Širina:** tabela se pomera levo-desno; PFR broj (levo) i Status (desno) ostaju na mestu.
   „Kolone“ bira koje se vide i redosled; „Gusto“ menja visinu reda. Izbor se pamti po korisniku.
 - **Vrsta:** Promet · Avans · Kopija · Predračun · Obuka. **Transakcija:** Prodaja · Refundacija.
-- **Stanja:** Izdat · U obradi · Odbijen · Ishod nepoznat (provera u toku) · Za pregled.
+- **Status:** Izdat · U obradi · Odbijen · Ishod nepoznat (provera u toku) · Za pregled.
   Ishod nepoznat se nikad ne ponavlja sam, ima posebnu oznaku.
 - **Prazno stanje:** „Još nema fiskalnih računa.“ U probi: „Računi obuke se ovde vide sa oznakom PROBA.“
 
