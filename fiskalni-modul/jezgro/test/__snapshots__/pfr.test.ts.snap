@@ -1,0 +1,35 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`telo zahteva > snimak tela prometa 1`] = `
+{
+  "cashier": "Jelena Marković",
+  "invoiceType": "Normal",
+  "items": [
+    {
+      "labels": [
+        "Ђ",
+      ],
+      "name": "Procuratie con vista 114/8016 kom",
+      "quantity": 2,
+      "totalAmount": 29000,
+      "unitPrice": 14500,
+    },
+    {
+      "labels": [
+        "Ђ",
+      ],
+      "name": "Lepak za tapete 1 kg kom",
+      "quantity": 1,
+      "totalAmount": 1200,
+      "unitPrice": 1200,
+    },
+  ],
+  "payment": [
+    {
+      "amount": 30200,
+      "paymentType": 2,
+    },
+  ],
+  "transactionType": "Sale",
+}
+`;
