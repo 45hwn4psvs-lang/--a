@@ -128,14 +128,8 @@ export function sastaviRacun(
   const pl = mapirajPlacanja(zahtev.placanja, tabele.placanja, tabele.rezim);
   if (!pl.ok) razlozi.push(...pl.razlozi);
 
-  let kupac: Kupac | undefined;
-  if (zahtev.kupac) {
-    try {
-      kupac = proveriKupca(zahtev.kupac);
-    } catch (e) {
-      razlozi.push({ kod: 'neslaganje_iznosa', detalj: e instanceof Error ? e.message : 'ID kupca nije ispravan.' });
-    }
-  }
+  // Neispravan ID kupca je greška pozivaoca (NEISPRAVAN_KUPAC), ne razlog za pregled.
+  const kupac: Kupac | undefined = zahtev.kupac ? proveriKupca(zahtev.kupac) : undefined;
   if (razlozi.length) return { ok: false, razlozi };
 
   const popusti = (() => {
