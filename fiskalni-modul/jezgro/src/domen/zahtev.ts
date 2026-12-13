@@ -11,6 +11,8 @@ export interface StavkaZahteva {
   /** Jedinična cena sa PDV-om, u parama. */
   cena: Para;
   pimOznaka?: PimOznaka;
+  /** Obavezno za Z i E (osnov za nultu stopu ili oslobođenje). */
+  osnovOslobodjenja?: string;
 }
 
 export interface PlacanjeZahteva {

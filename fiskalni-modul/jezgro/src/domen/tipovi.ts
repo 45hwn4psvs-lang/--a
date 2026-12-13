@@ -33,6 +33,8 @@ export interface PoreskaStopa {
   naziv: string;
   kategorija: string;
   vaziOd: Date;
+  /** Ako je PFR javio kraj važenja. */
+  vaziDo?: Date;
 }
 
 /** Snimak stopa iz PFR `status` poziva. */
