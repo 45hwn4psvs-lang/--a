@@ -35,29 +35,34 @@ Prvo slike, pa odobrenje vlasnika, pa kod, kao i do sada.
 Obrazac sa četiri oka, verzijama podešavanja i dnevnikom, kao ostala podešavanja e-mosta.
 Na vrhu je kartica stanja (vidi 7).
 
-### 1.1 Ko izdaje i ko vodi
-| Polje | Izbor | Napomena na ekranu |
-|---|---|---|
-| Izdavalac fiskalnih računa | **Minimax** · **e-most** | Minimax: samo A4, samo preko interneta, samo za internet prodaju (po uputstvu Minimax-a). e-most: A4 i termalni račun |
-| Knjigovodstvo | **Minimax** · **Izvoz za knjigovođu** | uz e-most + Minimax: račun ide u Minimax samo radi knjiženja, bez ponovne fiskalizacije |
-| Magacin | **Minimax** · **Shopify** | postojeće podešavanje; prikazati vezu |
-| Okruženje | **Proba** · **Produkcija** | Proba = probno okruženje PU i vrsta računa „Obuka“; žuta traka „PROBA“ na svim ekranima modula |
+### 1.1 Fiskalna mesta i pravila (vlasnik, 13. 12. 2026.: zamenjuje prekidač Minimax / e-most)
 
-- Izbor „e-most“ u produkciji je **zaključan** dok se ne upiše rešenje PU (broj rešenja, IB ESIR-a,
-  verzija). Prikazati stanje zaključavanja i razlog.
-- Promena izdavaoca: prozor sa potvrdom i tekstom „važi za porudžbine plaćene posle promene;
-  otvoreni avansi se zatvaraju kod izdavaoca koji ih je izdao ili se uvoze (vidi 4.3)“.
+Klijent može imati više firmi, više prodavnica (Shopify i drugi kanali), više lokacija i više
+Minimax blagajni. Zato nema jednog prekidača „ko izdaje“, nego dve tabele:
 
-### 1.2 Poslovni prostori (tabela po Shopify lokaciji)
-Kolone:
-- Shopify lokacija;
-- oznaka poslovnog prostora;
-- način potpisa: **V-PFR** ili **L-PFR** (L-PFR zaključan sa oznakom „uskoro“);
-- bezbednosni element;
-- štampa;
-- štampač;
-- stanje.
+**A. Fiskalna mesta**: svako mesto koje izdaje račune. Koliko god ih treba.
+- Kolone: naziv (npr. „Salon Beograd · kasa 1“), sistem (e-most / Minimax), firma ili Minimax
+  nalog i organizacija, poslovni prostor i uređaj (ili Minimax blagajna), potpis (V-PFR; L-PFR
+  zaključan „uskoro“), okruženje (Proba / Produkcija, samo za e-most), sertifikat (važi do),
+  stanje veze.
+- „+ Dodaj fiskalno mesto“: bira se sistem, pa podaci za taj sistem (za e-most: sertifikat,
+  lozinka, PAK, vidi 1.2; za Minimax: nalog, organizacija, blagajna).
+- e-most mesto u produkciji je **zaključano** dok se ne upiše rešenje PU (broj, IB ESIR-a, verzija).
 
+**B. Pravila: koje fiskalno mesto izdaje račun.**
+- Kolone: redni broj, prodavnica, kanal (sajt, Shopify POS, B2B, ručno…), lokacija, vrsta računa,
+  → fiskalno mesto, štampa, važi od.
+- Proverava se odozgo nadole, važi prvo pravilo koje odgovara; prazno polje = „bilo koje“.
+- Poslednji red je uvek „Sve ostalo → ne izdaje se, ide u Za pregled“.
+- Avans i konačni račun iste porudžbine uvek izdaje isto fiskalno mesto; posle promene pravila
+  otvoreni avansi se zatvaraju tamo gde su izdati (ili se uvoze, vidi 4.3).
+- „Važi od“ omogućava prelaz bez prekida (do tog dana važi staro pravilo).
+- Kartica na vrhu: broj fiskalnih mesta po sistemu, koliko veza radi, da li su sve prodaje pokrivene.
+
+**C. Knjige i magacin** (posebno, ne utiče na fiskalizaciju): knjigovodstvo (Minimax · firma /
+izvoz za knjigovođu), magacin (Minimax / Shopify).
+
+### 1.2 Fiskalno mesto (e-most): potpis, sertifikat, štampa
 Red se otvara u bočnom panelu:
 - **Bezbednosni element za V-PFR:**
   - polja: fajl sertifikata (.p12 / .pfx), lozinka, PAK;
@@ -97,24 +102,29 @@ Red se otvara u bočnom panelu:
 - Pregled uživo desno: termalni 80 mm i A4, sa probnim podacima (vidi 6).
 
 ### 1.6 Operateri (kasiri)
-Shopify radnik → ime kasira na računu. Podrazumevano za internet: „WEB KASA“.
+Radnik (Shopify ili e-most) → **ime i prezime** kasira na računu; mnogo kasira, pretraga po imenu. Podrazumevano za internet: „WEB KASA“.
 
 ---
 
 ## 2. Lista: Računi › Fiskalni računi (elektronski žurnal)
 
-- **Jedna lista za oba izdavaoca (vlasnik, 12. 12. 2026.):** vide se i računi koje je izdao Minimax i
-  računi koje je izdao e-most. Na vrhu je prekidač **Izdavalac: Svi · e-most · Minimax**, a brojke iznad
-  tabele prate izbor. Isti prekidač je i na Avansima.
-- **Kolone:** PFR broj (sa dugmetom za kopiranje), datum i vreme PFR-a, vrsta, transakcija,
-  iznos, način plaćanja, porudžbina (ceo broj, npr. ORD-01RS010703-1012), lokacija, kasir,
-  izdavalac (Minimax / e-most), stanje.
+- **Jedna lista za sve:** računi svih fiskalnih mesta (Minimax i e-most), svih prodavnica i lokacija.
+- **Sačuvani prikazi** kao kartice iznad liste: Svi računi, Danas, Za pregled (broj), Ishod nepoznat
+  (broj), i prikazi koje korisnik sačuva („+ Sačuvaj prikaz“, npr. „Salon Beograd“).
+- **Filteri** (čipovi, svaki sa višestrukim izborom i pretragom; „+ Filter“ dodaje ostale; „Očisti“):
+  period · prodavnica · **fiskalno mesto** (stablo: sistem → firma/organizacija → mesto, sa „Izaberi
+  sve“, „Ništa“ i „samo ovo“) · kanal · lokacija · kasir · vrsta · transakcija · plaćanje · stanje ·
+  potpis (V-PFR/L-PFR) · iznos od–do.
+- **Pretraga:** PFR broj, porudžbina, kupac, iznos.
+- Iznad tabele zbir za izabrano: broj računa, promet, refundacije.
+- **Kolone:** PFR broj, vreme PFR, vrsta · transakcija, iznos, **kasir (ime i prezime, sa inicijalima)**,
+  porudžbina, plaćanje, fiskalno mesto, prodavnica · kanal, lokacija, stanje; brojač je u detaljima.
+- **PFR broj i broj porudžbine se kopiraju** jednim klikom (ikonica; posle klika „Kopirano“).
+- **Širina:** tabela se pomera levo-desno; PFR broj (levo) i Stanje (desno) ostaju na mestu.
+  „Kolone“ bira koje se vide i redosled; „Gusto“ menja visinu reda. Izbor se pamti po korisniku.
 - **Vrsta:** Promet · Avans · Kopija · Predračun · Obuka. **Transakcija:** Prodaja · Refundacija.
 - **Stanja:** Izdat · U obradi · Odbijen · Ishod nepoznat (provera u toku) · Za pregled.
   Ishod nepoznat se nikad ne ponavlja sam, ima posebnu oznaku.
-- Brojač računa je u detaljima, ne u listi (zbog širine).
-- **Filteri:** period (podrazumevano 30 dana), vrsta, transakcija, stanje, lokacija,
-  način plaćanja, pretraga po PFR broju ili porudžbini.
 - **Prazno stanje:** „Još nema fiskalnih računa.“ U probi: „Računi obuke se ovde vide sa oznakom PROBA.“
 
 ## 3. Detalji računa (bočni panel ili strana)

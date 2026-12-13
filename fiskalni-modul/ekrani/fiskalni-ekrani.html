@@ -101,16 +101,51 @@
   .pos .btn{display:block;text-align:center;padding:10px;font-size:14px;margin-top:8px;border-radius:10px}
   .spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #ccc;border-top-color:#303030;vertical-align:-2px;margin-right:6px}
   .lab{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px;font-weight:700}
-  #lista table{font-size:12px} #lista td{white-space:nowrap;padding:8px 6px} #lista th{padding:7px 6px}
-  #lista td.mono{font-size:10.5px}
+
+  .views{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .views .v{padding:7px 12px;font-size:13px;font-weight:600;color:#4a4a4a;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .views .v.on{color:var(--ink);border-bottom-color:var(--dark)}
+  .views .v.add{color:var(--info);font-weight:500}
+  .chip.on{border-color:var(--dark);box-shadow:0 0 0 1px var(--dark)}
+  .chip.add{border-style:dashed;color:#4a4a4a}
+  .clear{font-size:12.5px;color:var(--info);align-self:center}
+  .pop{position:absolute;top:38px;left:520px;width:400px;background:#fff;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);padding:10px 0 0;z-index:5}
+  .psearch{margin:0 12px 6px;border:1px solid #c9c9c9;border-radius:8px;padding:6px 10px;color:var(--mut2);font-size:13px}
+  .pact{display:flex;gap:14px;padding:2px 14px 6px;font-size:12px;color:var(--info)}
+  .grp{font-size:11.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:8px 14px 4px;border-top:1px solid var(--line2)}
+  .it{display:flex;align-items:center;gap:8px;padding:5px 14px;font-size:13px}
+  .it:hover,.it.h{background:#f5f5f5}
+  .cb{width:15px;height:15px;border:1.5px solid #8a8a8a;border-radius:4px;flex:none}
+  .cb.on{background:var(--dark);border-color:var(--dark);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E")}
+  .it .nm{flex:1}
+  .it .mt{font-size:11.5px;color:var(--mut)}
+  .it .only{font-size:11.5px;color:var(--info);margin-left:6px}
+  .pfoot{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-top:1px solid var(--line2);margin-top:6px;font-size:12px}
+  .tbar{display:flex;justify-content:space-between;align-items:center;padding:6px 14px 10px;font-size:12.5px;color:#4a4a4a}
+  .scroller{overflow:hidden;position:relative;border-top:1px solid var(--line)}
+  .scroller:after{content:"";position:absolute;left:250px;right:110px;bottom:2px;height:6px;border-radius:3px;background:linear-gradient(90deg,#bdbdbd 0 55%,#ececec 55%)}
+  table.wide{min-width:1480px;font-size:12.5px}
+  table.wide td{white-space:nowrap;padding:9px 10px}
+  table.wide th{padding:7px 10px}
+  table.wide tr:last-child td{padding-bottom:16px}
+  .stk,.stkr{position:sticky;background:#fff;z-index:2}
+  th.stk,th.stkr{background:#fafafa}
+  .stk{left:0;box-shadow:inset -1px 0 0 var(--line),6px 0 8px -6px rgba(0,0,0,.15);padding-left:14px!important}
+  .stkr{right:0;box-shadow:inset 1px 0 0 var(--line),-6px 0 8px -6px rgba(0,0,0,.15)}
+  .cp{font-family:"DejaVu Sans Mono","Liberation Mono",monospace;font-size:11.5px}
+  .ci{display:inline-block;width:13px;height:13px;margin-left:6px;vertical-align:-2px;opacity:.55;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23303030' stroke-width='1.4'%3E%3Crect x='5' y='5' width='8.5' height='8.5' rx='1.5'/%3E%3Cpath d='M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5'/%3E%3C/svg%3E") no-repeat center/contain}
+  tr.hov td{background:#f7f9ff}
+  tr.hov .ci{opacity:1}
+  .tip{background:#303030;color:#fff;font-size:11px;border-radius:6px;padding:1px 6px;margin-left:6px}
+  .av{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#e0e7ff;color:#3730a3;font-size:10px;font-weight:700;margin-right:6px;vertical-align:middle}
+  .av.gr{background:#eee;color:#555}
 </style>
 </head>
 <body>
 
 <!-- ============ 1. PODEŠAVANJE › FISKALIZACIJA ============ -->
 <section class="board" id="podesavanje">
-  <div class="tag"><b>1 · Podešavanje › Fiskalizacija</b><span>računar 1280 · <span class="na">Nije odobreno: čeka pregled vlasnika</span></span></div>
-  <div class="strip">PROBA · probno okruženje Poreske uprave · računi nisu pravi</div>
+  <div class="tag"><b>1 · Podešavanje › Fiskalizacija: fiskalna mesta i pravila</b><span>računar 1280 · <span class="na">Nije odobreno: čeka pregled vlasnika</span></span></div>
   <div class="app">
     <div class="nav">
       <div class="logo">e-most</div>
@@ -122,71 +157,66 @@
     </div>
     <div class="main">
       <div class="crumbs">Računi › Podešavanje</div>
-      <h1>Fiskalizacija <span class="badge b-info">Verzija 4 · aktivna</span></h1>
+      <h1 style="justify-content:space-between"><span>Fiskalizacija <span class="badge b-info">Verzija 5 · aktivna</span></span><span style="display:flex;gap:8px"><span class="btn">Dnevnik promena</span><span class="btn pri">Predloži promenu</span></span></h1>
 
-      <div class="card" style="display:flex;gap:24px;align-items:center;padding:12px 18px">
-        <div><div class="k" style="font-size:12px;color:var(--mut)">Izdavalac</div><b>e-most</b></div>
-        <div><div style="font-size:12px;color:var(--mut)">Okruženje</div><span class="badge b-warn">PROBA</span></div>
-        <div><div style="font-size:12px;color:var(--mut)">V-PFR</div><span class="badge b-ok">Dostupan · 0,4 s</span></div>
+      <div class="card" style="display:flex;gap:28px;align-items:center;padding:12px 18px">
+        <div><div style="font-size:12px;color:var(--mut)">Fiskalna mesta</div><b>7</b> <span style="color:var(--mut);font-size:12.5px">· 3 e-most · 4 Minimax</span></div>
+        <div><div style="font-size:12px;color:var(--mut)">Veza</div><span class="badge b-ok">6 radi</span> <span class="badge b-err">1 ne radi</span></div>
+        <div><div style="font-size:12px;color:var(--mut)">Pravila</div><span class="badge b-ok">sve prodaje pokrivene</span></div>
         <div style="flex:1"></div>
-        <div class="note warn" style="padding:6px 10px">Sertifikat za „Salon“ ističe za 21 dan</div>
-        <div class="note warn" style="padding:6px 10px">2 računa u Za pregled</div>
+        <div class="note warn" style="padding:6px 10px">Sertifikat „Salon Beograd · kasa 1“ ističe za 21 dan</div>
       </div>
 
-      <div class="row">
-        <div class="col">
-          <div class="card">
-            <h2>Ko izdaje fiskalne račune</h2>
-            <p class="hint">Važi za porudžbine plaćene posle promene. Otvoreni avansi se zatvaraju kod izdavaoca koji ih je izdao.</p>
-            <div class="opts">
-              <div class="opt"><div class="radio"></div><div><div class="t">Minimax</div><div class="d">Kao danas. Samo A4, samo uz internet, namenjen internet prodaji.</div></div></div>
-              <div class="opt on"><div class="radio"></div><div><div class="t">e-most</div><div class="d">Naš ESIR, klasa Napredni. A4 i termalni račun, Shopify POS.</div></div></div>
-            </div>
-            <div class="lbl">Okruženje</div>
-            <div class="opts">
-              <div class="opt on"><div class="radio"></div><div><div class="t">Proba</div><div class="d">Probno okruženje Poreske uprave.</div></div></div>
-              <div class="opt locked"><div class="radio"></div><div><div class="t">🔒 Produkcija</div><div class="d">Otključava se kad se upiše rešenje PU za e-most ESIR (broj, IB, verzija).</div></div></div>
-            </div>
-          </div>
+      <div class="card" style="padding:14px 0 6px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:0 18px">
+          <div><h2>Fiskalna mesta</h2><p class="hint">Svako mesto koje izdaje račune: Minimax blagajna ili e-most poslovni prostor. Može ih biti koliko treba, za više firmi, prodavnica i lokacija.</p></div>
+          <span class="btn">+ Dodaj fiskalno mesto</span>
         </div>
-        <div class="col">
-          <div class="card">
-            <h2>Ko vodi knjige i magacin</h2>
-            <p class="hint">Fiskalni modul radi samo fiskalizaciju. Knjiženje i zalihe ostaju gde su.</p>
-            <div class="lbl">Knjigovodstvo</div>
-            <div class="opts">
-              <div class="opt on"><div class="radio"></div><div><div class="t">Minimax</div><div class="d">Račun ide u Minimax samo radi knjiženja, bez ponovne fiskalizacije.</div></div></div>
-              <div class="opt"><div class="radio"></div><div><div class="t">Izvoz za knjigovođu</div><div class="d">Mesečni izvoz (PDF, CSV).</div></div></div>
-            </div>
-            <div class="lbl">Magacin</div>
-            <div class="opts">
-              <div class="opt on"><div class="radio"></div><div><div class="t">Minimax</div><div class="d">Prodajni magacini po lokaciji i kanalu.</div></div></div>
-              <div class="opt"><div class="radio"></div><div><div class="t">Shopify</div><div class="d">Zalihe samo u Shopify-ju.</div></div></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center"><h2>Poslovni prostori</h2><span class="btn sm">Osveži lokacije iz Shopify-ja</span></div>
-        <p class="hint">Jedan red po Shopify lokaciji. Svaki prostor ima svoj bezbednosni element.</p>
         <table>
-          <tr><th>Shopify lokacija</th><th>Oznaka prostora</th><th>Način potpisa</th><th>Bezbednosni element</th><th>Štampa</th><th>Štampač</th><th>Stanje</th><th></th></tr>
-          <tr class="sel"><td><b>Salon</b><br><span style="font-size:12px;color:var(--mut)">Shopify POS</span></td><td class="mono">SALON-01</td><td>V-PFR <span class="badge b-lock">L-PFR uskoro</span></td><td class="mono">JID AB12CD34<br><span style="color:var(--warn)">važi do 02. 01. 2027.</span></td><td>Termalno 80 mm</td><td>Shopify POS štampač</td><td><span class="badge b-ok">Veza radi</span></td><td><span class="btn sm">Uredi</span></td></tr>
-          <tr><td><b>Internet prodavnica</b><br><span style="font-size:12px;color:var(--mut)">sajt</span></td><td class="mono">WEB-01</td><td>V-PFR</td><td class="mono">JID EF56GH78<br><span style="color:var(--mut)">važi do 14. 09. 2027.</span></td><td>A4 + e-pošta</td><td>A4 iz pregledača</td><td><span class="badge b-ok">Veza radi</span></td><td><span class="btn sm">Uredi</span></td></tr>
-          <tr><td><b>Magacin Zemun</b><br><span style="font-size:12px;color:var(--mut)">bez prodaje</span></td><td class="mono">—</td><td colspan="4" style="color:var(--mut)">Ne izdaje račune</td><td><span class="badge b-n">Isključen</span></td><td><span class="btn sm">Uključi</span></td></tr>
+          <tr><th style="padding-left:18px">Naziv</th><th>Sistem</th><th>Firma / nalog</th><th>Poslovni prostor · uređaj</th><th>Potpis</th><th>Okruženje</th><th>Sertifikat</th><th>Stanje</th><th></th></tr>
+          <tr><td style="padding-left:18px"><b>Salon Beograd · kasa 1</b></td><td>e-most</td><td>Firma A</td><td class="mono">SALON-01 · K1</td><td>V-PFR</td><td><span class="badge b-warn">Proba</span></td><td style="color:var(--warn)">ističe 02. 01. 2027.</td><td><span class="badge b-ok">Veza radi</span></td><td><span class="btn sm">Uredi</span></td></tr>
+          <tr><td style="padding-left:18px"><b>Salon Beograd · kasa 2</b></td><td>e-most</td><td>Firma A</td><td class="mono">SALON-01 · K2</td><td><span class="badge b-lock">L-PFR uskoro</span></td><td>—</td><td>—</td><td><span class="badge b-n">Priprema</span></td><td><span class="btn sm">Uredi</span></td></tr>
+          <tr><td style="padding-left:18px"><b>Internet · e-most</b></td><td>e-most</td><td>Firma A</td><td class="mono">WEB-01</td><td>V-PFR</td><td><span class="badge b-warn">Proba</span></td><td>14. 09. 2027.</td><td><span class="badge b-ok">Veza radi</span></td><td><span class="btn sm">Uredi</span></td></tr>
+          <tr><td style="padding-left:18px"><b>Minimax · Internet</b></td><td>Minimax</td><td>Firma A · org. 1</td><td class="mono">Blagajna WEB</td><td>V-PFR</td><td>Produkcija</td><td>u Minimax-u</td><td><span class="badge b-ok">Veza radi</span></td><td><span class="btn sm">Uredi</span></td></tr>
+          <tr><td style="padding-left:18px"><b>Minimax · Veleprodaja</b></td><td>Minimax</td><td>Firma A · org. 1</td><td class="mono">Blagajna B2B</td><td>V-PFR</td><td>Produkcija</td><td>u Minimax-u</td><td><span class="badge b-ok">Veza radi</span></td><td><span class="btn sm">Uredi</span></td></tr>
+          <tr><td style="padding-left:18px"><b>Minimax · Novi Sad</b></td><td>Minimax</td><td>Firma A · org. 1</td><td class="mono">Blagajna NS</td><td>V-PFR</td><td>Produkcija</td><td>u Minimax-u</td><td><span class="badge b-ok">Veza radi</span></td><td><span class="btn sm">Uredi</span></td></tr>
+          <tr><td style="padding-left:18px"><b>Minimax · Firma B</b></td><td>Minimax</td><td>Firma B · org. 2</td><td class="mono">Blagajna WEB</td><td>V-PFR</td><td>Produkcija</td><td>u Minimax-u</td><td><span class="badge b-err">Ne radi: istekao token</span></td><td><span class="btn sm">Uredi</span></td></tr>
         </table>
       </div>
 
-      <div style="display:flex;justify-content:flex-end;gap:8px"><span class="btn">Odbaci</span><span class="btn pri">Predloži promenu</span></div>
-      <p class="hint" style="text-align:right;margin-top:6px">Promenu odobrava drugi Super admin (četiri oka).</p>
+      <div class="card" style="padding:14px 0 6px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:0 18px">
+          <div><h2>Pravila: koje fiskalno mesto izdaje račun</h2><p class="hint">Proverava se odozgo nadole; važi prvo pravilo koje odgovara. Prazno polje znači „bilo koje“.</p></div>
+          <span class="btn">+ Dodaj pravilo</span>
+        </div>
+        <table>
+          <tr><th style="padding-left:18px">#</th><th>Prodavnica</th><th>Kanal</th><th>Lokacija</th><th>Vrsta računa</th><th>→ Fiskalno mesto</th><th>Štampa</th><th>Važi od</th><th></th></tr>
+          <tr><td style="padding-left:18px">1</td><td>Tapete RS <span style="color:var(--mut);font-size:12px">Shopify</span></td><td>Shopify POS</td><td>Salon Beograd · kasa 1</td><td>sve</td><td><b>Salon Beograd · kasa 1</b> <span style="color:var(--mut);font-size:12px">e-most</span></td><td>Termalno 80 mm</td><td>15. 12.</td><td>⋮</td></tr>
+          <tr><td style="padding-left:18px">2</td><td>Tapete RS</td><td>Sajt</td><td></td><td>sve</td><td><b>Minimax · Internet</b> <span style="color:var(--mut);font-size:12px">Minimax</span></td><td>A4 + e-pošta</td><td>ranije</td><td>⋮</td></tr>
+          <tr><td style="padding-left:18px">3</td><td>Veleprodaja <span style="color:var(--mut);font-size:12px">B2B portal</span></td><td>B2B</td><td></td><td>sve</td><td><b>Minimax · Veleprodaja</b></td><td>A4</td><td>ranije</td><td>⋮</td></tr>
+          <tr><td style="padding-left:18px">4</td><td>Tapete RS</td><td>Shopify POS</td><td>Novi Sad</td><td>sve</td><td><b>Minimax · Novi Sad</b></td><td>A4</td><td>ranije</td><td>⋮</td></tr>
+          <tr><td style="padding-left:18px">5</td><td>Druga prodavnica <span style="color:var(--mut);font-size:12px">Shopify</span></td><td></td><td></td><td>sve</td><td><b>Minimax · Firma B</b></td><td>A4 + e-pošta</td><td>ranije</td><td>⋮</td></tr>
+          <tr style="background:#fafafa"><td style="padding-left:18px;color:var(--mut)">—</td><td colspan="4" style="color:var(--mut)">Sve ostalo</td><td colspan="4"><span class="badge b-warn">Ne izdaje se: ide u Za pregled</span></td></tr>
+        </table>
+        <div style="padding:10px 18px 8px;display:flex;gap:10px">
+          <div class="note info" style="flex:1">Avans i konačni račun iste porudžbine uvek izdaje isto fiskalno mesto. Ako se pravilo promeni, otvoreni avansi se zatvaraju tamo gde su izdati.</div>
+          <div class="note warn" style="flex:1">Pravilo 1 važi od 15. 12.: do tada Salon izdaje Minimax · Internet (A4).</div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;gap:24px;align-items:center">
+        <div style="flex:1"><h2>Knjige i magacin</h2><p class="hint" style="margin:0">Fiskalni modul radi samo fiskalizaciju. Računi koje izda e-most knjiže se u Minimax-u bez ponovne fiskalizacije.</p></div>
+        <div><div style="font-size:12px;color:var(--mut)">Knjigovodstvo</div><div class="field" style="width:200px">Minimax · Firma A <span>▾</span></div></div>
+        <div><div style="font-size:12px;color:var(--mut)">Magacin</div><div class="field" style="width:200px">Minimax · prodajni magacini <span>▾</span></div></div>
+      </div>
+      <p class="hint" style="text-align:right">Promene predlaže jedan, a odobrava drugi Super admin (četiri oka).</p>
     </div>
   </div>
 </section>
 
 <!-- ============ 1.2 POSLOVNI PROSTOR (BOČNI PANEL) ============ -->
 <section class="board" id="prostor">
-  <div class="tag"><b>1.2 · Poslovni prostor „Salon“: potpis, sertifikat, štampa</b><span>računar 1280 · <span class="na">Nije odobreno: čeka pregled vlasnika</span></span></div>
+  <div class="tag"><b>1.2 · Fiskalno mesto „Salon Beograd · kasa 1“: potpis, sertifikat, štampa</b><span>računar 1280 · <span class="na">Nije odobreno: čeka pregled vlasnika</span></span></div>
   <div class="strip">PROBA · probno okruženje Poreske uprave · računi nisu pravi</div>
   <div class="main" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
     <div>
@@ -279,8 +309,8 @@
       <div class="note info" style="margin-top:10px">Stavka bez PDV stope u PIM-u ne ulazi na račun. Ide u Za pregled.</div>
       <div class="lbl" style="margin-top:16px">Kasiri</div>
       <table>
-        <tr><th>Shopify radnik</th><th>Ime kasira na računu</th></tr>
-        <tr><td>Radnik 1 (POS)</td><td>Kasir 1</td></tr>
+        <tr><th>Radnik (Shopify, e-most)</th><th>Ime i prezime na računu</th></tr>
+        <tr><td>Jelena Marković (POS)</td><td>Jelena Marković</td></tr><tr><td>Nikola Jovanović (POS)</td><td>Nikola Jovanović</td></tr>
         <tr><td>Internet prodaja</td><td>WEB KASA</td></tr>
       </table>
     </div>
@@ -289,7 +319,7 @@
 
 <!-- ============ 2. LISTA FISKALNIH RAČUNA ============ -->
 <section class="board" id="lista">
-  <div class="tag"><b>2 · Računi › Fiskalni računi</b><span>računar 1280 · primer posle rešenja PU · <span class="na">Nije odobreno: čeka pregled vlasnika</span></span></div>
+  <div class="tag"><b>2 · Računi › Fiskalni računi</b><span>računar 1280 · otvoren izbor fiskalnih mesta · <span class="na">Nije odobreno: čeka pregled vlasnika</span></span></div>
   <div class="app">
     <div class="nav">
       <div class="logo">e-most</div>
@@ -300,29 +330,58 @@
     </div>
     <div class="main">
       <div class="crumbs">Računi</div>
-      <h1 style="justify-content:space-between">Fiskalni računi <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600"><span style="color:var(--mut)">Izdavalac</span><span class="seg"><span class="on">Svi</span><span>e-most</span><span>Minimax</span></span></span></h1>
-      <div class="stat">
-        <div class="card"><div class="v">48</div><div class="k">Izdato danas</div></div>
-        <div class="card"><div class="v">412.380,00</div><div class="k">Promet danas, RSD</div></div>
-        <div class="card"><div class="v" style="color:var(--warn)">2</div><div class="k">Za pregled</div></div>
-        <div class="card"><div class="v" style="color:#6b21a8">1</div><div class="k">Ishod nepoznat</div></div>
+      <h1 style="justify-content:space-between">Fiskalni računi <span style="display:flex;gap:8px"><span class="btn">Izvoz CSV</span><span class="btn">Presek stanja</span></span></h1>
+
+      <div class="views">
+        <span class="v on">Svi računi</span><span class="v">Danas</span><span class="v">Salon Beograd</span><span class="v">Za pregled <span class="badge b-warn">2</span></span><span class="v">Ishod nepoznat <span class="badge b-unk">1</span></span><span class="v add">+ Sačuvaj prikaz</span>
       </div>
-      <div class="card" style="padding:12px 0 4px">
-        <div class="filters" style="padding:0 14px">
-          <span class="search">Pretraga: PFR broj ili porudžbina</span>
-          <span class="chip">Period: <b>poslednjih 30 dana</b></span><span class="chip">Vrsta</span><span class="chip">Transakcija</span><span class="chip">Stanje</span><span class="chip">Lokacija</span><span class="chip">Plaćanje</span>
+
+      <div class="card" style="padding:12px 0 0;overflow:visible">
+        <div class="filters" style="padding:0 14px;position:relative">
+          <span class="search">Traži: PFR broj, porudžbina, kupac, iznos…</span>
+          <span class="chip">Period: <b>1.–13. 12.</b> ▾</span>
+          <span class="chip">Prodavnica: <b>Tapete RS</b> ▾</span>
+          <span class="chip on">Fiskalno mesto: <b>3 od 7</b> ▴</span>
+          <span class="chip">Kasir: <b>svi</b> ▾</span>
+          <span class="chip">Stanje: <b>sva</b> ▾</span>
+          <span class="chip add">+ Filter</span>
+          <span class="clear">Očisti</span>
+
+          <div class="pop">
+            <div class="psearch">Traži fiskalno mesto, blagajnu, lokaciju…</div>
+            <div class="pact"><span>Izaberi sve</span><span>Ništa</span></div>
+            <div class="grp">e-most</div>
+            <div class="it"><span class="cb on"></span><span class="nm">Salon Beograd · kasa 1</span><span class="mt">SALON-01 · V-PFR</span><span class="only">samo ovo</span></div>
+            <div class="it"><span class="cb"></span><span class="nm">Salon Beograd · kasa 2</span><span class="mt">L-PFR · priprema</span></div>
+            <div class="it"><span class="cb on"></span><span class="nm">Internet · e-most</span><span class="mt">WEB-01 · V-PFR</span></div>
+            <div class="grp">Minimax · Firma A · org. 1</div>
+            <div class="it"><span class="cb on"></span><span class="nm">Minimax · Internet</span><span class="mt">Blagajna WEB</span></div>
+            <div class="it"><span class="cb"></span><span class="nm">Minimax · Veleprodaja</span><span class="mt">Blagajna B2B</span></div>
+            <div class="it"><span class="cb"></span><span class="nm">Minimax · Novi Sad</span><span class="mt">Blagajna NS</span></div>
+            <div class="grp">Minimax · Firma B · org. 2</div>
+            <div class="it"><span class="cb"></span><span class="nm">Minimax · Firma B</span><span class="mt">Blagajna WEB</span></div>
+            <div class="pfoot"><span style="color:var(--mut)">Grupa se bira klikom na naslov</span><span class="btn pri sm">Primeni</span></div>
+          </div>
         </div>
-        <table>
-          <tr><th style="padding-left:14px">PFR broj</th><th>Vreme PFR</th><th>Vrsta</th><th>Transakcija</th><th class="n">Iznos, RSD</th><th>Plaćanje</th><th>Porudžbina</th><th>Lokacija</th><th>Kasir</th><th>Izdavalac</th><th>Stanje</th></tr>
-          <tr><td class="mono" style="padding-left:14px">AB12CD34-AB12CD34-1043</td><td>12. 12. 14:32</td><td>Promet</td><td>Prodaja</td><td class="n">30.200,00</td><td>Platna kartica</td><td class="mono">ORD-01RS010703-1012</td><td>Salon</td><td>Kasir 1</td><td>e-most</td><td><span class="badge b-ok">Izdat</span></td></tr>
-          <tr><td class="mono" style="padding-left:14px">EF56GH78-EF56GH78-881</td><td>12. 12. 13:05</td><td>Avans</td><td>Prodaja</td><td class="n">58.000,00</td><td>Prenos na račun</td><td class="mono">ORD-01RS010703-1011</td><td>Internet</td><td>WEB KASA</td><td>e-most</td><td><span class="badge b-ok">Izdat</span></td></tr>
-          <tr><td class="mono" style="padding-left:14px;color:var(--mut2)">—</td><td>12. 12. 12:47</td><td>Promet</td><td>Prodaja</td><td class="n">7.400,00</td><td>Gotovina</td><td class="mono">ORD-01RS010703-1010</td><td>Salon</td><td>Kasir 1</td><td>e-most</td><td><span class="badge b-unk">Ishod nepoznat</span></td></tr>
-          <tr><td class="mono" style="padding-left:14px">AB12CD34-AB12CD34-1041</td><td>12. 12. 11:20</td><td>Promet</td><td>Refundacija</td><td class="n">−14.500,00</td><td>Platna kartica</td><td class="mono">ORD-01RS010703-1002</td><td>Salon</td><td>Kasir 1</td><td>e-most</td><td><span class="badge b-ok">Izdat</span></td></tr>
-          <tr><td class="mono" style="padding-left:14px">AB12CD34-AB12CD34-1040</td><td>12. 12. 11:19</td><td>Kopija</td><td>Prodaja</td><td class="n">14.500,00</td><td>Platna kartica</td><td class="mono">ORD-01RS010703-1002</td><td>Salon</td><td>Kasir 1</td><td>e-most</td><td><span class="badge b-ok">Izdat</span></td></tr>
-          <tr><td class="mono" style="padding-left:14px;color:var(--mut2)">—</td><td>12. 12. 10:02</td><td>Promet</td><td>Prodaja</td><td class="n">3.900,00</td><td>IPS QR</td><td class="mono">ORD-01RS010703-1009</td><td>Salon</td><td>Kasir 1</td><td>e-most</td><td><span class="badge b-warn">Za pregled</span></td></tr>
-          <tr><td class="mono" style="padding-left:14px">MMX-WEB-000318</td><td>11. 12. 18:44</td><td>Promet</td><td>Prodaja</td><td class="n">21.750,00</td><td>Prenos na račun</td><td class="mono">ORD-01RS010703-1005</td><td>Internet</td><td>WEB KASA</td><td>Minimax</td><td><span class="badge b-ok">Izdat</span></td></tr>
-        </table>
-        <div style="display:flex;justify-content:space-between;padding:10px 14px;font-size:12.5px;color:var(--mut)"><span>Prikazano 7 od 1.284 · e-most 1.102 · Minimax 182</span><span>‹ 1 2 3 … 184 ›</span></div>
+
+        <div class="tbar">
+          <span><b>412</b> računa · promet <b>2.418.300,00</b> · refundacije <b>−48.900,00</b> RSD</span>
+          <span style="display:flex;gap:8px"><span class="btn sm">Kolone ▾</span><span class="btn sm">Gusto ▾</span></span>
+        </div>
+
+        <div class="scroller">
+          <table class="wide">
+            <tr><th class="stk">PFR broj</th><th>Vreme PFR</th><th>Vrsta</th><th class="n">Iznos, RSD</th><th>Kasir</th><th>Porudžbina</th><th>Plaćanje</th><th>Fiskalno mesto</th><th>Prodavnica · kanal</th><th>Lokacija</th><th class="stkr">Stanje</th></tr>
+            <tr><td class="stk"><span class="cp">AB12CD34-AB12CD34-1043</span><i class="ci"></i></td><td>12. 12. 14:32</td><td>Promet · Prodaja</td><td class="n">30.200,00</td><td><span class="av">JM</span>Jelena Marković</td><td><span class="cp">ORD-01RS010703-1012</span><i class="ci"></i></td><td>Platna kartica</td><td>Salon Beograd · kasa 1</td><td>Tapete RS · POS</td><td>Salon Beograd</td><td class="stkr"><span class="badge b-ok">Izdat</span></td></tr>
+            <tr class="hov"><td class="stk"><span class="cp">EF56GH78-EF56GH78-881</span><i class="ci"></i><span class="tip">Kopirano</span></td><td>12. 12. 13:05</td><td>Avans · Prodaja</td><td class="n">58.000,00</td><td><span class="av gr">WK</span>WEB KASA</td><td><span class="cp">ORD-01RS010703-1011</span><i class="ci"></i></td><td>Prenos na račun</td><td>Internet · e-most</td><td>Tapete RS · sajt</td><td>—</td><td class="stkr"><span class="badge b-ok">Izdat</span></td></tr>
+            <tr><td class="stk" style="color:var(--mut2)">— još nema</td><td>12. 12. 12:47</td><td>Promet · Prodaja</td><td class="n">7.400,00</td><td><span class="av">NJ</span>Nikola Jovanović</td><td><span class="cp">ORD-01RS010703-1010</span><i class="ci"></i></td><td>Gotovina</td><td>Salon Beograd · kasa 1</td><td>Tapete RS · POS</td><td>Salon Beograd</td><td class="stkr"><span class="badge b-unk">Ishod nepoznat</span></td></tr>
+            <tr><td class="stk"><span class="cp">AB12CD34-AB12CD34-1041</span><i class="ci"></i></td><td>12. 12. 11:20</td><td>Promet · Refundacija</td><td class="n">−14.500,00</td><td><span class="av">JM</span>Jelena Marković</td><td><span class="cp">ORD-01RS010703-1002</span><i class="ci"></i></td><td>Platna kartica</td><td>Salon Beograd · kasa 1</td><td>Tapete RS · POS</td><td>Salon Beograd</td><td class="stkr"><span class="badge b-ok">Izdat</span></td></tr>
+            <tr><td class="stk"><span class="cp">MMXWEB01-MMXWEB01-318</span><i class="ci"></i></td><td>11. 12. 18:44</td><td>Promet · Prodaja</td><td class="n">21.750,00</td><td><span class="av gr">WK</span>WEB KASA</td><td><span class="cp">ORD-01RS010703-1005</span><i class="ci"></i></td><td>Prenos na račun</td><td>Minimax · Internet</td><td>Tapete RS · sajt</td><td>—</td><td class="stkr"><span class="badge b-ok">Izdat</span></td></tr>
+            <tr><td class="stk"><span class="cp">AB12CD34-AB12CD34-1039</span><i class="ci"></i></td><td>11. 12. 17:10</td><td>Kopija · Prodaja</td><td class="n">14.500,00</td><td><span class="av">AP</span>Ana Petrović-Simić</td><td><span class="cp">ORD-01RS010703-1002</span><i class="ci"></i></td><td>Platna kartica</td><td>Salon Beograd · kasa 1</td><td>Tapete RS · POS</td><td>Salon Beograd</td><td class="stkr"><span class="badge b-ok">Izdat</span></td></tr>
+            <tr><td class="stk" style="color:var(--mut2)">— nije izdat</td><td>11. 12. 10:02</td><td>Promet · Prodaja</td><td class="n">3.900,00</td><td><span class="av">NJ</span>Nikola Jovanović</td><td><span class="cp">ORD-01RS010703-1009</span><i class="ci"></i></td><td>IPS QR</td><td>Salon Beograd · kasa 1</td><td>Tapete RS · POS</td><td>Salon Beograd</td><td class="stkr"><span class="badge b-warn">Za pregled</span></td></tr>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:10px 14px;font-size:12.5px;color:var(--mut)"><span>1–50 od 412 · tabela se pomera levo-desno; PFR broj i Stanje ostaju na mestu</span><span>‹ 1 2 3 … 9 ›</span></div>
       </div>
     </div>
   </div>
@@ -333,7 +392,7 @@
   <div class="tag"><b>3 · Detalji fiskalnog računa</b><span>računar 1280 · primer posle rešenja PU · <span class="na">Nije odobreno: čeka pregled vlasnika</span></span></div>
   <div class="main">
     <div class="crumbs">Računi › Fiskalni računi</div>
-    <h1><span class="mono" style="font-size:18px">AB12CD34-AB12CD34-1043</span> <span class="badge b-ok">Izdat</span> <span class="badge b-n">Promet · Prodaja</span></h1>
+    <h1><span class="mono" style="font-size:18px">AB12CD34-AB12CD34-1043</span><i class="ci" style="width:16px;height:16px"></i> <span class="badge b-ok">Izdat</span> <span class="badge b-n">Promet · Prodaja</span></h1>
     <div style="display:flex;gap:8px;margin:-6px 0 16px"><span class="btn pri">Štampaj</span><span class="btn">Preuzmi PDF</span><span class="btn">Pošalji e-poštom</span><span class="btn">Izdaj kopiju</span><span class="btn">Izdaj refundaciju</span><span class="btn crit">Storno greškom izdatog</span></div>
     <div style="display:grid;grid-template-columns:372px 1fr;gap:20px;align-items:start">
       <div>
@@ -345,7 +404,7 @@
 Место продаје:                     Салон
 Адреса:                   Пример улица 1
 Општина:                         Београд
-Касир:                            Касир 1
+Касир:                  Јелена Марковић
 ЕСИР број:                      1234/1.0
 ------------- ПРОМЕТ ПРОДАЈА -------------
 Артикли
@@ -377,9 +436,9 @@ Lepak za tapete 1 kg (Ђ)
           <div class="card col">
             <h2>Račun</h2>
             <div class="kv" style="margin-top:8px">
-              <div>Porudžbina</div><div class="mono">ORD-01RS010703-1012</div>
-              <div>Lokacija</div><div>Salon (SALON-01)</div>
-              <div>Kasir</div><div>Kasir 1</div>
+              <div>Porudžbina</div><div><span class="cp">ORD-01RS010703-1012</span><i class="ci"></i></div>
+              <div>Fiskalno mesto</div><div>Salon Beograd · kasa 1 (SALON-01)</div><div>Prodavnica · kanal</div><div>Tapete RS · Shopify POS</div>
+              <div>Kasir</div><div>Jelena Marković</div>
               <div>Izdavalac</div><div>e-most · V-PFR</div>
               <div>Kupac</div><div>— <span style="color:var(--mut);font-size:12px">(nije upisan ID kupca)</span></div>
               <div>Plaćanje</div><div>Platna kartica 30.200,00</div>
@@ -401,7 +460,7 @@ Lepak za tapete 1 kg (Ђ)
           <div class="timeline" style="margin-top:10px">
             <div class="ev ok"><div class="h">Štampano na „Salon“ (Epson TM-m30III)</div><div class="s">12. 12. 14:32:09 · Shopify POS</div></div>
             <div class="ev ok"><div class="h">Izdat kod Poreske uprave</div><div class="s">12. 12. 14:32:07 · V-PFR odgovorio za 0,6 s</div></div>
-            <div class="ev ok"><div class="h">Primljeno sa Shopify POS-a</div><div class="s">12. 12. 14:32:06 · naplata završena, Kasir 1</div></div>
+            <div class="ev ok"><div class="h">Primljeno sa Shopify POS-a</div><div class="s">12. 12. 14:32:06 · naplata završena, Jelena Marković</div></div>
           </div>
         </div>
         <div class="card">
@@ -427,9 +486,9 @@ Lepak za tapete 1 kg (Ђ)
     <h1>Avansi</h1>
     <div style="display:grid;grid-template-columns:1fr 470px;gap:16px;align-items:start">
       <div class="card" style="padding:12px 0 4px">
-        <div class="filters" style="padding:0 14px"><span class="search">Pretraga: PFR ili porudžbina</span><span class="chip">Stanje: <b>sva</b></span><span class="chip">Lokacija</span><span class="seg"><span class="on">Svi</span><span>e-most</span><span>Minimax</span></span><span class="btn sm">Uvezi avans iz prethodnog sistema</span></div>
+        <div class="filters" style="padding:0 14px"><span class="search">Pretraga: PFR ili porudžbina</span><span class="chip">Stanje: <b>sva</b></span><span class="chip">Fiskalno mesto: <b>sva</b> ▾</span><span class="chip">Prodavnica</span><span class="btn sm">Uvezi avans iz prethodnog sistema</span></div>
         <table>
-          <tr><th style="padding-left:14px">Porudžbina</th><th>Prvi avans</th><th>Stanje</th><th class="n">Uplaćeno</th><th class="n">Zatvoreno</th><th class="n">Preostalo</th><th>Izdavalac</th></tr>
+          <tr><th style="padding-left:14px">Porudžbina</th><th>Prvi avans</th><th>Stanje</th><th class="n">Uplaćeno</th><th class="n">Zatvoreno</th><th class="n">Preostalo</th><th>Fiskalno mesto</th></tr>
           <tr class="sel"><td class="mono" style="padding-left:14px">ORD-01RS010703-1011</td><td>30. 11.</td><td><span class="badge b-warn">Delimično zatvoren</span></td><td class="n">116.000,00</td><td class="n">58.000,00</td><td class="n"><b>58.000,00</b></td><td>e-most</td></tr>
           <tr><td class="mono" style="padding-left:14px">ORD-01RS010703-1008</td><td>05. 12.</td><td><span class="badge b-info">Otvoren</span></td><td class="n">42.300,00</td><td class="n">0,00</td><td class="n">42.300,00</td><td>e-most</td></tr>
           <tr><td class="mono" style="padding-left:14px">ORD-01RS010703-0994</td><td>21. 11.</td><td><span class="badge b-n">Uvezen</span> <span class="badge b-info">Otvoren</span></td><td class="n">19.900,00</td><td class="n">0,00</td><td class="n">19.900,00</td><td>Minimax</td></tr>

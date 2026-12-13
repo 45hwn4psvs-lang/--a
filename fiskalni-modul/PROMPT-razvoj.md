@@ -70,8 +70,8 @@ Podešavanje u e-mostu, Računi › Fiskalizacija (četiri oka, verzija podešav
 
 | Polje | Vrednosti | Napomena |
 |---|---|---|
-| `fiskalizacija.izdavalac` | `minimax` \| `emost` | `minimax` = današnje stanje (ESIR Minimax-a, samo A4). `emost` = naš ESIR (A4 i termalno) |
-| `fiskalizacija.pfr` (samo za `emost`) | `v-pfr` \| `l-pfr` | **po poslovnom prostoru (Shopify lokaciji)**: internet prodavnica obično V-PFR; radnja L-PFR (zakon traži L-PFR u poslovnom prostoru) uz V-PFR kao rezervu |
+| `fiskalizacija.mesta[]` | lista fiskalnih mesta | svako: `sistem` (`minimax` \| `emost`), firma / Minimax nalog i organizacija, poslovni prostor i uređaj ili Minimax blagajna, `pfr` (`v-pfr` \| `l-pfr`, samo `emost`), okruženje, bezbednosni element. Više firmi, prodavnica, lokacija i blagajni (odluka vlasnika 13. 12. 2026.) |
+| `fiskalizacija.pravila[]` | uređena lista | (prodavnica, kanal, lokacija, vrsta računa) → fiskalno mesto, štampa, važi od; prvo pravilo koje odgovara; poslednje „sve ostalo → Za pregled“. Avans i konačni iste porudžbine uvek na istom mestu |
 | `fiskalizacija.bezbednosniElement` (samo za `emost`) | sertifikat (PFX + lozinka + PAC) za V-PFR, ili adresa lokalnog agenta i PIN za L-PFR | šifrovano, nikad se ne prikazuje posle upisa |
 | `vodjenje.knjige` | `minimax` \| `izvoz` | nezavisno od izdavaoca; uz `minimax` važi kombinacija B |
 | `vodjenje.magacin` | `minimax` \| `shopify` | postojeće podešavanje e-mosta (2a) |
