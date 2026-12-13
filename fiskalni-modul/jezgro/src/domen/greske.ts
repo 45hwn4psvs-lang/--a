@@ -21,7 +21,10 @@ export type KodGreske =
   | 'STORNO_BEZ_RAZLOGA'
   | 'UVEZEN_LANAC_IMA_RACUNE'
   | 'NEISPRAVAN_KUPAC'
-  | 'NEISPRAVAN_ODGOVOR';
+  | 'NEISPRAVAN_ODGOVOR'
+  | 'U_OBRADI'
+  | 'KONFLIKT_VERZIJE'
+  | 'NEPROMENLJIV_ZAPIS';
 
 export class FiskalnaGreska extends Error {
   readonly kod: KodGreske;

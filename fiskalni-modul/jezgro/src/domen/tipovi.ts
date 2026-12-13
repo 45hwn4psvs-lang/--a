@@ -88,7 +88,10 @@ export type RazlogZaPregledKod =
   | 'nema_pravila'
   | 'mesto_zakljucano'
   | 'konacni_nije_izdat_posle_refundacije'
-  | 'odbijen';
+  | 'odbijen'
+  | 'neispravan_zahtev'
+  | 'sertifikat_odbijen'
+  | 'pfr_nedostupan';
 
 export interface RazlogZaPregled {
   kod: RazlogZaPregledKod;

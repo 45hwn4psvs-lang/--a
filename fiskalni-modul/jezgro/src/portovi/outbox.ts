@@ -1,0 +1,20 @@
+import type { Para } from '../domen/novac.js';
+import type { Kolicina } from '../domen/kolicina.js';
+
+export type VrstaDogadjaja = 'racun.fiskalizovan' | 'refundacija.izvrsena' | 'storno.izvrsen' | 'racun.greska';
+
+/** Događaj za ostatak e-mosta (zalihe, pošta, Shopify). Ključ = PFR broj (ili zapis) + vrsta. */
+export interface Dogadjaj {
+  kljuc: string;
+  vrsta: VrstaDogadjaja;
+  zapisId: string;
+  porudzbina: string;
+  pfrBroj?: string;
+  lokacija?: string;
+  stavke: { naziv: string; sifra?: string; kolicina: Kolicina; ukupno: Para }[];
+  razduziZalihe: boolean;
+}
+
+export interface Outbox {
+  objavi(d: Dogadjaj): Promise<void>;
+}

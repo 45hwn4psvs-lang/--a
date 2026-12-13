@@ -9,7 +9,7 @@ import { LazniHttp, MemorijskeTajne, MemorijskiLog, json } from '../src/testing.
 import { sastaviRacun } from '../src/racun/sastavljanje.js';
 import { jeFiskalnaGreska } from '../src/domen/greske.js';
 import { emostMesto } from './fiksture.js';
-import { STOPE, TABELE, zahtev } from './sastavljanje.test.js';
+import { STOPE, TABELE, zahtev } from './fiksture/racun.js';
 import { LOZINKA, PAK, PFX, ZURNAL, ODGOVOR_STATUS, odgovorIzdat } from './fiksture/pfr.js';
 
 const mesto = emostMesto({ okruzenje: 'produkcija' });

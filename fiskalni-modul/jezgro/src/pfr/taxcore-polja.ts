@@ -6,7 +6,7 @@
  */
 import { FiskalnaGreska } from '../domen/greske.js';
 import { uDecimalnuKolicinu } from '../domen/kolicina.js';
-import { parseDinari, uDecimalni, type Para } from '../domen/novac.js';
+import { NULA, parseDinari, uDecimalni, type Para } from '../domen/novac.js';
 import { isoBeograd } from '../domen/vreme.js';
 import type { PorezPoOznaci, PoreskaStopa } from '../domen/tipovi.js';
 import type { PripremljenRacun } from '../racun/sastavljanje.js';
@@ -71,7 +71,8 @@ export function rezultatIzOdgovora(json: unknown): RezultatPFR {
   const porezi: PorezPoOznaci[] = ((o.taxItems as unknown[]) ?? []).map((t) => { // TODO(sandbox)
     const x = t as Record<string, unknown>;
     const porez = iznosIz(x.amount, 'taxItems.amount');
-    return { oznaka: String(obavezno(x.label, 'taxItems.label')), stopa: Math.round(Number(x.rate ?? 0) * 100), osnovica: porez, porez };
+    // PFR vraća samo porez po oznaci; osnovicu dopunjuje naš račun (FiscalService).
+    return { oznaka: String(obavezno(x.label, 'taxItems.label')), stopa: Math.round(Number(x.rate ?? 0) * 100), osnovica: NULA, porez };
   });
   const brojac = `${String(obavezno(o.invoiceCounter, 'invoiceCounter'))}`; // TODO(sandbox): + invoiceCounterExtension
   const r: RezultatPFR = {
