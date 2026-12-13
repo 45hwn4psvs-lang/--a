@@ -1,19 +1,28 @@
 import type { Para } from './novac.js';
-import type { PlacanjeZahteva } from './zahtev.js';
-import type { Placanje } from './tipovi.js';
+import type { Placanje, RazlogZaPregled } from './tipovi.js';
+import type { Kupac } from './zahtev.js';
 
 export type StanjeLanca = 'otvoren' | 'delimicno_zatvoren' | 'zatvoren';
 
+/**
+ * Dokument u lancu. Iznosi su po poreskoj oznaci PU (bruto).
+ * - uplata / uvoz: avans primljen;
+ * - zatvaranje: Advance Refund pri izdavanju konačnog (avans „potrošen“ na robu);
+ * - povracaj: Advance Refund kad se novac vraća kupcu;
+ * - konacni: Normal Sale koji zatvara (samo za pregled lanca, ne menja ostatak).
+ */
 export interface DokumentLanca {
-  zapisId: string;
-  vrsta: 'uplata' | 'refundacija_avansa' | 'konacni' | 'uvoz';
-  pfrBroj?: string;
+  zapisId?: string;
+  vrsta: 'uplata' | 'uvoz' | 'zatvaranje' | 'povracaj' | 'konacni';
+  pfrBroj: string;
   vreme: Date;
-  /** Iznos po poreskoj oznaci (pozitivan za uplatu, i za refundaciju/zatvaranje). */
   poOznaci: Record<string, Para>;
+  placanja: Placanje[];
+  /** Stopa po oznaci (stoti delovi procenta) kako je bila na dokumentu. */
+  stope: Record<string, number>;
 }
 
-/** Avansni lanac porudžbine. Stanje se računa iz dokumenata. */
+/** Avansni lanac porudžbine. Stanje se uvek računa iz dokumenata (`stanjeLanca`). */
 export interface AvansniLanac {
   id: string;
   porudzbina: string;
@@ -21,10 +30,15 @@ export interface AvansniLanac {
   dokumenti: DokumentLanca[];
   uvezen: boolean;
   izvorniSistem?: string;
-  /** Nedovršeno zatvaranje: refundacija prošla, konačni nije. */
+  kupac?: Kupac;
+  /** Ukupna vrednost porudžbine, ako je poznata (zaštita od preplate avansa). */
+  ukupnoPorudzbine?: Para;
+  /** Zatvaranje kod kog je refundacija avansa izdata, a konačni nije. */
   zatvaranjeUToku?: { kljuc: string; refundacijaZapisId: string };
+  razlozi: RazlogZaPregled[];
 }
 
+/** Uvoz poslednjeg avansa izdatog u drugom sistemu (CN 4.3). */
 export interface UvozAvansa {
   porudzbina: string;
   fiskalnoMestoId: string;
@@ -33,7 +47,11 @@ export interface UvozAvansa {
   vreme: Date;
   lokacija?: string;
   kasir: string;
-  buyerId?: string;
-  placanja: PlacanjeZahteva[] | Placanje[];
+  kupac?: Kupac;
+  placanja: Placanje[];
+  /** Po poreskoj oznaci PU (Ђ, Е…). */
   specifikacija: Record<string, Para>;
+  ukupnoPorudzbine?: Para;
 }
+
+export const idLanca = (porudzbina: string): string => `lanac:${porudzbina}`;

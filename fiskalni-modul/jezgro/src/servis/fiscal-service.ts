@@ -1,4 +1,19 @@
-import type { AvansniLanac } from '../domen/avans.js';
+import { idLanca, type AvansniLanac, type UvozAvansa } from '../domen/avans.js';
+import type { Para } from '../domen/novac.js';
+import type { PimOznaka } from '../domen/tipovi.js';
+import type { PlacanjeZahteva } from '../domen/zahtev.js';
+import { vazecaStopa } from '../mapiranje/poreske-oznake.js';
+import {
+  dokumentIzZapisa,
+  nazivAvansa,
+  placanjaZaRefundaciju,
+  poOznaciIzRacuna,
+  poslednjaUplata,
+  racunAvansa,
+  stanjeLanca,
+  stopeLanca,
+  type PoOznaci,
+} from './avansni-lanac.js';
 import { FiskalnaGreska, jeFiskalnaGreska } from '../domen/greske.js';
 import { jeZakljucano, type FiskalnoMesto, type ResenjePU } from '../domen/fiskalno-mesto.js';
 import type { Pravilo } from '../domen/pravilo.js';
@@ -20,6 +35,7 @@ import { izaberiFiskalnoMesto } from '../rutiranje/pravila.js';
 import { Brava, hesTela, PosloviUToku } from './idempotentnost.js';
 import { stavkeRefundacije, vecRefundirano, izvedeniRacun, zahtevIzRacuna, type StavkaRefundacije } from './refundacija.js';
 import { dodajRazlog, prelaz, type Prelaz } from './stanja.js';
+import { JEDAN_KOMAD as JEDAN } from '../domen/kolicina.js';
 import { razduziZalihe, type Magacin } from './zalihe.js';
 
 /** Podešavanje koje e-most čita iz svoje baze (CN 1). */
@@ -66,6 +82,46 @@ export interface Nacrt {
   pripremljen?: PripremljenRacun;
   refundiraneStavke?: StavkaRefundacije[];
   potpisKupca?: boolean;
+  ulogaULancu?: ZapisRacuna['ulogaULancu'];
+  /** Ne šalje se PFR-u: zapis odmah ide za pregled sa ovim razlozima. */
+  zaustavi?: RazlogZaPregled[];
+}
+
+/** Uplata avansa (prva otvara lanac). */
+export interface UplataAvansa {
+  kljuc: string;
+  prodavnica: string;
+  kanal: ZahtevZaRacun['kanal'];
+  lokacija?: string;
+  porudzbina: string;
+  vremeOdluke: Date;
+  kasir: string;
+  kupac?: Kupac;
+  placanja: PlacanjeZahteva[];
+  iznos: Para;
+  /** PIM oznake stavki porudžbine; kad ih je više, specifikacija je obavezna. */
+  oznakeStavki: PimOznaka[];
+  /** Iznos po PIM oznaci; zbir = iznos. */
+  specifikacija?: Partial<Record<PimOznaka, Para>>;
+  ukupnoPorudzbine?: Para;
+  napomena?: string;
+  posTime?: Date;
+}
+
+export interface ZatvaranjeAvansa {
+  /** Konačni račun (stavke robe, sva plaćanja); njegov ključ je osnova za podključeve. */
+  zahtev: ZahtevZaRacun;
+  /** Poslednji paket: zatvara tačan ostatak avansa po oznaci. */
+  poslednji: boolean;
+}
+
+export interface PovracajAvansa {
+  kljuc: string;
+  kupac: Kupac;
+  /** Bez iznosa: ceo ostatak. */
+  poOznaci?: PoOznaci;
+  placanja?: Placanje[];
+  kasir?: string;
 }
 
 export interface OpcijeRefundacije {
@@ -150,6 +206,7 @@ export class FiscalService {
         if (n.referenca !== undefined) z.referenca = n.referenca;
         if (n.refundiraneStavke !== undefined) z.refundiraneStavke = n.refundiraneStavke;
         if (n.potpisKupca) z.potpisKupca = true;
+        if (n.ulogaULancu !== undefined) z.ulogaULancu = n.ulogaULancu;
         await this.o.skladiste.sacuvaj(z);
         await this.o.skladiste.dodajTok({ zapisId: id, vreme: sad, dogadjaj: 'primljen', uStanje: 'RECEIVED' });
       }
@@ -158,6 +215,10 @@ export class FiscalService {
   }
 
   private async pripremiIPosalji(z: ZapisRacuna, zahtev: ZahtevZaRacun, n: Nacrt): Promise<ZapisRacuna> {
+    if (n.zaustavi?.length) {
+      const mestoId = n.mestoId ?? n.lanac?.fiskalnoMestoId;
+      return this.zaPregled(z, n.zaustavi, mestoId !== undefined ? { fiskalnoMestoId: mestoId } : {});
+    }
     const p = await this.o.podesavanje();
     const sad = this.o.sat.sad();
 
@@ -292,6 +353,7 @@ export class FiscalService {
     }
     const r = await this.upisi(prelaz(z, 'FISCALIZED', this.o.sat.sad(), dogadjaj, { rezultat, razlozi }, rezultat.pfrBroj));
     await this.objaviIzdat(r);
+    if (r.ulogaULancu) await this.upisiULanac(r);
     return r;
   }
 
@@ -331,8 +393,9 @@ export class FiscalService {
 
   // TODO(e-most): `sacuvaj` i `objavi` u istoj transakciji baze (pravi outbox).
   private async objaviIzdat(z: ZapisRacuna): Promise<void> {
-    // Kopija nije nov promet: ne sme da pokrene ni zalihe ni povraćaj novca.
-    if (z.vrsta === 'Copy') return;
+    // Kopija nije nov promet, a refundacija avansa pri zatvaranju nije povraćaj novca:
+    // nijedna ne sme da pokrene ni zalihe ni isplatu.
+    if (z.vrsta === 'Copy' || z.ulogaULancu === 'zatvaranje') return;
     const vrsta = this.vrstaDogadjaja(z);
     const pfrBroj = z.rezultat?.pfrBroj ?? z.id;
     const d: Dogadjaj = {
@@ -557,6 +620,372 @@ export class FiscalService {
     if (original.stampa !== undefined) n.stampa = original.stampa;
     if (original.lanacId !== undefined) n.lanacId = original.lanacId;
     return n;
+  }
+
+  // ───────────────────────── Avansi ─────────────────────────
+
+  /** Izmena lanca uvek kroz čitanje-izmenu-upis pod istom bravom. */
+  private izmeniLanac(porudzbina: string, izmena: (l: AvansniLanac | undefined) => AvansniLanac | undefined): Promise<AvansniLanac | undefined> {
+    return this.brava.uRedu(`lanac-upis:${porudzbina}`, async () => {
+      const l = await this.o.skladiste.lanacPorudzbine(porudzbina);
+      const novi = izmena(l);
+      if (novi) await this.o.skladiste.sacuvajLanac(novi);
+      return novi;
+    });
+  }
+
+  /** Posle PFR broja dokument ulazi u lanac (i kad je izdat tek posle provere kod PU). */
+  private async upisiULanac(z: ZapisRacuna): Promise<void> {
+    if (!z.ulogaULancu || !z.pripremljen || !z.rezultat || !z.fiskalnoMestoId) return;
+    const dok = dokumentIzZapisa(z.ulogaULancu, z.id, z.pripremljen, z.rezultat.pfrBroj, z.rezultat.sdcDateTime);
+    const uloga = z.ulogaULancu;
+    const mestoId = z.fiskalnoMestoId;
+    await this.izmeniLanac(z.porudzbina, (l0) => {
+      const l: AvansniLanac = l0 ?? {
+        id: idLanca(z.porudzbina),
+        porudzbina: z.porudzbina,
+        fiskalnoMestoId: mestoId,
+        dokumenti: [],
+        uvezen: false,
+        razlozi: [],
+        ...(z.pripremljen?.kupac ? { kupac: z.pripremljen.kupac } : {}),
+      };
+      if (l.dokumenti.some((d) => d.zapisId === z.id)) return undefined;
+      l.dokumenti.push(dok);
+      if (uloga === 'zatvaranje') {
+        l.zatvaranjeUToku = { kljuc: z.kljuc.replace(/:refundacija$/, ''), refundacijaZapisId: z.id };
+      }
+      if (uloga === 'konacni') {
+        delete l.zatvaranjeUToku;
+        l.razlozi = l.razlozi.filter((r) => r.kod !== 'konacni_nije_izdat_posle_refundacije');
+      }
+      return l;
+    });
+  }
+
+  private async lanac(porudzbina: string): Promise<AvansniLanac> {
+    const l = await this.o.skladiste.lanacPorudzbine(porudzbina);
+    if (!l) throw new FiskalnaGreska('NEPOZNAT_LANAC', `Porudžbina ${porudzbina} nema avansni lanac.`, { porudzbina });
+    return l;
+  }
+
+  /** Prva uplata avansa: Advance Sale, jedan red „Avans“ po poreskoj oznaci. */
+  otvoriAvans(u: UplataAvansa): Promise<ZapisRacuna> {
+    return this.uplata(u, true);
+  }
+
+  /** Dodatna uplata na postojeći lanac (isto fiskalno mesto). */
+  dodajUplatu(u: UplataAvansa): Promise<ZapisRacuna> {
+    return this.uplata(u, false);
+  }
+
+  private uplata(u: UplataAvansa, prva: boolean): Promise<ZapisRacuna> {
+    return this.brava.uRedu(`lanac:${u.porudzbina}`, async () => {
+      const osnova = { radnja: 'avans', ...u };
+      const zahtevAvansa = async (): Promise<{ zahtev: ZahtevZaRacun; lanac?: AvansniLanac }> => {
+        const lanac = await this.o.skladiste.lanacPorudzbine(u.porudzbina);
+        if (prva && lanac) {
+          throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Porudžbina već ima avans; koristite dodajUplatu.', { porudzbina: u.porudzbina });
+        }
+        if (!prva && !lanac) throw new FiskalnaGreska('NEPOZNAT_LANAC', `Porudžbina ${u.porudzbina} nema avansni lanac.`);
+        if (u.iznos <= 0) throw new FiskalnaGreska('ZBIR_NULA', 'Iznos avansa mora biti veći od nule.');
+        const primljeno = u.placanja.reduce((s, p) => s + BigInt(p.iznos) - BigInt(p.kusur ?? 0), 0n);
+        if (primljeno < BigInt(u.iznos)) throw new FiskalnaGreska('PLACANJE_NEJASNO', 'Zbir plaćanja je manji od iznosa avansa.');
+        const oznake = [...new Set(u.oznakeStavki)];
+        let spec: Partial<Record<PimOznaka, Para>>;
+        if (u.specifikacija) {
+          spec = u.specifikacija;
+          const kljucevi = Object.keys(spec) as PimOznaka[];
+          const zbirSpec = kljucevi.reduce((s, k) => s + BigInt(spec[k] ?? 0), 0n);
+          if (kljucevi.some((k) => !oznake.includes(k)) || zbirSpec !== BigInt(u.iznos) || kljucevi.some((k) => (spec[k] ?? 0) < 0)) {
+            throw new FiskalnaGreska('SPECIFIKACIJA_NE_ODGOVARA', 'Specifikacija avansa ne odgovara oznakama stavki ili iznosu.');
+          }
+        } else if (oznake.length === 1 && oznake[0]) {
+          spec = { [oznake[0]]: u.iznos };
+        } else {
+          throw new FiskalnaGreska('SPECIFIKACIJA_NE_ODGOVARA', 'Porudžbina ima više poreskih oznaka: specifikacija po oznaci je obavezna.');
+        }
+        if (lanac) {
+          const s = stanjeLanca(lanac);
+          if (s.stanje === 'zatvoren') throw new FiskalnaGreska('AVANS_ZATVOREN', 'Avans je već zatvoren.', { porudzbina: u.porudzbina });
+          const ukupno = u.ukupnoPorudzbine ?? lanac.ukupnoPorudzbine;
+          if (ukupno !== undefined && BigInt(s.ukupnoUplaceno) + BigInt(u.iznos) > BigInt(ukupno)) {
+            throw new FiskalnaGreska('AVANS_CEO_UPLACEN', 'Avans bi prešao vrednost porudžbine.', { porudzbina: u.porudzbina });
+          }
+        } else if (u.ukupnoPorudzbine !== undefined && u.iznos > u.ukupnoPorudzbine) {
+          throw new FiskalnaGreska('AVANS_CEO_UPLACEN', 'Avans bi prešao vrednost porudžbine.', { porudzbina: u.porudzbina });
+        }
+        const tabela = (await this.o.podesavanje()).tabele.pim;
+        const zahtev: ZahtevZaRacun = {
+          kljucIdempotentnosti: u.kljuc,
+          prodavnica: u.prodavnica,
+          kanal: u.kanal,
+          porudzbina: u.porudzbina,
+          vremeOdluke: u.vremeOdluke,
+          kasir: u.kasir,
+          stavke: (Object.keys(spec) as PimOznaka[])
+            .filter((k) => (spec[k] ?? 0) > 0)
+            .map((k) => ({ naziv: nazivAvansa(tabela[k] ?? k), kolicina: JEDAN, cena: spec[k] as Para, pimOznaka: k })),
+          placanja: u.placanja,
+          ocekivaniIznos: u.iznos,
+          napomena: u.napomena ?? u.porudzbina,
+        };
+        if (u.lokacija !== undefined) zahtev.lokacija = u.lokacija;
+        if (u.kupac) zahtev.kupac = u.kupac;
+        if (u.posTime) zahtev.posTime = u.posTime;
+        return lanac ? { zahtev, lanac } : { zahtev };
+      };
+
+      // Isti ključ: bez ponovne provere (lanac se u međuvremenu promenio), samo idempotentan odgovor.
+      const postojeci = await this.o.skladiste.poKljucu(u.kljuc);
+      const { zahtev, lanac } = postojeci?.zahtev ? { zahtev: postojeci.zahtev, lanac: await this.o.skladiste.lanacPorudzbine(u.porudzbina) } : await zahtevAvansa();
+      const n: Nacrt = { vrsta: 'Advance', transakcija: 'Sale', ulogaULancu: 'uplata', lanacId: idLanca(u.porudzbina) };
+      if (lanac) n.lanac = lanac;
+      const z = await this.obradi(zahtev, n, osnova);
+      if (z.stanje === 'FISCALIZED' && u.ukupnoPorudzbine !== undefined) {
+        const ukupno = u.ukupnoPorudzbine;
+        await this.izmeniLanac(u.porudzbina, (l) => (l ? { ...l, ukupnoPorudzbine: ukupno } : undefined));
+      }
+      return z;
+    });
+  }
+
+  /**
+   * Zatvaranje avansa: prvo Advance Refund, pa Normal Sale sa referencom. Vraća [refundacija, konačni].
+   * Refundacija odbijena ili nepoznatog ishoda → konačni se ne šalje, lanac nepromenjen.
+   * Refundacija prošla, konačni ne → lanac pamti korak; ponovni poziv istim ključem šalje samo konačni.
+   * TODO(sandbox): na koji dokument upućuje konačni i kako se avans vidi u plaćanjima konačnog.
+   * TODO(pravno): isto; i da li refundacija avansa pri zatvaranju traži ID kupca.
+   */
+  zatvoriAvans(porudzbina: string, zat: ZatvaranjeAvansa): Promise<ZapisRacuna[]> {
+    const kljuc = zat.zahtev.kljucIdempotentnosti;
+    const kR = `${kljuc}:refundacija`;
+    const kK = `${kljuc}:konacni`;
+    const osnova = { radnja: 'zatvaranje', porudzbina, zahtev: zat.zahtev, poslednji: zat.poslednji };
+    return this.brava.uRedu(`lanac:${porudzbina}`, async () => {
+      const lanac = await this.lanac(porudzbina);
+      const nacrtKonacnog = (dodatak: Partial<Nacrt>): Nacrt => ({
+        vrsta: 'Normal',
+        transakcija: 'Sale',
+        // Mesto lanca, štampa po pravilima.
+        lanac,
+        lanacId: lanac.id,
+        ulogaULancu: 'konacni',
+        ...dodatak,
+      });
+      const konacni = (dodatak: Partial<Nacrt>) =>
+        this.obradi({ ...zat.zahtev, kljucIdempotentnosti: kK }, nacrtKonacnog(dodatak), { ...osnova, deo: 'konacni' });
+
+      let ref = await this.o.skladiste.poKljucu(kR);
+      if (!ref && lanac.zatvaranjeUToku) ref = await this.o.skladiste.procitaj(lanac.zatvaranjeUToku.refundacijaZapisId);
+      if (!ref) {
+        const s = stanjeLanca(lanac);
+        if (s.stanje === 'zatvoren') throw new FiskalnaGreska('AVANS_ZATVOREN', 'Avans je već zatvoren.', { porudzbina });
+        const p = await this.o.podesavanje();
+        const mesto = p.mesta.find((m) => m.id === lanac.fiskalnoMestoId);
+        const prov = mesto && this.provajder(mesto);
+        if (!mesto || !prov) {
+          return [await konacni({ zaustavi: [{ kod: 'nema_pravila', detalj: 'Fiskalno mesto avansnog lanca nije dostupno.' }] })];
+        }
+        // Probno sastavljanje konačnog: iznosi po oznaci pre bilo kog poziva PFR-a.
+        const proba = await prov.pripremi(zat.zahtev, mesto, p.tabele, { vrsta: 'Normal', transakcija: 'Sale' });
+        if (!proba.ok) return [await konacni({ zaustavi: proba.razlozi })];
+        const robe = poOznaciIzRacuna(proba.racun);
+        const iznosi: PoOznaci = {};
+        let nePoklapa = false;
+        for (const [oz, pre] of Object.entries(s.preostalo)) {
+          if (pre <= 0) continue;
+          const roba = robe[oz] ?? (0 as Para);
+          if (zat.poslednji) {
+            if (roba < pre) nePoklapa = true;
+            iznosi[oz] = pre;
+          } else if (roba > 0) {
+            iznosi[oz] = (roba < pre ? roba : pre) as Para;
+          }
+        }
+        const ukupnoRef = Object.values(iznosi).reduce((a, b) => a + b, 0);
+        if (nePoklapa || ukupnoRef <= 0) {
+          return [
+            await konacni({
+              zaustavi: [{ kod: 'avans_ne_odgovara_konacnom', detalj: 'Konačni račun ne pokriva preostali avans po poreskim oznakama.' }],
+            }),
+          ];
+        }
+        const uplata = poslednjaUplata(lanac);
+        const racun = racunAvansa({
+          transakcija: 'Refund',
+          poOznaci: iznosi,
+          stope: stopeLanca(lanac),
+          placanja: placanjaZaRefundaciju(lanac, ukupnoRef as Para),
+          kasir: zat.zahtev.kasir,
+          ...(lanac.kupac ? { kupac: lanac.kupac } : {}),
+          referenca: { pfrBroj: uplata.pfrBroj, vreme: uplata.vreme },
+          napomena: zat.zahtev.napomena ?? porudzbina,
+        });
+        ref = await this.obradi(
+          this.zahtevLanca(kR, lanac, racun, zat.zahtev),
+          {
+            vrsta: 'Advance',
+            transakcija: 'Refund',
+            referenca: { pfrBroj: uplata.pfrBroj, vreme: uplata.vreme },
+            mestoId: lanac.fiskalnoMestoId,
+            pripremljen: racun,
+            lanacId: lanac.id,
+            ulogaULancu: 'zatvaranje',
+          },
+          { ...osnova, deo: 'refundacija' },
+        );
+      }
+      if (ref.stanje !== 'FISCALIZED' || !ref.rezultat) return [ref];
+
+      const kon = await konacni({ referenca: { pfrBroj: ref.rezultat.pfrBroj, vreme: ref.rezultat.sdcDateTime } });
+      if (kon.stanje !== 'FISCALIZED') {
+        const razlog: RazlogZaPregled = {
+          kod: 'konacni_nije_izdat_posle_refundacije',
+          detalj: 'Refundacija avansa je izdata, konačni račun nije; ponovite zatvaranje istim ključem.',
+        };
+        await this.izmeniLanac(porudzbina, (l) => (l ? { ...l, razlozi: dodajRazlog(l.razlozi, razlog) } : undefined));
+      }
+      return [ref, kon];
+    });
+  }
+
+  /** Povraćaj avansa kupcu pre konačnog: Advance Refund, obavezan ID kupca. */
+  vratiAvans(porudzbina: string, v: PovracajAvansa): Promise<ZapisRacuna> {
+    if (!v.kupac?.buyerId?.trim()) {
+      return Promise.reject(new FiskalnaGreska('REFUNDACIJA_BEZ_KUPCA', 'Za povraćaj avansa je obavezan ID kupca.', { porudzbina }));
+    }
+    const kupac = proveriKupca(v.kupac);
+    return this.brava.uRedu(`lanac:${porudzbina}`, async () => {
+      const osnova = { radnja: 'povracaj', porudzbina, ...v };
+      const lanac = await this.lanac(porudzbina);
+      const postojeci = await this.o.skladiste.poKljucu(v.kljuc);
+      let racun: PripremljenRacun;
+      if (postojeci?.pripremljen) {
+        racun = postojeci.pripremljen;
+      } else {
+        const s = stanjeLanca(lanac);
+        if (s.stanje === 'zatvoren') throw new FiskalnaGreska('AVANS_ZATVOREN', 'Avans je već zatvoren.', { porudzbina });
+        const iznosi = v.poOznaci ?? s.preostalo;
+        for (const [oz, iz] of Object.entries(iznosi)) {
+          if (iz < 0 || iz > (s.preostalo[oz] ?? 0)) {
+            throw new FiskalnaGreska('SPECIFIKACIJA_NE_ODGOVARA', `Povraćaj po oznaci ${oz} prelazi preostali avans.`);
+          }
+        }
+        const ukupno = Object.values(iznosi).reduce((a, b) => a + b, 0) as Para;
+        if (ukupno <= 0) throw new FiskalnaGreska('ZBIR_NULA', 'Nema iznosa za povraćaj.');
+        const uplata = poslednjaUplata(lanac);
+        racun = racunAvansa({
+          transakcija: 'Refund',
+          poOznaci: iznosi,
+          stope: stopeLanca(lanac),
+          placanja: v.placanja ?? placanjaZaRefundaciju(lanac, ukupno),
+          kasir: v.kasir ?? 'WEB KASA',
+          kupac,
+          referenca: { pfrBroj: uplata.pfrBroj, vreme: uplata.vreme },
+          napomena: porudzbina,
+        });
+        if (racun.placanja.reduce((a, p) => a + p.iznos, 0) !== racun.ukupno) {
+          throw new FiskalnaGreska('PLACANJE_NEJASNO', 'Zbir plaćanja nije jednak iznosu povraćaja.');
+        }
+      }
+      // Prodavnica i kanal iz prve uplate (uvezen lanac ih nema).
+      const prva = (await this.o.skladiste.poLancu(lanac.id)).find((z) => z.ulogaULancu === 'uplata')?.zahtev;
+      return this.obradi(
+        this.zahtevLanca(v.kljuc, lanac, racun, prva ? { ...prva, vremeOdluke: this.o.sat.sad(), kasir: racun.kasir } : undefined),
+        {
+          vrsta: 'Advance',
+          transakcija: 'Refund',
+          ...(racun.referenca ? { referenca: racun.referenca } : {}),
+          mestoId: lanac.fiskalnoMestoId,
+          pripremljen: racun,
+          lanacId: lanac.id,
+          ulogaULancu: 'povracaj',
+        },
+        osnova,
+      );
+    });
+  }
+
+  private zahtevLanca(kljuc: string, lanac: AvansniLanac, r: PripremljenRacun, izvor?: ZahtevZaRacun): ZahtevZaRacun {
+    const z: ZahtevZaRacun = {
+      kljucIdempotentnosti: kljuc,
+      prodavnica: izvor?.prodavnica ?? '',
+      kanal: izvor?.kanal ?? 'sajt',
+      porudzbina: lanac.porudzbina,
+      vremeOdluke: izvor?.vremeOdluke ?? this.o.sat.sad(),
+      kasir: r.kasir,
+      stavke: r.stavke.map((s) => ({ naziv: s.naziv, kolicina: s.kolicina, cena: s.cena })),
+      placanja: r.placanja.map((p) => ({ naziv: VrstaPlacanja[p.vrsta] ?? String(p.vrsta), iznos: p.iznos })),
+      ocekivaniIznos: r.ukupno,
+    };
+    if (izvor?.lokacija !== undefined) z.lokacija = izvor.lokacija;
+    if (r.kupac) z.kupac = r.kupac;
+    if (r.napomena) z.napomena = r.napomena;
+    return z;
+  }
+
+  /**
+   * Uvoz poslednjeg avansa iz drugog sistema (CN 4.3). Zbir plaćanja mora biti jednak zbiru
+   * specifikacije do pare, inače se ništa ne čuva. TODO(sandbox): prihvata li PFR referencu na račun drugog ESIR-a.
+   */
+  async uveziAvans(u: UvozAvansa): Promise<AvansniLanac> {
+    const zbirSpec = Object.values(u.specifikacija).reduce((a, b) => a + BigInt(b), 0n);
+    const zbirPl = u.placanja.reduce((a, p) => a + BigInt(p.iznos), 0n);
+    if (zbirSpec <= 0n) throw new FiskalnaGreska('ZBIR_NULA', 'Uvezeni avans nema iznos.');
+    if (zbirSpec !== zbirPl || Object.values(u.specifikacija).some((v) => v < 0)) {
+      throw new FiskalnaGreska('SPECIFIKACIJA_NE_ODGOVARA', 'Zbir plaćanja nije jednak zbiru specifikacije po oznaci.');
+    }
+    if (u.kupac) proveriKupca(u.kupac);
+    const p = await this.o.podesavanje();
+    if (!p.mesta.some((m) => m.id === u.fiskalnoMestoId)) {
+      throw new FiskalnaGreska('NEPOZNATO_MESTO', `Fiskalno mesto ${u.fiskalnoMestoId} ne postoji.`);
+    }
+    const kes = await this.o.skladiste.stope(u.fiskalnoMestoId);
+    const stope: Record<string, number> = {};
+    for (const oz of Object.keys(u.specifikacija)) {
+      const s = kes && vazecaStopa(kes, oz, u.vreme);
+      if (!s) throw new FiskalnaGreska('NEISPRAVNO_PODESAVANJE', `Nema važeće stope za oznaku ${oz} (proverite vezu sa PFR-om).`);
+      stope[oz] = s.stopa;
+    }
+    return this.brava.uRedu(`lanac:${u.porudzbina}`, async () => {
+      let rezultat: AvansniLanac | undefined;
+      await this.izmeniLanac(u.porudzbina, (l) => {
+        if (l) throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Porudžbina već ima avansni lanac.', { porudzbina: u.porudzbina });
+        rezultat = {
+          id: idLanca(u.porudzbina),
+          porudzbina: u.porudzbina,
+          fiskalnoMestoId: u.fiskalnoMestoId,
+          dokumenti: [{ vrsta: 'uvoz', pfrBroj: u.pfrBroj, vreme: u.vreme, poOznaci: { ...u.specifikacija }, placanja: u.placanja, stope }],
+          uvezen: true,
+          izvorniSistem: u.izvorniSistem,
+          razlozi: [],
+          ...(u.kupac ? { kupac: u.kupac } : {}),
+          ...(u.ukupnoPorudzbine !== undefined ? { ukupnoPorudzbine: u.ukupnoPorudzbine } : {}),
+        };
+        return rezultat;
+      });
+      return rezultat as AvansniLanac;
+    });
+  }
+
+  /** Brisanje uvezenog lanca: samo dok lanac nema drugih računa. */
+  async obrisiUvezeniLanac(porudzbina: string): Promise<void> {
+    await this.brava.uRedu(`lanac:${porudzbina}`, async () => {
+      const l = await this.lanac(porudzbina);
+      if (!l.uvezen) throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Briše se samo uvezen lanac.', { porudzbina });
+      const racuni = (await this.o.skladiste.poLancu(l.id)).filter((z) => z.stanje !== 'REJECTED');
+      if (l.dokumenti.length > 1 || racuni.length) {
+        throw new FiskalnaGreska('UVEZEN_LANAC_IMA_RACUNE', 'Uvezeni lanac već ima račune i ne može se obrisati.', { porudzbina });
+      }
+      await this.o.skladiste.obrisiLanac(l.id);
+    });
+  }
+
+  /** Lanac i njegov presek (za ekran Avansi). */
+  async avans(porudzbina: string): Promise<{ lanac: AvansniLanac; presek: ReturnType<typeof stanjeLanca> } | undefined> {
+    const l = await this.o.skladiste.lanacPorudzbine(porudzbina);
+    return l && { lanac: l, presek: stanjeLanca(l) };
   }
 
   /** Zapis i dnevnik (za ekran detalja). */

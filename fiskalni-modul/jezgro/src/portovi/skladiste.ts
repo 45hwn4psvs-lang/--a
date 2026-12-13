@@ -15,6 +15,7 @@ export interface Skladiste {
   poKljucu(kljuc: string): Promise<ZapisRacuna | undefined>;
   poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined>;
   poOriginalu(originalId: string): Promise<ZapisRacuna[]>;
+  poLancu(lanacId: string): Promise<ZapisRacuna[]>;
   uStanju(stanja: StanjeObrade[]): Promise<ZapisRacuna[]>;
   sviZapisi(): Promise<ZapisRacuna[]>;
   dodajTok(t: ZapisToka): Promise<void>;

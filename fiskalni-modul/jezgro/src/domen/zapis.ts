@@ -34,6 +34,8 @@ export interface ZapisRacuna {
   ukupno?: Para;
   referenca?: Referenca;
   lanacId?: string;
+  /** Uloga u avansnom lancu. */
+  ulogaULancu?: 'uplata' | 'zatvaranje' | 'povracaj' | 'konacni';
   /** Za refundaciju: id originalnog zapisa. */
   originalId?: string;
   /** Za refundaciju: koje stavke originala (indeks u pripremljenom računu) i koliko. */

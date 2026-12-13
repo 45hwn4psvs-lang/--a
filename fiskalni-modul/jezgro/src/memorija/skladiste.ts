@@ -54,6 +54,10 @@ export class MemorijskoSkladiste implements Skladiste {
     return [...this.zapisi.values()].filter((z) => z.originalId === originalId).map(kopija);
   }
 
+  async poLancu(lanacId: string): Promise<ZapisRacuna[]> {
+    return [...this.zapisi.values()].filter((z) => z.lanacId === lanacId).map(kopija);
+  }
+
   async uStanju(stanja: StanjeObrade[]): Promise<ZapisRacuna[]> {
     return [...this.zapisi.values()].filter((z) => stanja.includes(z.stanje)).map(kopija);
   }
