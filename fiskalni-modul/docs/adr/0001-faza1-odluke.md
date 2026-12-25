@@ -1,0 +1,68 @@
+# ADR 0001: Odluke faze 1
+
+- **Status:** prihvaćeno nalogom vlasnika od 2026-12-25 („uradi sve što treba, kreni odmah“). Vlasnik može da promeni svaku stavku. Opus pregled je u toku, a nalazi se upisuju ispod svake odluke.
+- **Kontekst:** `requirements-matrix.md`, `registar.md`, `reference-api.md`, `dokazi/sandbox-2026-12-25.md`.
+
+## (a) Sopstveni odobreni ESIR ili white-label
+**Odluka:** sopstveni ESIR, „Prenosivo (Napredni)“.
+**Zašto:** registar pokazuje da je javni API ESIR odobriv u tom razredu (FiskalAPI, Otkucaj, eFiskalizacija.cloud, Tezga). White-label bi nas vezao za tuđe verzije i cene.
+
+## (b) Podnosilac, vrsta i razred odobrenja, rad pre odobrenja
+**Odluka:**
+- Podnosilac je firma vlasnika, koja je već registrovana kao dobavljač na TAP sandbox-u. eMost je prvi klijent, ne podnosilac.
+- Pre rešenja nema rada sa stvarnim računima, samo sandbox i obuka (R-006, R-008).
+
+**Otvoreno:** PU-02, PU-03, PU-07.
+
+## (c) Strategija PFR-a
+**Odluka:**
+- Prvo se gradi V-PFR sa fajl sertifikatom, i to već radi na sandbox-u.
+- **Pre predaje zahteva dodaje se L-PFR adapter**, testiran Razvojnim L-PFR-om. Upitnik ga traži za svaki ESIR koji nije samo za internet prodavnicu (R-118, R-119).
+- Pametna kartica se ne podržava (PU-22).
+
+**Pretpostavka:** prvo odobrenje pokriva i kasu u radnji (Shopify POS). Ako vlasnik kaže „samo internet“, L-PFR se pomera za kasnije.
+
+## (d) Mašina stanja
+**Odluka:**
+- Spoljna stanja su `created → sent → fiscalized | failed | unknown`. Interna stanja ostaju iz prototipa: RECEIVED, SUBMITTING, FISCALIZED, REJECTED, NOT_FISCALIZED, OUTCOME_UNKNOWN, RECONCILING.
+- Pre svakog ponavljanja ide provera `GET /invoices/{requestId}`. Kao „ne postoji“ se tumači samo telo `null` ili 404.
+- Provera se ne radi pre isteka **perioda mirovanja** posle vremena isteka prvog slanja, jer V-PFR ne odbacuje duplikate (E-06). Period mirovanja je konfigurabilan, podrazumevano 2 minuta, dok se ne izmeri (UNVERIFIED).
+
+## (e) Model tenant-a
+**Odluka:**
+- Hijerarhija je organizacija → obveznik (PIB) → poslovni prostor → prodajno mesto. `organization_id` stoji u svakoj tabeli i u svakoj poruci u redu.
+- PostgreSQL RLS je `ENABLE` i `FORCE` na svim tabelama tenant-a. Kontekst se postavlja sa `SET LOCAL app.organization_id` u transakciji.
+- Aplikacija radi pod ulogom koja nije vlasnik tabela i nema `BYPASSRLS`. Testovi idu kroz tu istu ulogu.
+
+## (f) Javni API i sloj kompatibilnosti
+**Odluka:**
+- REST `/v1`, JSON, OpenAPI 3.1. `Idempotency-Key` je obavezan na svakom POST-u. Isti ključ sa drugim telom vraća 409, a isti ključ sa istim telom vraća isti rezultat.
+- API ključevi su po tenant-u, sa prefiksom `test_` ili `live_`. Test ključ radi samo prema sandbox-u i za obuku, a live ključ samo prema produkciji. Podaci su potpuno odvojeni.
+- Webhook-ovi su potpisani HMAC-SHA256 i ponavljaju se sa rastućim razmakom.
+- Sloj kompatibilnosti za eMost dolazi kasnije, kad stigne odgovor EM-01.
+
+## (g) Bezbednosni element
+**Odluka:**
+- V-PFR traži sertifikat na serveru, pa se .pfx obveznika čuva **šifrovan po tenant-u** (envelope, KMS ključ po tenant-u). Dešifruje se samo u memoriji worker-a.
+- Nikad se ne loguje. Pristup se beleži u audit log.
+
+**Otvoreno:** da li je čuvanje dozvoljeno i pod kojim uslovima (PU-09). Do odgovora koristimo samo sandbox sertifikate.
+
+## (h) Žurnal, čuvanje, backup
+**Odluka:**
+- Žurnal je append-only: okidač u bazi zabranjuje `UPDATE` i `DELETE` nad izdatim računima. Ispravka ide samo refundacijom.
+- PDF, žurnal i QR idu u S3 sa Object Lock-om.
+- **Ništa se ne briše dok PU ne odgovori o roku čuvanja** (PU-13).
+- Backup: PITR, uz kvartalni test vraćanja.
+
+## (i) Stack i infrastruktura
+**Odluka:**
+- Node 22, TypeScript strict, NestJS kao modularni monolit sa odvojenim procesima `api` i `worker`. PostgreSQL 16, SQS, S3.
+- Lokalno i u CI: PostgreSQL u kontejneru ili instaliran, a umesto SQS-a jedna `outbox` tabela.
+- Jezgro iz `fiskalni-modul/jezgro` se koristi kao biblioteka: novac, sastavljanje, PFR konektori, avansni lanac.
+- Region za podatke: EU (UNVERIFIED da li sme van Srbije, PU-14).
+
+## (j) Verzije i izdanja
+**Odluka:**
+- SemVer. ESIR broj na računu je IB odobrenja + „/“ + verzija (R-056). Verzija se vidi u `/v1/status` i u aplikaciji.
+- Svaka promena izgleda računa znači novo odobrenje (R-018). Build za predaju se zamrzava i dobija SHA-256 heš.

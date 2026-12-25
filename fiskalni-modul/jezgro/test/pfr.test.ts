@@ -109,6 +109,14 @@ describe('VpfrConnector', () => {
     expect((await c.getInvoice('1')).klasa).toBe('NEJASNO');
   });
 
+  it('provera: sandbox vraća 200 + null za nepoznat RequestId; prazno telo nije dokaz', async () => {
+    const { http, c } = okruzenje();
+    http.dodaj(() => json(200, null), () => json(200, ''), () => json(200, {}));
+    expect((await c.getInvoice('1')).klasa).toBe('NE_POSTOJI');
+    expect((await c.getInvoice('1')).klasa).toBe('NEJASNO');
+    expect((await c.getInvoice('1')).klasa).toBe('NEJASNO');
+  });
+
   it('status: stope iz PFR-a', async () => {
     const { http, c } = okruzenje();
     http.dodaj(() => json(200, ODGOVOR_STATUS));

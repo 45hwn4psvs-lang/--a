@@ -102,6 +102,8 @@ export class VpfrConnector implements PfrConnector {
     } catch (e) {
       return { klasa: 'NEJASNO', poruka: e instanceof Error ? e.message : 'greška transporta' };
     }
+    // Sandbox 2026-12-25: nepoznat RequestId → 200 sa telom tačno `null` (Content-Length 4). Samo to je NE_POSTOJI.
+    if (o.status === 200 && o.telo.trim() === 'null') return { klasa: 'NE_POSTOJI' };
     if (o.status === 200) {
       try {
         return { klasa: 'NADJEN', rezultat: rezultatIzOdgovora(parsiraj(o)) };
@@ -109,7 +111,7 @@ export class VpfrConnector implements PfrConnector {
         return { klasa: 'NEJASNO', poruka: e instanceof Error ? e.message : 'neispravan odgovor' };
       }
     }
-    // TODO(sandbox): kako PFR javlja da račun sa tim RequestId ne postoji (404?).
+    // 404 nije viđen na sandbox-u; zadržan kao ne postoji. Prazno telo ostaje NEJASNO (moguć prekid prenosa).
     if (o.status === 404) return { klasa: 'NE_POSTOJI' };
     return { klasa: 'NEJASNO', poruka: `HTTP ${o.status}` };
   }
