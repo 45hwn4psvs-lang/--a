@@ -4,9 +4,16 @@ import { z } from 'zod';
 const iznos = z.string().regex(/^\d{1,13}(\.\d{1,2})?$/, 'iznos: decimalni broj sa najviše 2 decimale, npr. "120.00"');
 const kolicina = z.string().regex(/^\d{1,9}(\.\d{1,3})?$/, 'količina: decimalni broj sa najviše 3 decimale, npr. "1.5"');
 
-export const TIPOVI_PRODAJE = ['normal', 'training', 'proforma', 'advance'] as const;
+export const TIPOVI_PRODAJE = ['normal', 'training', 'proforma'] as const;
 export const NACINI_PLACANJA_API = ['cash', 'card', 'check', 'wire_transfer', 'voucher', 'mobile_money', 'other'] as const;
 export const PDV_OZNAKE = ['S20', 'S10', 'Z', 'E', 'OE'] as const;
+
+const orderRef = z.string().min(1).max(100);
+const deo = z.string().min(1).max(100);
+const kasir = z.string().min(1).max(100);
+const kanal = z.enum(['web', 'pos', 'b2b', 'manual']).default('manual');
+const lokacija = z.string().min(1).max(100);
+const napomena = z.string().min(1).max(200);
 
 const stavka = z.strictObject({
   name: z.string().min(1).max(256),
@@ -14,71 +21,152 @@ const stavka = z.strictObject({
   unit_price: iznos.describe('Jedinična cena sa PDV-om.'),
   tax_category: z.enum(PDV_OZNAKE).describe('PIM oznaka; prodajno mesto je prevodi u oznaku stope sa PFR-a.'),
   sku: z.string().min(1).max(100).optional(),
-  gtin: z.string().regex(/^\d{8,14}$/).optional(),
+  gtin: z.string().regex(/^\d{8,14}$/).optional().describe('GTIN (8–14 cifara).'),
   exemption_reason: z.string().min(1).max(200).optional().describe('Obavezno za Z i E.'),
 });
 
 const placanje = z.strictObject({
   method: z.enum(NACINI_PLACANJA_API),
   amount: iznos.describe('Primljeno od kupca.'),
-  change: iznos.optional().describe('Vraćeno kupcu (samo gotovina).'),
+  change: iznos.optional().describe('Kusur (samo gotovina). Na račun ide amount − change.'),
 });
+const placanja = z.array(placanje).min(1).max(10).describe('Jedan ili više načina plaćanja (R-093, R-095).');
+const povracaj = z.array(z.strictObject({ method: z.enum(NACINI_PLACANJA_API), amount: iznos })).min(1).max(10);
 
 const kupac = z.strictObject({
-  id: z.string().min(3).max(40).describe('Format `šifra:broj`, npr. `10:123456789`.'),
-  cost_center_id: z.string().min(1).max(40).optional(),
+  id: z.string().min(3).max(20).describe('Format `šifra:broj` po šifarniku PU, npr. `10:123456789`.'),
+  cost_center_id: z.string().min(3).max(50).optional().describe('Opciono polje kupca `šifra:broj`; samo na Promet Prodaji (type normal i zatvaranje avansa).'),
 });
 
 const referenca = z.strictObject({
-  original_invoice_number: z.string().min(1).max(100).describe('ESIR broj originalnog računa (invoice_number).'),
+  original_invoice_number: z.string().min(1).max(100).describe('PFR broj originalnog računa (invoice_number).'),
 });
 
 const prodaja = z.strictObject({
   type: z.enum(TIPOVI_PRODAJE),
   sales_point_id: z.uuid(),
-  order_ref: z.string().min(1).max(100).optional().describe('Vaša oznaka porudžbine. Obavezna za live_ ključ; test_ ključ bez nje uzima Idempotency-Key.'),
-  deo: z
-    .string()
-    .min(1)
-    .max(100)
+  order_ref: orderRef.optional().describe('Vaša oznaka porudžbine. Obavezna za live_ ključ; test_ ključ bez nje uzima Idempotency-Key.'),
+  deo: deo
     .optional()
     .describe('Deo porudžbine. Obavezan za svaki sledeći račun iste vrste za isti order_ref (paket, rata). Bez njega se isti sadržaj vraća kao postojeći račun, a drugi sadržaj daje 409 sale_already_recorded.'),
-  channel: z.enum(['web', 'pos', 'b2b', 'manual']).default('manual'),
-  location: z.string().min(1).max(100).optional(),
-  cashier: z.string().min(1).max(100),
+  channel: kanal,
+  location: lokacija.optional(),
+  cashier: kasir,
   items: z.array(stavka).min(1).max(200),
   discount: iznos.optional().describe('Popust na nivou računa.'),
-  payments: z.array(placanje).min(1).max(10),
+  payments: placanja,
   buyer: kupac.optional(),
   expected_total: iznos.optional().describe('Iznos koji očekujete; ako se ne poklopi do pare, zahtev se odbija.'),
-  note: z.string().min(1).max(200).optional(),
+  note: napomena.optional(),
 });
 
 const kopija = z.strictObject({
   type: z.literal('copy'),
   reference: referenca,
-  cashier: z.string().min(1).max(100).optional(),
+  cashier: kasir.optional(),
 });
+
+const stavkeRefundacije = z
+  .array(z.strictObject({ index: z.number().int().min(0).max(1000), quantity: kolicina }))
+  .min(1)
+  .max(200)
+  .optional()
+  .describe('Bez stavki: sav ostatak računa. `index` je redni broj stavke na originalu.');
 
 const refundacija = z.strictObject({
-  type: z.literal('refund'),
+  type: z.enum(['refund', 'training_refund']),
   reference: referenca,
   buyer: kupac.describe('Obavezan za refundaciju.'),
-  items: z
-    .array(z.strictObject({ index: z.number().int().min(0).max(1000), quantity: kolicina }))
-    .min(1)
-    .max(200)
-    .optional()
-    .describe('Bez stavki: sav ostatak računa. `index` je redni broj stavke na originalu.'),
-  payments: z.array(z.strictObject({ method: z.enum(NACINI_PLACANJA_API), amount: iznos })).min(1).max(10).optional(),
-  cashier: z.string().min(1).max(100).optional(),
+  items: stavkeRefundacije,
+  payments: povracaj.optional(),
+  cashier: kasir.optional(),
 });
 
-export const zahtevZaRacunSema = z.discriminatedUnion('type', [prodaja, kopija, refundacija]);
+const refundacijaPredracuna = z.strictObject({
+  type: z.literal('proforma_refund'),
+  reference: referenca,
+  buyer: kupac.describe('Obavezan za refundaciju.'),
+  cashier: kasir.optional(),
+});
+
+export const zahtevZaRacunSema = z.discriminatedUnion('type', [prodaja, kopija, refundacija, refundacijaPredracuna]);
 export type ZahtevZaRacunApi = z.infer<typeof zahtevZaRacunSema>;
 export type ProdajaApi = z.infer<typeof prodaja>;
 export type KopijaApi = z.infer<typeof kopija>;
 export type RefundacijaApi = z.infer<typeof refundacija>;
+export type RefundacijaPredracunaApi = z.infer<typeof refundacijaPredracuna>;
+
+/** Kopija po id-ju nema polja (jezgro kopira original kakav je). */
+export const kopijaPoIdSema = z.strictObject({}).optional();
+
+export const stornoSema = z.strictObject({
+  reason: z.string().trim().min(1).max(200).describe('Razlog storna (obavezan).'),
+  cashier: kasir.optional(),
+});
+export type StornoApi = z.infer<typeof stornoSema>;
+
+const operater = z.string().trim().min(1).max(100).describe('Ko donosi odluku.');
+const razlogOdluke = z.string().trim().min(1).max(200);
+export const prihvatiSema = z.strictObject({
+  operator: operater,
+  reason: razlogOdluke,
+  invoice_number: z.string().min(1).max(100).describe('PFR broj računa nađenog kod PU (iz `reasons`).'),
+});
+export const odbaciSema = z.strictObject({ operator: operater, reason: razlogOdluke });
+export type PrihvatiApi = z.infer<typeof prihvatiSema>;
+export type OdbaciApi = z.infer<typeof odbaciSema>;
+
+// ───────── avansi ─────────
+
+const specifikacija = z
+  .array(z.strictObject({ tax_category: z.enum(PDV_OZNAKE), amount: iznos }))
+  .min(1)
+  .max(PDV_OZNAKE.length)
+  .describe('Iznos po poreskoj oznaci (svaka najviše jednom).');
+
+const uplata = z.strictObject({
+  cashier: kasir,
+  channel: kanal,
+  location: lokacija.optional(),
+  specification: specifikacija,
+  payments: placanja.describe('Zbir (umanjen za kusur) mora biti jednak zbiru specification.'),
+  buyer: kupac.optional(),
+  paid_at: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe('ESIR vreme (R-057): kada je uplata primljena. Obavezno ga pošaljite kad datum uplate nije današnji.'),
+  note: napomena.optional().describe('Podrazumevano order_ref.'),
+  deo: deo.optional().describe('Obavezan za ratu istog iznosa i sadržaja kao neka ranija; inače se vraća ranija (200).'),
+  order_total: iznos.optional().describe('Ukupna vrednost porudžbine (štiti od preplate avansa).'),
+});
+
+export const otvaranjeAvansaSema = uplata.extend({ sales_point_id: z.uuid(), order_ref: orderRef });
+export const uplataAvansaSema = uplata;
+export type OtvaranjeAvansaApi = z.infer<typeof otvaranjeAvansaSema>;
+export type UplataAvansaApi = z.infer<typeof uplataAvansaSema>;
+
+export const zatvaranjeAvansaSema = z.strictObject({
+  cashier: kasir,
+  channel: kanal,
+  location: lokacija.optional(),
+  items: z.array(stavka).min(1).max(200),
+  discount: iznos.optional(),
+  payments: placanja.describe('Plaćanja za ceo iznos konačnog računa, uključujući deo pokriven avansom.'),
+  buyer: kupac.optional(),
+  expected_total: iznos.optional(),
+  note: napomena.optional(),
+  deo: deo.optional(),
+  last: z.boolean().default(true).describe('Poslednji paket: zatvara ceo preostali avans.'),
+});
+export type ZatvaranjeAvansaApi = z.infer<typeof zatvaranjeAvansaSema>;
+
+export const povracajAvansaSema = z.strictObject({
+  buyer: kupac.describe('Obavezan za refundaciju.'),
+  specification: specifikacija.optional().describe('Bez njega: ceo preostali avans.'),
+  payments: povracaj.optional(),
+  cashier: kasir.optional(),
+});
+export type PovracajAvansaApi = z.infer<typeof povracajAvansaSema>;
 
 // ───────── odgovori ─────────
 
@@ -97,8 +185,16 @@ export const racunSema = z.object({
   order_ref: z.string(),
   cashier: z.string(),
   total: z.string().nullable(),
-  items: z.array(z.object({ name: z.string(), quantity: z.string(), unit_price: z.string(), total: z.string(), tax_labels: z.array(z.string()) })),
+  items: z.array(
+    z.object({ name: z.string(), sku: z.string().nullable(), gtin: z.string().nullable(), quantity: z.string(), unit_price: z.string(), total: z.string(), tax_labels: z.array(z.string()) }),
+  ),
   payments: z.array(z.object({ method: z.string(), amount: z.string() })),
+  change: z.string().nullable().describe('Ukupan kusur.'),
+  buyer: z.object({ id: z.string(), cost_center_id: z.string().nullable() }).nullable(),
+  esir_number: z.string().nullable().describe('ESIR broj pod kojim je poslat PFR-u.'),
+  flags: z.array(z.enum(['esir_number_missing'])),
+  storno_reason: z.string().nullable(),
+  operator_decision: z.object({ type: z.enum(['accepted', 'rejected']), operator: z.string(), reason: z.string(), decided_at: z.string() }).nullable(),
   invoice_number: z.string().nullable(),
   counter: z.string().nullable(),
   issued_at: z.string().nullable(),
@@ -117,6 +213,38 @@ export const racunSaKopijomSema = racunSema.extend({
   copy: racunSema.nullable().describe('Kopija refundacije (kod gotovine se izdaje uz refundaciju).'),
 });
 export type RacunSaKopijomApi = z.infer<typeof racunSaKopijomSema>;
+
+export const lanacSema = z.object({
+  id: z.string().describe('chainId za /v1/advances/{chainId}/…'),
+  order_ref: z.string(),
+  sales_point_id: z.string().nullable(),
+  state: z.enum(['pending', 'open', 'partially_closed', 'closed']).describe('pending: prvi avans još nije izdat.'),
+  final_sale_pending: z.boolean().describe('Avans je refundiran, a konačni račun nije izdat: ponovite zatvaranje.'),
+  order_total: z.string().nullable(),
+  paid_total: z.string(),
+  remaining_total: z.string(),
+  taxes: z.array(z.object({ tax_label: z.string(), paid: z.string(), used: z.string(), refunded: z.string(), remaining: z.string() })),
+  documents: z.array(
+    z.object({
+      type: z.enum(['advance_sale', 'closing_refund', 'advance_refund', 'final_sale', 'imported']),
+      invoice_number: z.string(),
+      total: z.string(),
+      issued_at: z.string(),
+    }),
+  ),
+});
+export type LanacApi = z.infer<typeof lanacSema>;
+
+export const avansSema = racunSaKopijomSema.extend({ chain: lanacSema });
+export type AvansApi = z.infer<typeof avansSema>;
+
+export const zatvaranjeSema = z.object({
+  object: z.literal('advance_close'),
+  chain: lanacSema,
+  advance_refund: racunSema.nullable(),
+  final_receipt: racunSema.nullable(),
+});
+export type ZatvaranjeApi = z.infer<typeof zatvaranjeSema>;
 
 export const statusSema = z.object({
   service: z.object({ name: z.string(), version: z.string(), esir_number: z.string().nullable() }),

@@ -13,6 +13,7 @@ import {
   type ZapisToka,
 } from '@e-most/fiskalno-jezgro';
 import type { Db, Tx } from '../db/db.js';
+import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
 import { dekodiraj, kodiraj } from './codec.js';
 
 interface PgGreska {
@@ -26,6 +27,13 @@ const greska = (e: unknown): PgGreska => (e && typeof e === 'object' ? (e as PgG
 const ES_NEPROMENLJIV = 'ES001';
 const ES_IDENTITET = 'ES002';
 
+/** Zapis jezgra uz ESIR broj pod kojim je poslat (upisuje ga skladište pre slanja). */
+export type ZapisSaEsir = ZapisRacuna & { esirBroj?: string };
+
+/** Uslov „red pripada okruženju `$n`“ (prodajno mesto je u `store`); bez okruženja propušta sve. */
+const uOkruzenju = (n: number, kolona = 'store'): string =>
+  `($${n}::text IS NULL OR ${kolona} IN (SELECT id::text FROM sales_points WHERE environment = $${n}))`;
+
 const vremeZapisa = (z: ZapisRacuna): number => (z.rezultat?.sdcDateTime ?? z.kreiran).getTime();
 
 /**
@@ -37,11 +45,16 @@ const vremeZapisa = (z: ZapisRacuna): number => (z.rezultat?.sdcDateTime ?? z.kr
  *   Izdat račun (sa PFR brojem) baza ne dozvoljava da se menja: okidač ES001 postaje NEPROMENLJIV_ZAPIS.
  * - Nova refundacija (i avansna) se upisuje pod advisory lock-om po (organizacija, original ili lanac), uz proveru
  *   ostalih refundacija u istoj transakciji. Lock traje samo koliko upis, nikad preko PFR poziva.
+ * - Sa zadatim okruženjem (ključ test_ / live_, ili obilazak workera) liste, avansni lanci i ključevi prodaje vide
+ *   samo to okruženje.
+ * - Uz SUBMITTING (pre POST-a ka PFR-u) upisuje se ESIR broj pod kojim se šalje.
  */
 export class PgSkladiste implements Skladiste {
   constructor(
     private readonly db: Db,
     readonly organizationId: string,
+    private readonly okruzenje?: OkruzenjeMesta,
+    private readonly esirBroj?: string,
   ) {}
 
   private u<T>(posao: (tx: Tx) => Promise<T>): Promise<T> {
@@ -49,6 +62,8 @@ export class PgSkladiste implements Skladiste {
   }
 
   async rezervisiKljuc(kljuc: string, hesTela: string, zapisId: string): Promise<Rezervacija> {
+    // Ključ prodaje (`prodaja:…`) povraćaja avansa ne sadrži prodajno mesto, pa sandbox ima svoj prostor imena.
+    if (this.okruzenje === 'sandbox' && kljuc.startsWith('prodaja:')) kljuc = `sandbox:${kljuc}`;
     return this.u(async (tx) => {
       const ubaceno = await tx.query(
         `INSERT INTO idempotency_keys (organization_id, scope, idem_key, body_hash, receipt_id)
@@ -69,6 +84,8 @@ export class PgSkladiste implements Skladiste {
   }
 
   async sacuvaj(z: ZapisRacuna, tok: ZapisToka[] = []): Promise<void> {
+    // Namerno menja prosleđeni zapis: jezgro sledeće verzije pravi od njega, pa broj ostaje uz račun.
+    if (z.stanje === 'SUBMITTING') (z as ZapisSaEsir).esirBroj = this.esirBroj;
     const payload = JSON.stringify(kodiraj(z));
     const rezultat = z.rezultat;
     try {
@@ -140,8 +157,8 @@ export class PgSkladiste implements Skladiste {
         ? `original_id = $1 AND transaction_type = 'Refund' AND invoice_type <> 'Copy'`
         : `chain_id = $1 AND payload->>'ulogaULancu' IN ('zatvaranje', 'povracaj')`;
     const r = await tx.query<{ payload: unknown }>(
-      `SELECT payload FROM receipts WHERE ${filter} AND state NOT IN ('REJECTED', 'OTKAZAN') AND id <> $2`,
-      [predmet, z.id],
+      `SELECT payload FROM receipts WHERE ${filter} AND state NOT IN ('REJECTED', 'OTKAZAN') AND id <> $2 AND ${uOkruzenju(3)}`,
+      [predmet, z.id, this.okruzenje ?? null],
     );
     const ostale = r.rows.map((x) => dekodiraj<ZapisRacuna>(x.payload));
     const nerazresena = ostale.find((x) => x.stanje !== 'FISCALIZED' && !(x.stanje === 'ZA_PREGLED' && x.pokusaji === 0));
@@ -198,13 +215,13 @@ export class PgSkladiste implements Skladiste {
     return this.citaj(
       `SELECT r.payload FROM receipt_finalization f
          JOIN receipts r ON r.organization_id = f.organization_id AND r.id = f.receipt_id
-        WHERE f.finished_at IS NULL ORDER BY r.updated_at, r.id`,
-      [],
+        WHERE f.finished_at IS NULL AND ${uOkruzenju(1, 'r.store')} ORDER BY r.updated_at, r.id`,
+      [this.okruzenje ?? null],
     );
   }
 
   poPorudzbini(porudzbina: string): Promise<ZapisRacuna[]> {
-    return this.citaj('SELECT payload FROM receipts WHERE order_ref = $1 ORDER BY created_at, id', [porudzbina]);
+    return this.citaj(`SELECT payload FROM receipts WHERE order_ref = $1 AND ${uOkruzenju(2)} ORDER BY created_at, id`, [porudzbina, this.okruzenje ?? null]);
   }
 
   /** Dospele naknadne provere kod PU; uslov je isti kao u `esir_orgs_with_work` (migracija 0007). */
@@ -212,8 +229,9 @@ export class PgSkladiste implements Skladiste {
     return this.citaj(
       `SELECT r.payload FROM receipts r
         WHERE esir_late_check_candidate(r.state, r.attempts, r.payload) AND esir_late_check_due(r.organization_id, r.id, r.updated_at, $1)
+          AND ${uOkruzenju(2, 'r.store')}
         ORDER BY r.updated_at, r.id`,
-      [sad],
+      [sad, this.okruzenje ?? null],
     );
   }
 
@@ -226,15 +244,15 @@ export class PgSkladiste implements Skladiste {
   }
 
   poLancu(lanacId: string): Promise<ZapisRacuna[]> {
-    return this.citaj('SELECT payload FROM receipts WHERE chain_id = $1 ORDER BY created_at, id', [lanacId]);
+    return this.citaj(`SELECT payload FROM receipts WHERE chain_id = $1 AND ${uOkruzenju(2)} ORDER BY created_at, id`, [lanacId, this.okruzenje ?? null]);
   }
 
   uStanju(stanja: StanjeObrade[]): Promise<ZapisRacuna[]> {
-    return this.citaj('SELECT payload FROM receipts WHERE state = ANY($1::text[]) ORDER BY created_at, id', [stanja]);
+    return this.citaj(`SELECT payload FROM receipts WHERE state = ANY($1::text[]) AND ${uOkruzenju(2)} ORDER BY created_at, id`, [stanja, this.okruzenje ?? null]);
   }
 
   sviZapisi(): Promise<ZapisRacuna[]> {
-    return this.citaj('SELECT payload FROM receipts ORDER BY created_at, id', []);
+    return this.citaj(`SELECT payload FROM receipts WHERE ${uOkruzenju(1)} ORDER BY created_at, id`, [this.okruzenje ?? null]);
   }
 
   /**
@@ -298,36 +316,41 @@ export class PgSkladiste implements Skladiste {
   }
 
   async lanac(id: string): Promise<AvansniLanac | undefined> {
-    return (await this.lanci('SELECT payload FROM advance_chains WHERE id = $1', [id]))[0];
+    return (await this.lanci('SELECT payload FROM advance_chains WHERE id = $1 AND ($2::text IS NULL OR environment = $2)', [id, this.okruzenje ?? null]))[0];
   }
 
   async lanacPorudzbine(porudzbina: string): Promise<AvansniLanac | undefined> {
-    return (await this.lanci('SELECT payload FROM advance_chains WHERE order_ref = $1', [porudzbina]))[0];
+    return (
+      await this.lanci('SELECT payload FROM advance_chains WHERE order_ref = $1 AND ($2::text IS NULL OR environment = $2)', [porudzbina, this.okruzenje ?? null])
+    )[0];
   }
 
   /** Pod lock-om po lancu: dokument koji je drugi proces u međuvremenu dodao se ne gubi (dokumenti se samo dodaju). */
   async sacuvajLanac(l: AvansniLanac): Promise<void> {
     await this.u(async (tx) => {
       await this.zakljucaj(tx, `lanac:${l.id}`);
-      const r = await tx.query<{ payload: unknown }>('SELECT payload FROM advance_chains WHERE id = $1', [l.id]);
+      // Okruženje lanca je okruženje njegovog fiskalnog mesta.
+      const m = await tx.query<{ environment: OkruzenjeMesta }>('SELECT environment FROM sales_points WHERE id::text = $1', [l.fiskalnoMestoId]);
+      const okruzenje = m.rows[0]?.environment ?? this.okruzenje ?? 'production';
+      const r = await tx.query<{ payload: unknown }>('SELECT payload FROM advance_chains WHERE id = $1 AND environment = $2', [l.id, okruzenje]);
       const stari = r.rows[0] ? dekodiraj<AvansniLanac>(r.rows[0].payload).dokumenti : [];
       const kljuc = (d: AvansniLanac['dokumenti'][number]): string => d.zapisId ?? d.pfrBroj;
       const novi = new Set(l.dokumenti.map(kljuc));
       const izostali = stari.filter((d) => !novi.has(kljuc(d)));
       const lanac = izostali.length ? { ...l, dokumenti: [...l.dokumenti, ...izostali].sort((a, b) => a.vreme.getTime() - b.vreme.getTime()) } : l;
       await tx.query(
-        `INSERT INTO advance_chains (organization_id, id, order_ref, payload) VALUES ($1, $2, $3, $4::jsonb)
-         ON CONFLICT (organization_id, id) DO UPDATE SET order_ref = EXCLUDED.order_ref, payload = EXCLUDED.payload, updated_at = now()`,
-        [this.organizationId, l.id, l.porudzbina, JSON.stringify(kodiraj(lanac))],
+        `INSERT INTO advance_chains (organization_id, id, order_ref, payload, environment) VALUES ($1, $2, $3, $4::jsonb, $5)
+         ON CONFLICT (organization_id, environment, id) DO UPDATE SET order_ref = EXCLUDED.order_ref, payload = EXCLUDED.payload, updated_at = now()`,
+        [this.organizationId, l.id, l.porudzbina, JSON.stringify(kodiraj(lanac)), okruzenje],
       );
     });
   }
 
   async obrisiLanac(id: string): Promise<void> {
-    await this.u((tx) => tx.query('DELETE FROM advance_chains WHERE id = $1', [id]));
+    await this.u((tx) => tx.query('DELETE FROM advance_chains WHERE id = $1 AND ($2::text IS NULL OR environment = $2)', [id, this.okruzenje ?? null]));
   }
 
   sviLanci(): Promise<AvansniLanac[]> {
-    return this.lanci('SELECT payload FROM advance_chains ORDER BY id', []);
+    return this.lanci('SELECT payload FROM advance_chains WHERE ($1::text IS NULL OR environment = $1) ORDER BY id', [this.okruzenje ?? null]);
   }
 }

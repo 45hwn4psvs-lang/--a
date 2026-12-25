@@ -35,6 +35,13 @@ const KODOVI_JEZGRA: Partial<Record<KodGreske, { status: number; code: string }>
   BEZ_REFERENCE: { status: 422, code: 'reference_required' },
   KONFLIKT_VERZIJE: { status: 409, code: 'concurrent_update' },
   NEPROMENLJIV_ZAPIS: { status: 409, code: 'receipt_immutable' },
+  NEPOZNAT_LANAC: { status: 404, code: 'chain_not_found' },
+  AVANS_ZATVOREN: { status: 409, code: 'advance_closed' },
+  AVANS_CEO_UPLACEN: { status: 409, code: 'advance_exceeds_order' },
+  SPECIFIKACIJA_NE_ODGOVARA: { status: 422, code: 'specification_mismatch' },
+  PLACANJE_NEJASNO: { status: 422, code: 'payment_mismatch' },
+  ZBIR_NULA: { status: 422, code: 'zero_amount' },
+  STORNO_BEZ_RAZLOGA: { status: 422, code: 'reason_required' },
 };
 
 export interface TeloGreske {

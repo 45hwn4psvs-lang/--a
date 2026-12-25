@@ -141,8 +141,9 @@ describe('order_ref i ključ prodaje', () => {
 });
 
 describe('vrste dokumenata (produkcija sa rešenjem PU, lažni PFR)', () => {
-  it('normal, proforma i advance idu kao svoje vrste', async () => {
-    for (const [tip, fiskalna] of [['normal', 'Normal'], ['proforma', 'Proforma'], ['advance', 'Advance']] as const) {
+  it('normal i proforma idu kao svoje vrste; avans ide samo preko /v1/advances', async () => {
+    expect((await liveOdobren.post('/v1/receipts', ziva({ type: 'advance' }), noviKljuc())).status).toBe(422);
+    for (const [tip, fiskalna] of [['normal', 'Normal'], ['proforma', 'Proforma']] as const) {
       const r = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva({ type: tip }), noviKljuc());
       expect(r.status, tip).toBe(201);
       expect(r.telo).toMatchObject({ type: tip, fiscal_type: fiskalna, environment: 'production', transaction: 'sale', status: 'issued' });
@@ -327,7 +328,24 @@ describe('OpenAPI', () => {
     }>('/v1/openapi.json');
     expect(r.status).toBe(200);
     expect(r.telo.openapi).toBe('3.1.0');
-    expect(Object.keys(r.telo.paths).sort()).toEqual(['/health', '/v1/receipts', '/v1/receipts/{id}', '/v1/receipts/{id}/cancel', '/v1/status']);
+    expect(Object.keys(r.telo.paths).sort()).toEqual([
+      '/health',
+      '/v1/advances',
+      '/v1/advances/{chainId}/close',
+      '/v1/advances/{chainId}/payments',
+      '/v1/advances/{chainId}/refund',
+      '/v1/receipts',
+      '/v1/receipts/{id}',
+      '/v1/receipts/{id}/accept',
+      '/v1/receipts/{id}/cancel',
+      '/v1/receipts/{id}/copy',
+      '/v1/receipts/{id}/reject',
+      '/v1/receipts/{id}/storno',
+      '/v1/status',
+    ]);
+    for (const [putanja, rute] of Object.entries(r.telo.paths)) {
+      if (rute.post) expect(rute.post.parameters?.find((p) => p.name === 'Idempotency-Key')?.required, putanja).toBe(true);
+    }
     const post = r.telo.paths['/v1/receipts']?.post;
     expect(post?.parameters?.find((p) => p.name === 'Idempotency-Key')?.required).toBe(true);
     expect(post?.requestBody).toBeTruthy();

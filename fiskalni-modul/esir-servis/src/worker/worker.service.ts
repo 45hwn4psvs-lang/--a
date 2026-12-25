@@ -5,6 +5,7 @@ import type { Config } from '../config.js';
 import type { Db } from '../db/db.js';
 import { FiscalFactory, type OrgFiscal } from '../fiskal/fiscal-factory.js';
 import type { OutboxSink } from './outbox-sink.js';
+import { MESTA_ZA_KLJUC } from '../tenancy/api-keys.js';
 
 export interface IshodObilaska {
   organizacija: string;
@@ -92,14 +93,23 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async obradiOrganizaciju(org: string): Promise<IshodObilaska> {
-    const fiscal = this.factory.forOrg(org);
     const ishod: IshodObilaska = { organizacija: org, oporavljeno: 0, proveraKodPU: 0, ponovljeno: 0, izdato: 0,
       naknadno: { provereno: 0, nadjeno: 0, nejasno: 0 }, nerazreseniDugo: 0, isporuceno: 0, neuspesno: 0 };
     const sad = this.sat.sad().getTime();
+    // Okruženja odvojeno: lanci i ključevi prodaje sandbox-a i produkcije se ne mešaju.
+    for (const okruzenje of Object.values(MESTA_ZA_KLJUC)) await this.obradiOkruzenje(this.factory.forOrg(org, [okruzenje]), org, sad, ishod);
 
+    // 4. Isporuka događaja.
+    const o = await this.isporuci(org);
+    ishod.isporuceno = o.isporuceno;
+    ishod.neuspesno = o.neuspesno;
+    return ishod;
+  }
+
+  private async obradiOkruzenje(fiscal: OrgFiscal, org: string, sad: number, ishod: IshodObilaska): Promise<void> {
     // 0. Oporavak posle pada (prekinuta slanja, izdati bez događaja).
     const op = await fiscal.service.oporavi();
-    ishod.oporavljeno = op.naProveru + op.nastavljeno + op.dovrseno;
+    ishod.oporavljeno += op.naProveru + op.nastavljeno + op.dovrseno;
 
     // 1. Nepoznat ishod: provera po RequestId-u, ne pre isteka perioda mirovanja i ne češće od jednom po periodu.
     const nepoznati = await fiscal.skladiste.uStanju(['OUTCOME_UNKNOWN', 'RECONCILING']);
@@ -118,18 +128,15 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
 
     // 2. Ponovno slanje onih koji sigurno nisu stigli (i onih za koje je PU potvrdio da ne postoje).
     const ob = await fiscal.service.obradiNaCekanju();
-    ishod.ponovljeno = ob.pokusano;
-    ishod.izdato = ob.izdato;
+    ishod.ponovljeno += ob.pokusano;
+    ishod.izdato += ob.izdato;
 
     // 3. Raniji pokušaj je mogao da bude potpisan i posle razrešenja (nalaz 2).
-    ishod.naknadno = await fiscal.service.naknadnaProvera();
-    ishod.nerazreseniDugo = await this.upozoriNaNerazresene(fiscal, org, sad);
-
-    // 4. Isporuka događaja.
-    const o = await this.isporuci(org);
-    ishod.isporuceno = o.isporuceno;
-    ishod.neuspesno = o.neuspesno;
-    return ishod;
+    const n = await fiscal.service.naknadnaProvera();
+    ishod.naknadno.provereno += n.provereno;
+    ishod.naknadno.nadjeno += n.nadjeno;
+    ishod.naknadno.nejasno += n.nejasno;
+    ishod.nerazreseniDugo += await this.upozoriNaNerazresene(fiscal, org, sad);
   }
 
   /** RECONCILING (i nepoznat ishod) stariji od 30 min od poslednjeg slanja. */

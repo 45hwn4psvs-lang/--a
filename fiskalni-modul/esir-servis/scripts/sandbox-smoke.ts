@@ -3,11 +3,13 @@
 // Potrebno: ESIR_SANDBOX_ENV=<putanja do fajla sa tajnama> (ESIR_SANDBOX_PFX, _PFX_LOZINKA, _PAK, _JID).
 // Opciono: ESIR_EXTRA_CA_FILES (PEM/DER, zarezom). Iza proxy-ja: HTTPS_PROXY i NODE_USE_ENV_PROXY=1.
 // Adresa je samo sandbox (čuvar odbija druge), a PFR uid mora biti jednak ESIR_SANDBOX_JID.
-// Ne koristi bazu. Ispisuje SAMO broj računa i brojač; tajne i odgovor PFR-a se nikad ne ispisuju.
+// ESIR broj ide iz ESIR_IB/ESIR_VERZIJA (bez njih probna vrednost), da se proveri da li ga PFR prima i štampa.
+// Ne koristi bazu. Ispisuje SAMO broj računa, brojač i da li je ESIR broj u žurnalu; tajne i odgovor PFR-a se nikad ne ispisuju.
 import { FiscalService, FiskalnaGreska, HttpGreska, kolicina, para, ZA_PREGLED, type EmostMesto, type Podesavanje, type Pravilo, type TabelaPimUPU, type Tabele } from '@e-most/fiskalno-jezgro';
 import { MemorijskiLog, MemorijskiOutbox, MemorijskoSkladiste, PomerljiviSat } from '@e-most/fiskalno-jezgro/testing';
 import { readFile } from 'node:fs/promises';
 import { CuvarPfrPort, SANDBOX_PFR_HOST } from '../src/ports/cuvar-pfr-port.js';
+import { EsirBrojPort } from '../src/ports/esir-broj-port.js';
 import { FileSecretStore, parsirajEnvFajl } from '../src/ports/file-secret-store.js';
 import { vpfrUrlIzSertifikata } from '../src/ports/pfx-sertifikat.js';
 import { NodeHttpsPort, ucitajCa } from '../src/ports/node-https-port.js';
@@ -23,12 +25,14 @@ function odustani(poruka: string): never {
 const envFajl = process.env.ESIR_SANDBOX_ENV;
 if (!envFajl) odustani('ESIR_SANDBOX_ENV nije postavljen.');
 const url = `https://${SANDBOX_PFR_HOST}`;
+const esirBroj = `${process.env.ESIR_IB ?? '000'}/${process.env.ESIR_VERZIJA ?? '0.0.0-smoke'}`;
 
 try {
   const ca = await Promise.all((process.env.ESIR_EXTRA_CA_FILES ?? '').split(',').map((s) => s.trim()).filter(Boolean).map(ucitajCa));
   const jid = parsirajEnvFajl(await readFile(envFajl, 'utf8')).get('ESIR_SANDBOX_JID');
   if (!jid) odustani('ESIR_SANDBOX_JID nije u fajlu sa tajnama.');
-  const http = new CuvarPfrPort(new NodeHttpsPort(ca.length ? { dodatniCa: ca } : {}), { okruzenje: 'sandbox', jid }, vpfrUrlIzSertifikata);
+  const veze = new EsirBrojPort(new NodeHttpsPort(ca.length ? { dodatniCa: ca } : {}), esirBroj, 'sandbox');
+  const http = new CuvarPfrPort(veze, { okruzenje: 'sandbox', jid }, vpfrUrlIzSertifikata);
   const tajne = new TajneZaPfr(new FileSecretStore(envFajl));
   const log = new MemorijskiLog(); // zapisi ostaju u memoriji; ništa se ne ispisuje
   const sat = new PomerljiviSat(new Date());
@@ -95,7 +99,7 @@ try {
     odustani(`račun nije izdat (stanje ${zapis.stanje}${zapis.razlozi[0] ? `, razlog ${zapis.razlozi[0].kod}` : ''}).`);
   }
   if (zapis.vrsta !== 'Training') odustani(`očekivan je Training, a dobijeno je ${zapis.vrsta}.`);
-  process.stdout.write(`invoiceNumber=${zapis.rezultat.pfrBroj}\ncounter=${zapis.rezultat.brojac}\n`);
+  process.stdout.write(`invoiceNumber=${zapis.rezultat.pfrBroj}\ncounter=${zapis.rezultat.brojac}\nesirNumberInJournal=${zapis.rezultat.journal.includes(esirBroj)}\n`);
 } catch (e) {
   // Poruke nose samo vrstu i fazu, nikad zaglavlja, telo ni putanje.
   if (e instanceof HttpGreska) odustani(`${e.faza}, ${e.vrsta}: ${e.message}`);

@@ -25,6 +25,9 @@ const sema = z.object({
   ESIR_RESENJE_PU_BROJ: z.string().optional(),
   ESIR_RESENJE_PU_IB: z.string().optional(),
   ESIR_RESENJE_PU_VERZIJA: z.string().optional(),
+  /** ESIR broj na računu (R-056) = IB rešenja o odobrenju + „/“ + verzija softvera. Oba ili nijedno. */
+  ESIR_IB: z.string().regex(/^[^\s/]+$/).optional(),
+  ESIR_VERZIJA: z.string().regex(/^[^\s/]+$/).optional(),
 });
 
 export interface Config {
@@ -40,6 +43,8 @@ export interface Config {
   idempotencyWaitMs: number;
   idempotencyStaleMs: number;
   resenjePU: ResenjePU | undefined;
+  /** Bez njega live_ ključ ne izdaje, a test_ izdaje uz oznaku `esir_number_missing`. */
+  esirBroj: string | undefined;
   serviceVersion: string;
 }
 
@@ -62,7 +67,14 @@ export function ucitajConfig(env: Record<string, string | undefined> = process.e
   const e = r.data;
   const delova = [e.ESIR_RESENJE_PU_BROJ, e.ESIR_RESENJE_PU_IB, e.ESIR_RESENJE_PU_VERZIJA].filter(Boolean).length;
   if (delova !== 0 && delova !== 3) throw new Error('Rešenje PU traži sva tri polja: ESIR_RESENJE_PU_BROJ, _IB i _VERZIJA.');
+  if (Boolean(e.ESIR_IB) !== Boolean(e.ESIR_VERZIJA)) throw new Error('ESIR broj traži oba polja: ESIR_IB i ESIR_VERZIJA.');
+  const esirBroj = e.ESIR_IB ? `${e.ESIR_IB}/${e.ESIR_VERZIJA}` : undefined;
+  if (esirBroj && esirBroj.length > 60) throw new Error('ESIR broj (ESIR_IB/ESIR_VERZIJA) ima najviše 60 znakova.');
+  if (esirBroj && delova === 3 && (e.ESIR_IB !== e.ESIR_RESENJE_PU_IB || e.ESIR_VERZIJA !== e.ESIR_RESENJE_PU_VERZIJA)) {
+    throw new Error('ESIR_IB i ESIR_VERZIJA se razlikuju od rešenja PU (ESIR_RESENJE_PU_IB, _VERZIJA).');
+  }
   return {
+    esirBroj,
     databaseUrl: e.DATABASE_URL,
     port: e.PORT,
     host: e.HOST,

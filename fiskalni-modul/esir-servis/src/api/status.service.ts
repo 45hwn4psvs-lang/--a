@@ -60,9 +60,8 @@ export class StatusService {
         };
       }),
     );
-    const r = this.cfg.resenjePU;
     return {
-      service: { name: 'esir-servis', version: this.cfg.serviceVersion, esir_number: r ? `${r.ibEsir}/${r.verzija}` : null },
+      service: { name: 'esir-servis', version: this.cfg.serviceVersion, esir_number: this.cfg.esirBroj ?? null },
       environment: okruzenje,
       sales_points: mestaOdgovor,
     };

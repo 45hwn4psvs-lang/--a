@@ -37,6 +37,8 @@ export class FakePfr implements HttpPort {
   readonly zahtevi: HttpZahtev[] = [];
   readonly racuni = new Map<string, Racun[]>();
   ponasanje: Ponasanje = 'ok';
+  /** Ponašanje samo za određene dokumente (npr. „konačni ne prolazi“). */
+  ponasanjeZa: ((telo: { invoiceType: string; transactionType: string }) => Ponasanje | undefined) | undefined;
   kasnjenjeMs = 0;
   /** UID koji PFR upisuje kao `requestedBy` i `signedBy` na računu. */
   uidNaRacunu = STATUS_PFR.uid;
@@ -111,7 +113,7 @@ export class FakePfr implements HttpPort {
     }
     if (z.metod === 'POST' && putanja === '/api/v3/invoices') {
       const requestId = z.zaglavlja.RequestId ?? '';
-      switch (this.ponasanje) {
+      switch (this.ponasanjeZa?.(JSON.parse(z.telo ?? '{}')) ?? this.ponasanje) {
         case 'nedostupan':
           return json(503, {});
         case 'preopterecen':

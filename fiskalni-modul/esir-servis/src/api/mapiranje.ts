@@ -6,6 +6,8 @@ import {
   uDecimalnuKolicinu,
   type VrstaPlacanja,
   type Placanje,
+  type PresekLanca,
+  type AvansniLanac,
   type StanjeObrade,
   type StavkaRefundacije,
   type ZahtevZaRacun,
@@ -14,9 +16,17 @@ import {
 import { NACINI_PLACANJA } from '../fiskal/fiscal-factory.js';
 import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
 import { ApiProblem } from './errors.js';
-import type { ProdajaApi, RacunApi, RefundacijaApi } from './schemas.js';
+import type { ZapisSaEsir } from '../ports/pg-skladiste.js';
+import { kupacJezgra } from './kupac.js';
+import type { LanacApi, ProdajaApi, RacunApi, RefundacijaApi } from './schemas.js';
 
-const KANALI = { web: 'sajt', pos: 'pos', b2b: 'b2b', manual: 'rucno' } as const;
+export const KANALI = { web: 'sajt', pos: 'pos', b2b: 'b2b', manual: 'rucno' } as const;
+
+/** Polja prodaje zajednička za POST /v1/receipts i konačni račun avansa. */
+export type TeloProdaje = Pick<
+  ProdajaApi,
+  'channel' | 'location' | 'cashier' | 'items' | 'discount' | 'payments' | 'buyer' | 'expected_total' | 'note' | 'deo'
+>;
 
 /** Količina × cena sa PDV-om, half-up na paru (isto kao jezgro; ovde samo za proveru zbira). */
 function ukupnoStavke(kolicinaHiljaditih: number, cena: number): bigint {
@@ -28,7 +38,7 @@ function dinari(tekst: string): number {
 }
 
 /** Očekivani iznos računa iz stavki i popusta (pare). */
-export function ocekivaniIznos(b: ProdajaApi): bigint {
+export function ocekivaniIznos(b: TeloProdaje): bigint {
   let zbir = 0n;
   for (const s of b.items) zbir += ukupnoStavke(parseKolicina(s.quantity), dinari(s.unit_price));
   const popust = b.discount ? BigInt(dinari(b.discount)) : 0n;
@@ -38,12 +48,25 @@ export function ocekivaniIznos(b: ProdajaApi): bigint {
 
 export function placanjaPrimljena(placanja: ProdajaApi['payments']): bigint {
   let zbir = 0n;
-  for (const p of placanja) zbir += BigInt(dinari(p.amount)) - BigInt(p.change ? dinari(p.change) : 0);
+  for (const p of placanja) {
+    const primljeno = BigInt(dinari(p.amount));
+    const kusur = BigInt(p.change ? dinari(p.change) : 0);
+    if (kusur > 0n && p.method !== 'cash') throw new ApiProblem(422, 'invalid_change', 'Kusur postoji samo kod gotovine.');
+    if (kusur > primljeno) throw new ApiProblem(422, 'invalid_change', 'Kusur ne može biti veći od primljenog iznosa.');
+    zbir += primljeno - kusur;
+  }
   return zbir;
 }
 
 /** Zahtev jezgra iz API tela. `vremeOdluke` je trenutak prvog prijema (čuva se uz Idempotency-Key). */
-export function zahtevJezgra(b: ProdajaApi, kljuc: string, mestoId: string, vremeOdluke: Date, rezervnaPorudzbina: string): ZahtevZaRacun {
+export function zahtevJezgra(
+  b: TeloProdaje,
+  kljuc: string,
+  mestoId: string,
+  vremeOdluke: Date,
+  porudzbina: string,
+  dozvoljenoPolje: boolean,
+): ZahtevZaRacun {
   const ocekivano = ocekivaniIznos(b);
   const primljeno = placanjaPrimljena(b.payments);
   if (b.expected_total !== undefined && BigInt(dinari(b.expected_total)) !== ocekivano) {
@@ -56,7 +79,7 @@ export function zahtevJezgra(b: ProdajaApi, kljuc: string, mestoId: string, vrem
     kljucIdempotentnosti: kljuc,
     prodavnica: mestoId,
     kanal: KANALI[b.channel],
-    porudzbina: b.order_ref ?? rezervnaPorudzbina,
+    porudzbina,
     vremeOdluke,
     kasir: b.cashier,
     stavke: b.items.map((s) => ({
@@ -68,26 +91,26 @@ export function zahtevJezgra(b: ProdajaApi, kljuc: string, mestoId: string, vrem
       ...(s.gtin ? { gtin: s.gtin } : {}),
       ...(s.exemption_reason ? { osnovOslobodjenja: s.exemption_reason } : {}),
     })),
-    placanja: b.payments.map((p) => ({
-      naziv: p.method,
-      iznos: parseDinari(p.amount),
-      ...(p.change ? { kusur: parseDinari(p.change) } : {}),
-    })),
+    placanja: placanjaZahteva(b.payments),
     ocekivaniIznos: para(Number(ocekivano)),
   };
   if (b.location) z.lokacija = b.location;
   if (b.discount && dinari(b.discount) > 0) z.popust = parseDinari(b.discount);
-  if (b.buyer) z.kupac = { buyerId: b.buyer.id, ...(b.buyer.cost_center_id ? { buyerCostCenterId: b.buyer.cost_center_id } : {}) };
+  if (b.buyer) z.kupac = kupacJezgra(b.buyer, { dozvoljenoPolje, placanja: b.payments });
   if (b.note) z.napomena = b.note;
   if (b.deo) z.deo = b.deo;
   return z;
+}
+
+export function placanjaZahteva(placanja: ProdajaApi['payments']): ZahtevZaRacun['placanja'] {
+  return placanja.map((p) => ({ naziv: p.method, iznos: parseDinari(p.amount), ...(p.change ? { kusur: parseDinari(p.change) } : {}) }));
 }
 
 export function stavkeRefundacijeIzTela(b: RefundacijaApi): StavkaRefundacije[] | undefined {
   return b.items?.map((s) => ({ stavka: s.index, kolicina: parseKolicina(s.quantity) }));
 }
 
-export function placanjaRefundacijeIzTela(b: RefundacijaApi): Placanje[] | undefined {
+export function placanjaRefundacijeIzTela(b: Pick<RefundacijaApi, 'payments'>): Placanje[] | undefined {
   return b.payments?.map((p) => ({ vrsta: NACINI_PLACANJA[p.method] as VrstaPlacanja, iznos: parseDinari(p.amount) }));
 }
 
@@ -157,6 +180,9 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdo
   const pr = z.pripremljen;
   const jeRefund = z.transakcija === 'Refund' && z.vrsta !== 'Copy';
   const ukupno = rez?.ukupno ?? z.ukupno;
+  const esirBroj = (z as ZapisSaEsir).esirBroj ?? null;
+  const kupac = pr?.kupac ?? z.zahtev?.kupac;
+  const kusur = (z.zahtev?.placanja ?? []).reduce((s, p) => s + (p.kusur ?? 0), 0);
   return {
     id: javni(z.id),
     object: 'receipt',
@@ -172,12 +198,23 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdo
     total: ukupno !== undefined ? pare(ukupno) : null,
     items: (pr?.stavke ?? []).map((s) => ({
       name: s.naziv,
+      sku: s.sifra ?? null,
+      gtin: s.gtin ?? null,
       quantity: uDecimalnuKolicinu(s.kolicina),
       unit_price: pare(s.cena),
       total: pare(s.ukupno),
       tax_labels: s.oznake,
     })),
     payments: (pr?.placanja ?? []).map((p) => ({ method: NAZIV_PLACANJA.get(p.vrsta) ?? 'other', amount: pare(p.iznos) })),
+    change: kusur > 0 ? pare(kusur) : null,
+    // Kopija ne nosi opciono polje kupca (R-047).
+    buyer: kupac ? { id: kupac.buyerId, cost_center_id: z.vrsta === 'Copy' ? null : (kupac.buyerCostCenterId ?? null) } : null,
+    esir_number: esirBroj,
+    flags: !esirBroj && z.pokusaji > 0 ? ['esir_number_missing'] : [],
+    storno_reason: z.razlogStorna ?? null,
+    operator_decision: z.odluka
+      ? { type: z.odluka.vrsta === 'prihvaceno' ? 'accepted' : 'rejected', operator: z.odluka.operater, reason: z.odluka.razlog, decided_at: iso(z.odluka.vreme) }
+      : null,
     invoice_number: rez?.pfrBroj ?? null,
     counter: rez?.brojac ?? null,
     issued_at: rez ? iso(rez.sdcDateTime) : null,
@@ -189,5 +226,53 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdo
     reasons: z.razlozi.map((r) => ({ code: r.kod, detail: r.detalj })),
     created_at: iso(z.kreiran),
     updated_at: iso(z.azuriran),
+  };
+}
+
+// ───────── avansni lanac ─────────
+
+/** chainId je porudžbina (base64url): poznat je i pre nego što prvi avans bude izdat. Okruženje dolazi iz ključa. */
+export const idLancaApi = (porudzbina: string): string => `adv_${Buffer.from(porudzbina, 'utf8').toString('base64url')}`;
+
+export function porudzbinaIzIda(chainId: string): string | undefined {
+  const m = /^adv_([A-Za-z0-9_-]{1,600})$/.exec(chainId);
+  const porudzbina = m?.[1] ? Buffer.from(m[1], 'base64url').toString('utf8') : '';
+  return porudzbina && idLancaApi(porudzbina) === chainId ? porudzbina : undefined;
+}
+
+const TIP_DOKUMENTA = {
+  uplata: 'advance_sale',
+  zatvaranje: 'closing_refund',
+  povracaj: 'advance_refund',
+  konacni: 'final_sale',
+  uvoz: 'imported',
+} as const;
+
+export function prikaziLanac(porudzbina: string, avans: { lanac: AvansniLanac; presek: PresekLanca } | undefined): LanacApi {
+  const l = avans?.lanac;
+  const p = avans?.presek;
+  const stanja = { otvoren: 'open', delimicno_zatvoren: 'partially_closed', zatvoren: 'closed' } as const;
+  return {
+    id: idLancaApi(porudzbina),
+    order_ref: porudzbina,
+    sales_point_id: l?.fiskalnoMestoId ?? null,
+    state: p ? stanja[p.stanje] : 'pending',
+    final_sale_pending: l?.zatvaranjeUToku !== undefined,
+    order_total: l?.ukupnoPorudzbine !== undefined ? pare(l.ukupnoPorudzbine) : null,
+    paid_total: pare(p?.ukupnoUplaceno ?? 0),
+    remaining_total: pare(p?.ukupnoPreostalo ?? 0),
+    taxes: Object.keys(p?.uplaceno ?? {}).map((oznaka) => ({
+      tax_label: oznaka,
+      paid: pare(p?.uplaceno[oznaka] ?? 0),
+      used: pare(p?.zatvoreno[oznaka] ?? 0),
+      refunded: pare(p?.vraceno[oznaka] ?? 0),
+      remaining: pare(p?.preostalo[oznaka] ?? 0),
+    })),
+    documents: (l?.dokumenti ?? []).map((d) => ({
+      type: TIP_DOKUMENTA[d.vrsta],
+      invoice_number: d.pfrBroj,
+      total: pare(Object.values(d.poOznaci).reduce((a, b) => a + b, 0)),
+      issued_at: iso(d.vreme),
+    })),
   };
 }

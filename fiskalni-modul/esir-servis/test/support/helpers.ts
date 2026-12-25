@@ -31,6 +31,7 @@ export function testConfig(p: Partial<Config> = {}): Config {
     idempotencyWaitMs: 10_000,
     idempotencyStaleMs: 120_000,
     resenjePU: undefined,
+    esirBroj: '000/0.0.0-test',
     serviceVersion: '0.0.0-test',
     ...p,
   };

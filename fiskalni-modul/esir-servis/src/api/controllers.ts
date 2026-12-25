@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiHeader, ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -9,8 +9,34 @@ import type { Autentifikacija } from '../tenancy/api-keys.js';
 import { Auth, ApiKeyGuard } from './auth.js';
 import { ApiProblem } from './errors.js';
 import { ApiGreske, jsonSema } from './openapi-schema.js';
+import { AdvancesService } from './advances.service.js';
+import type { Ishod } from './idempotency.service.js';
 import { ReceiptsService } from './receipts.service.js';
-import { racunSaKopijomSema, statusSema, zahtevZaRacunSema, zdravljeSema, type ZahtevZaRacunApi } from './schemas.js';
+import {
+  avansSema,
+  kopijaPoIdSema,
+  odbaciSema,
+  otvaranjeAvansaSema,
+  povracajAvansaSema,
+  prihvatiSema,
+  racunSaKopijomSema,
+  statusSema,
+  stornoSema,
+  uplataAvansaSema,
+  zahtevZaRacunSema,
+  zatvaranjeAvansaSema,
+  zatvaranjeSema,
+  zdravljeSema,
+  type OdbaciApi,
+  type OtvaranjeAvansaApi,
+  type PovracajAvansaApi,
+  type PrihvatiApi,
+  type RacunApi,
+  type StornoApi,
+  type UplataAvansaApi,
+  type ZahtevZaRacunApi,
+  type ZatvaranjeAvansaApi,
+} from './schemas.js';
 import { StatusService } from './status.service.js';
 import { ZodPipe } from './zod-pipe.js';
 
@@ -25,6 +51,44 @@ function zahtevajIdemKljuc(kljuc: string | undefined): asserts kljuc is string {
   }
 }
 
+const IdemZaglavlje = (): MethodDecorator =>
+  ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Jedinstven ključ zahteva (1–255 vidljivih ASCII znakova).', schema: { type: 'string', minLength: 1, maxLength: 255 } });
+
+/** Odgovori POST radnje koja izdaje dokument. */
+const Izdavanje = (sema: z.ZodType): MethodDecorator =>
+  applyDecorators(
+    IdemZaglavlje(),
+    ApiResponse({ status: 201, description: 'Izdato.', schema: jsonSema(sema) }),
+    ApiResponse({ status: 200, description: 'Ponovljen zahtev: isti ishod kao prvi put.', schema: jsonSema(sema) }),
+    ApiResponse({ status: 202, description: 'U obradi ili je ishod kod PFR-a nepoznat; pratiti GET /v1/receipts/{id}.', schema: jsonSema(sema) }),
+    ApiGreske(400, 401, 404, 409, 422, 500),
+  );
+
+/** HTTP status i greška prema statusu računa. */
+function zakljuci(res: Response, status: RacunApi['status'], ponovljen: boolean, detalji: unknown): void {
+  if (ponovljen) res.setHeader('Idempotent-Replayed', 'true');
+  switch (status) {
+    case 'issued':
+      res.status(ponovljen ? 200 : 201);
+      return;
+    case 'processing':
+    case 'outcome_unknown':
+      res.status(202);
+      return;
+    case 'rejected':
+      throw new ApiProblem(422, 'receipt_rejected', 'PFR je odbio račun.', detalji);
+    case 'needs_review':
+      throw new ApiProblem(422, 'receipt_needs_review', 'Račun nije poslat PFR-u i čeka pregled.', detalji);
+    case 'otkazan':
+      throw new ApiProblem(422, 'receipt_cancelled', 'Račun je otkazan i nije izdat.', detalji);
+  }
+}
+
+function racunIli<T extends RacunApi>(res: Response, { odgovor, ponovljen }: Ishod<T>): T {
+  zakljuci(res, odgovor.status, ponovljen, { receipt: odgovor });
+  return odgovor;
+}
+
 @ApiTags('receipts')
 @ApiBearerAuth('bearer')
 @UseGuards(ApiKeyGuard)
@@ -36,17 +100,15 @@ export class ReceiptsController {
   @ApiOperation({
     summary: 'Izdaje fiskalni dokument',
     description:
-      'type: normal, training, proforma, advance (stavke i plaćanja), copy (referenca na original) ili refund (referenca na original, obavezan kupac). ' +
+      'type: normal, training, proforma (stavke i plaćanja), copy (referenca na original), refund ili training_refund (referenca, obavezan kupac), ' +
+      'proforma_refund (cela refundacija predračuna). Avansi idu preko /v1/advances. ' +
       'Idempotency-Key je obavezan: isti ključ sa istim telom vraća isti račun (200, Idempotent-Replayed: true), isti ključ sa drugim telom 409. ' +
       'Odgovor je 201 za izdat račun, 202 dok je u obradi ili je ishod nepoznat, a 422 kad račun nije izdat (odbijen ili za pregled). ' +
-      'test_ ključ vidi samo sandbox prodajna mesta (promet se tamo beleži kao Training), live_ samo produkcijska.',
+      'test_ ključ vidi samo sandbox prodajna mesta (svaki promet se tamo beleži kao Training), live_ samo produkcijska. ' +
+      'live_ ključ ne izdaje dok ESIR broj nije podešen.',
   })
-  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Jedinstven ključ zahteva (1–255 vidljivih ASCII znakova).', schema: { type: 'string', minLength: 1, maxLength: 255 } })
   @ApiBody({ schema: jsonSema(zahtevZaRacunSema, 'input') })
-  @ApiResponse({ status: 201, description: 'Račun je izdat.', schema: jsonSema(racunSaKopijomSema) })
-  @ApiResponse({ status: 200, description: 'Ponovljen zahtev: isti račun kao prvi put.', schema: jsonSema(racunSaKopijomSema) })
-  @ApiResponse({ status: 202, description: 'Račun je u obradi ili je ishod kod PFR-a nepoznat; pratiti GET /v1/receipts/{id}.', schema: jsonSema(racunSaKopijomSema) })
-  @ApiGreske(400, 401, 404, 409, 422, 500)
+  @Izdavanje(racunSaKopijomSema)
   @HttpCode(201)
   async kreiraj(
     @Auth() auth: Autentifikacija,
@@ -55,23 +117,89 @@ export class ReceiptsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<unknown> {
     zahtevajIdemKljuc(kljuc);
-    const { racun, ponovljen } = await this.racuni.kreiraj(auth, kljuc, telo);
+    return racunIli(res, await this.racuni.kreiraj(auth, kljuc, telo));
+  }
+
+  @Post(':id/copy')
+  @ApiOperation({ summary: 'Kopija izdatog računa ili refundacije', description: 'Kopija refundacije upućuje na refundaciju. Kopija se ne kopira.' })
+  @ApiParam({ name: 'id', description: 'Identifikator računa ili refundacije.' })
+  @Izdavanje(racunSaKopijomSema)
+  @HttpCode(201)
+  async kopija(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Param('id') id: string,
+    @Body(new ZodPipe(kopijaPoIdSema)) _telo: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return racunIli(res, await this.racuni.kopija(auth, kljuc, id));
+  }
+
+  @Post(':id/storno')
+  @ApiOperation({ summary: 'Storno greškom izdatog računa', description: 'Puna refundacija sa PIB-om prodavca kao kupcem i obaveznim razlogom.' })
+  @ApiParam({ name: 'id', description: 'Identifikator računa.' })
+  @ApiBody({ schema: jsonSema(stornoSema, 'input') })
+  @Izdavanje(racunSaKopijomSema)
+  @HttpCode(201)
+  async storno(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Param('id') id: string,
+    @Body(new ZodPipe(stornoSema)) telo: StornoApi,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return racunIli(res, await this.racuni.storno(auth, kljuc, id, telo));
+  }
+
+  @Post(':id/accept')
+  @ApiOperation({
+    summary: 'Operater prihvata račun nađen kod PU (samo test_ ključ)',
+    description: 'Za zapis sa razlogom tudji_racun. Operater, razlog i API ključ ostaju u dnevniku računa.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifikator računa.' })
+  @ApiBody({ schema: jsonSema(prihvatiSema, 'input') })
+  @IdemZaglavlje()
+  @ApiOkResponse({ schema: jsonSema(racunSaKopijomSema) })
+  @ApiGreske(400, 401, 403, 404, 409, 422, 500)
+  @HttpCode(200)
+  async prihvati(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Param('id') id: string,
+    @Body(new ZodPipe(prihvatiSema)) telo: PrihvatiApi,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return this.odluka(res, await this.racuni.odluci(auth, kljuc, id, { tip: 'accept', ...telo }));
+  }
+
+  @Post(':id/reject')
+  @ApiOperation({
+    summary: 'Operater odbacuje nalaz: zapis nema svoj račun kod PU (samo test_ ključ)',
+    description: 'Ako provera ipak nađe naš račun, on se upisuje i odgovor je 409. Operater, razlog i API ključ ostaju u dnevniku računa.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifikator računa.' })
+  @ApiBody({ schema: jsonSema(odbaciSema, 'input') })
+  @IdemZaglavlje()
+  @ApiOkResponse({ schema: jsonSema(racunSaKopijomSema) })
+  @ApiGreske(400, 401, 403, 404, 409, 422, 500)
+  @HttpCode(200)
+  async odbaci(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Param('id') id: string,
+    @Body(new ZodPipe(odbaciSema)) telo: OdbaciApi,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return this.odluka(res, await this.racuni.odluci(auth, kljuc, id, { tip: 'reject', ...telo }));
+  }
+
+  private odluka(res: Response, { odgovor, ponovljen }: Ishod<unknown>): unknown {
     if (ponovljen) res.setHeader('Idempotent-Replayed', 'true');
-    switch (racun.status) {
-      case 'issued':
-        res.status(ponovljen ? 200 : 201);
-        return racun;
-      case 'processing':
-      case 'outcome_unknown':
-        res.status(202);
-        return racun;
-      case 'rejected':
-        throw new ApiProblem(422, 'receipt_rejected', 'PFR je odbio račun.', { receipt: racun });
-      case 'needs_review':
-        throw new ApiProblem(422, 'receipt_needs_review', 'Račun nije poslat PFR-u i čeka pregled.', { receipt: racun });
-      case 'otkazan':
-        throw new ApiProblem(422, 'receipt_cancelled', 'Račun je otkazan i nije izdat.', { receipt: racun });
-    }
+    return odgovor;
   }
 
   @Post(':id/cancel')
@@ -82,7 +210,7 @@ export class ReceiptsController {
       'Posle otkazivanja ista prodaja sme pod novim Idempotency-Key. Ponovljen poziv vraća isti otkazan račun.',
   })
   @ApiParam({ name: 'id', description: 'Identifikator računa.' })
-  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Jedinstven ključ zahteva (1–255 vidljivih ASCII znakova).', schema: { type: 'string', minLength: 1, maxLength: 255 } })
+  @IdemZaglavlje()
   @ApiOkResponse({ description: 'Račun je otkazan.', schema: jsonSema(racunSaKopijomSema) })
   @ApiGreske(400, 401, 404, 409, 500)
   @HttpCode(200)
@@ -98,6 +226,89 @@ export class ReceiptsController {
   @ApiGreske(401, 404, 500)
   async jedan(@Auth() auth: Autentifikacija, @Param('id') id: string): Promise<unknown> {
     return this.racuni.procitaj(auth, id);
+  }
+}
+
+@ApiTags('advances')
+@ApiBearerAuth('bearer')
+@UseGuards(ApiKeyGuard)
+@Controller('v1/advances')
+export class AdvancesController {
+  constructor(@Inject(AdvancesService) private readonly avansi: AdvancesService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Otvara avansni lanac porudžbine (prvi Avans Prodaja)' })
+  @ApiBody({ schema: jsonSema(otvaranjeAvansaSema, 'input') })
+  @Izdavanje(avansSema)
+  @HttpCode(201)
+  async otvori(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Body(new ZodPipe(otvaranjeAvansaSema)) telo: OtvaranjeAvansaApi,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return racunIli(res, await this.avansi.otvori(auth, kljuc, telo));
+  }
+
+  @Post(':chainId/payments')
+  @ApiOperation({ summary: 'Dodatna uplata avansa (Avans Prodaja) na isto prodajno mesto' })
+  @ApiParam({ name: 'chainId', description: 'chain.id iz odgovora.' })
+  @ApiBody({ schema: jsonSema(uplataAvansaSema, 'input') })
+  @Izdavanje(avansSema)
+  @HttpCode(201)
+  async uplati(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Param('chainId') chainId: string,
+    @Body(new ZodPipe(uplataAvansaSema)) telo: UplataAvansaApi,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return racunIli(res, await this.avansi.uplati(auth, kljuc, chainId, telo));
+  }
+
+  @Post(':chainId/close')
+  @ApiOperation({
+    summary: 'Zatvara lanac konačnim računom',
+    description:
+      'Izdaje Avans Refundaciju pa Promet Prodaju koja upućuje na nju. Ako je refundacija izdata a konačni nije (chain.final_sale_pending), ' +
+      'ponovite zahtev sa istim Idempotency-Key: šalje se samo konačni.',
+  })
+  @ApiParam({ name: 'chainId', description: 'chain.id iz odgovora.' })
+  @ApiBody({ schema: jsonSema(zatvaranjeAvansaSema, 'input') })
+  @Izdavanje(zatvaranjeSema)
+  @HttpCode(201)
+  async zatvori(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Param('chainId') chainId: string,
+    @Body(new ZodPipe(zatvaranjeAvansaSema)) telo: ZatvaranjeAvansaApi,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    const { odgovor, ponovljen } = await this.avansi.zatvori(auth, kljuc, chainId, telo);
+    // Presudan je konačni; bez njega refundacija avansa (koja ga je zaustavila).
+    const racun = odgovor.final_receipt ?? odgovor.advance_refund;
+    if (racun) zakljuci(res, racun.status, ponovljen, { advance_close: odgovor });
+    return odgovor;
+  }
+
+  @Post(':chainId/refund')
+  @ApiOperation({ summary: 'Povraćaj avansa kupcu (Avans Refundacija), ceo ili delimičan' })
+  @ApiParam({ name: 'chainId', description: 'chain.id iz odgovora.' })
+  @ApiBody({ schema: jsonSema(povracajAvansaSema, 'input') })
+  @Izdavanje(avansSema)
+  @HttpCode(201)
+  async vrati(
+    @Auth() auth: Autentifikacija,
+    @Headers('idempotency-key') kljuc: string | undefined,
+    @Param('chainId') chainId: string,
+    @Body(new ZodPipe(povracajAvansaSema)) telo: PovracajAvansaApi,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return racunIli(res, await this.avansi.vrati(auth, kljuc, chainId, telo));
   }
 }
 

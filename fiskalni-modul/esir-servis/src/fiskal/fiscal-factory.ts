@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  FiscalService,
   LpfrConnector,
   TaxCoreProvider,
   VpfrConnector,
@@ -21,10 +20,12 @@ import { CLOCK, CONFIG, DB, HTTP_PORT, LOGGER, SECRET_STORE, URL_IZ_SERTIFIKATA 
 import type { Config } from '../config.js';
 import type { Db } from '../db/db.js';
 import { CuvarPfrPort } from '../ports/cuvar-pfr-port.js';
+import { EsirBrojPort } from '../ports/esir-broj-port.js';
 import type { UrlIzSertifikata } from '../ports/pfx-sertifikat.js';
 import { PgOutbox } from '../ports/pg-outbox.js';
 import { PgSkladiste } from '../ports/pg-skladiste.js';
 import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
+import { ServisFiskal } from './servis-fiskal.js';
 
 export interface ProdajnoMesto {
   mesto: EmostMesto;
@@ -59,6 +60,8 @@ class ProviderPoMestu implements FiscalProvider {
     return this.unutra.pripremi(zahtev, mesto, { ...tabele, pim: this.pimZa(mesto.id) ?? {} }, opcije);
   }
   izdaj(...[mesto, racun, requestId]: Parameters<FiscalProvider['izdaj']>): ReturnType<FiscalProvider['izdaj']> {
+    // R-047: opciono polje kupca samo na Promet Prodaji. Jezgro ga prenosi na kopiju, pa se ovde izostavlja.
+    if (racun.vrsta === 'Copy' && racun.kupac) return this.unutra.izdaj(mesto, { ...racun, kupac: { buyerId: racun.kupac.buyerId } }, requestId);
     return this.unutra.izdaj(mesto, racun, requestId);
   }
   proveri(...a: Parameters<FiscalProvider['proveri']>): ReturnType<FiscalProvider['proveri']> {
@@ -97,10 +100,12 @@ export const rokSlanjaMs = (pfrTimeoutMs: number): number => 2 * pfrTimeoutMs + 
 export class OrgFiscal {
   readonly skladiste: PgSkladiste;
   readonly outbox: PgOutbox;
-  readonly service: FiscalService;
+  readonly service: ServisFiskal;
   private ucitano: Promise<ProdajnoMesto[]> | undefined;
   /** PIM tabela po mestu; puni se pri učitavanju mesta, a to se uvek dešava pre sastavljanja računa (podesavanje()). */
   private readonly pimKes = new Map<string, TabelaPimUPU>();
+  /** Mesto čije oznake stopa imenuju redove avansa („Аванс (Ђ)“). */
+  private mestoAvansa: string | undefined;
 
   constructor(
     private readonly db: Db,
@@ -114,7 +119,7 @@ export class OrgFiscal {
     urlIzSertifikata: UrlIzSertifikata,
     potvrdjeni: Set<string>,
   ) {
-    this.skladiste = new PgSkladiste(db, organizationId);
+    this.skladiste = new PgSkladiste(db, organizationId, okruzenja?.length === 1 ? okruzenja[0] : undefined, cfg.esirBroj);
     this.outbox = new PgOutbox(db, organizationId);
     const taxCore = new TaxCoreProvider({
       skladiste: this.skladiste,
@@ -128,14 +133,19 @@ export class OrgFiscal {
           : new VpfrConnector({
               mesto,
               // PAC i sertifikat izlaze samo na dozvoljen host, a račun tek posle provere uid = JID.
-              http: new CuvarPfrPort(http, { okruzenje: mesto.okruzenje === 'proba' ? 'sandbox' : 'production', jid: mesto.jid }, urlIzSertifikata, potvrdjeni),
+              http: new CuvarPfrPort(
+                new EsirBrojPort(http, cfg.esirBroj, mesto.okruzenje === 'proba' ? 'sandbox' : 'production'),
+                { okruzenje: mesto.okruzenje === 'proba' ? 'sandbox' : 'production', jid: mesto.jid },
+                urlIzSertifikata,
+                potvrdjeni,
+              ),
               tajne,
               log,
               sad: () => sat.sad(),
               timeoutMs: cfg.pfrTimeoutMs,
             }),
     });
-    this.service = new FiscalService({
+    this.service = new ServisFiskal({
       organizationId,
       // Isti period kao workerov razmak provera (ADR (d)).
       mirovanjeMs: cfg.reconcileQuietMs,
@@ -148,6 +158,10 @@ export class OrgFiscal {
       emost: new ProviderPoMestu(taxCore, (id) => this.pimKes.get(id)),
       magacin: () => 'emost',
     });
+  }
+
+  zaAvans(mestoId: string): void {
+    this.mestoAvansa = mestoId;
   }
 
   /** Prodajna mesta organizacije (samo okruženja koja ključ sme da dotakne; worker vidi sva). */
@@ -202,7 +216,8 @@ export class OrgFiscal {
       vaziOd: EPOHA,
     }));
     pravila.push({ redniBroj: 100_000, cilj: ZA_PREGLED, stampa: 'a4', vaziOd: EPOHA });
-    const tabele: Tabele = { pim: {}, placanja: NACINI_PLACANJA, rezim: 'standardni' };
+    const pim = this.mestoAvansa !== undefined ? (this.pimKes.get(this.mestoAvansa) ?? {}) : {};
+    const tabele: Tabele = { pim: pim as TabelaPimUPU, placanja: NACINI_PLACANJA, rezim: 'standardni' };
     const p: Podesavanje = { mesta: mesta.map((m) => m.mesto), pravila, tabele };
     if (this.cfg.resenjePU) p.resenjePU = this.cfg.resenjePU;
     return p;

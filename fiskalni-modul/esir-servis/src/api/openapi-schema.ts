@@ -14,6 +14,7 @@ export function jsonSema(sema: z.ZodType, io: 'input' | 'output' = 'output'): Js
 const OPISI: Record<number, string> = {
   400: 'Neispravan zahtev (npr. nedostaje Idempotency-Key, pokvaren JSON).',
   401: 'Nedostaje ili je neispravan API ključ.',
+  403: 'Radnja nije dozvoljena za ovu vrstu ključa.',
   404: 'Nije pronađeno (račun, prodajno mesto ili original; uključuje i resurse drugog okruženja).',
   409: 'Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.',
   422: 'Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).',
