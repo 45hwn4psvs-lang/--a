@@ -12,6 +12,8 @@ export interface ResenjePU {
 
 interface Zajednicko {
   id: string;
+  /** Tenant; ako je zadat, servis koristi mesto samo za tu organizaciju. */
+  organizationId?: string;
   naziv: string;
   firma: Firma;
 }

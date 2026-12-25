@@ -12,6 +12,7 @@ import { odgovorIzdat, ODGOVOR_STATUS } from './fiksture/pfr.js';
 import { zahtev } from './fiksture/racun.js';
 import { MESTO, okruzenje } from './fiksture/servis.js';
 
+const MIROVANJE = 120_000;
 const izdat = () => json(200, odgovorIzdat());
 const nijeStiglo = () => new HttpGreska('pre_slanja', 'mreza', 'ECONNREFUSED');
 const timeout = () => new HttpGreska('posle_slanja', 'timeout', 'timeout');
@@ -40,7 +41,7 @@ describe('FiscalService.izdaj', () => {
     expect(z.pokusaji).toBe(1);
     expect(o.pozivi()[0]?.zaglavlja['RequestId']).toBe(z.requestId);
     const tok = (await o.skladiste.tok(z.id)).map((t) => t.dogadjaj);
-    expect(tok).toEqual(['primljen', 'pripremljen', 'slanje', 'izdat']);
+    expect(tok).toEqual(['primljen', 'pripremljen', 'slanje', 'izdat', 'dovrsen']);
     expect(o.outbox.dogadjaji).toHaveLength(1);
     expect(o.outbox.dogadjaji[0]).toMatchObject({ kljuc: 'AB12CD34-AB12CD34-1043:racun.fiskalizovan', vrsta: 'racun.fiskalizovan', razduziZalihe: true, lokacija: 'salon' });
     expect(o.outbox.dogadjaji[0]?.stavke).toHaveLength(2);
@@ -100,6 +101,7 @@ describe('FiscalService.izdaj', () => {
     const o = await okruzenje();
     o.http.dodaj(timeout, () => json(200, odgovorIzdat()));
     await o.servis.izdaj(zahtev());
+    o.sat.pomeri(MIROVANJE);
     const z = await o.servis.proveriKodPU('k1');
     expect(z.stanje).toBe('FISCALIZED');
     expect(z.rezultat?.pfrBroj).toBe('AB12CD34-AB12CD34-1043');
@@ -108,17 +110,20 @@ describe('FiscalService.izdaj', () => {
     expect(o.outbox.dogadjaji.map((d) => d.vrsta)).toEqual(['racun.greska', 'racun.fiskalizovan']);
   });
 
-  it('proveriKodPU: ne postoji → NOT_FISCALIZED, pa novo slanje istim RequestId-em', async () => {
+  it('proveriKodPU: dva puta ne postoji → NOT_FISCALIZED, pa GET i tek onda novo slanje novim RequestId-em', async () => {
     const o = await okruzenje();
-    o.http.dodaj(timeout, () => json(404, {}), izdat);
+    const nema = () => json(200, 'null');
+    o.http.dodaj(timeout, nema, nema, nema, izdat);
     const prvi = await o.servis.izdaj(zahtev());
-    const z = await o.servis.proveriKodPU('k1');
-    expect(z.stanje).toBe('NOT_FISCALIZED');
+    o.sat.pomeri(MIROVANJE);
+    expect((await o.servis.proveriKodPU('k1')).stanje).toBe('RECONCILING');
+    o.sat.pomeri(MIROVANJE);
+    expect((await o.servis.proveriKodPU('k1')).stanje).toBe('NOT_FISCALIZED');
     const r = await o.servis.obradiNaCekanju();
     expect(r).toEqual({ pokusano: 1, izdato: 1, jos: 0 });
+    expect(o.http.zahtevi.map((x) => x.metod)).toEqual(['POST', 'GET', 'GET', 'GET', 'POST']);
     const posts = o.pozivi();
-    expect(posts).toHaveLength(2);
-    expect(posts[1]?.zaglavlja['RequestId']).toBe(prvi.requestId);
+    expect(posts[1]?.zaglavlja['RequestId']).not.toBe(prvi.requestId);
     expect(posts[1]?.telo).toBe(posts[0]?.telo);
   });
 
@@ -126,28 +131,31 @@ describe('FiscalService.izdaj', () => {
     const o = await okruzenje();
     o.http.dodaj(timeout, () => json(500, {}));
     await o.servis.izdaj(zahtev());
+    o.sat.pomeri(MIROVANJE);
     const z = await o.servis.proveriKodPU('k1');
     expect(z.stanje).toBe('RECONCILING');
     expect((await o.skladiste.tok(z.id)).at(-1)?.dogadjaj).toBe('provera_nejasna');
   });
 
-  it('503 pa uspeh: ponavlja se tek kad dođe vreme', async () => {
+  it('429 pa uspeh: ponavlja se tek posle mirovanja, i tek posle GET-a', async () => {
     const o = await okruzenje();
-    o.http.dodaj(() => json(503, {}), izdat);
+    o.http.dodaj(() => json(429, {}), () => json(200, 'null'), izdat);
     const z = await o.servis.izdaj(zahtev());
     expect(z.stanje).toBe('NOT_FISCALIZED');
     expect(statusIzStanja(z.stanje)).toBe('u_obradi');
-    expect(await o.servis.obradiNaCekanju()).toEqual({ pokusano: 0, izdato: 0, jos: 1 });
     o.sat.pomeri(30_000);
+    expect(await o.servis.obradiNaCekanju()).toEqual({ pokusano: 0, izdato: 0, jos: 1 });
+    o.sat.pomeri(MIROVANJE - 30_000);
     expect(await o.servis.obradiNaCekanju()).toEqual({ pokusano: 1, izdato: 1, jos: 0 });
+    expect(o.http.zahtevi.map((x) => x.metod)).toEqual(['POST', 'GET', 'POST']);
     const posle = await o.servis.zapis('k1');
     expect(posle?.stanje).toBe('FISCALIZED');
     expect(posle?.pokusaji).toBe(2);
   });
 
   it('odlaganje raste eksponencijalno', async () => {
-    const o = await okruzenje();
-    o.http.uvek(nijeStiglo);
+    const o = await okruzenje({ mirovanjeMs: 1000 });
+    o.http.uvek((r) => (r.metod === 'GET' ? json(200, 'null') : nijeStiglo()));
     const z1 = await o.servis.izdaj(zahtev());
     expect(z1.sledeciPokusaj!.getTime() - o.sat.sad().getTime()).toBe(30_000);
     o.sat.pomeri(30_000);

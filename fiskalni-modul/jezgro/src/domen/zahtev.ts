@@ -37,6 +37,11 @@ export interface ZahtevZaRacun {
   kanal: Kanal;
   lokacija?: string;
   porudzbina: string;
+  /**
+   * Obavezno za svaki sledeći račun iste vrste za istu porudžbinu (paket, rata).
+   * Bez njega (ili sa istim) vraća se postojeći zapis, bez obzira na ključ idempotentnosti.
+   */
+  deo?: string;
   /** Uplata za sajt, transakcija za POS. */
   vremeOdluke: Date;
   /** Ime i prezime; za internet „WEB KASA“. */

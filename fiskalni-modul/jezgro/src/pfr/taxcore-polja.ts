@@ -85,6 +85,8 @@ export function rezultatIzOdgovora(json: unknown): RezultatPFR {
     journal: String(obavezno(o.journal, 'journal')),
   };
   if (typeof o.signedBy === 'string') r.signedBy = o.signedBy;
+  if (typeof o.requestedBy === 'string') r.requestedBy = o.requestedBy;
+  if (typeof o.invoiceCounterExtension === 'string') r.ekstenzija = o.invoiceCounterExtension;
   if (typeof o.totalCounter === 'number') r.totalCounter = o.totalCounter;
   if (typeof o.transactionTypeCounter === 'number') r.transactionTypeCounter = o.transactionTypeCounter;
   if (typeof o.messages === 'string') r.poruke = o.messages;

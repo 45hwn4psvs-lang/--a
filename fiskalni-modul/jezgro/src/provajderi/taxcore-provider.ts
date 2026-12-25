@@ -45,14 +45,15 @@ export class TaxCoreProvider implements FiscalProvider {
   }
 
   private konektor(mesto: EmostMesto): PfrConnector {
-    const postojeci = this.konektori.get(mesto.id);
+    const kljuc = `${mesto.organizationId ?? ''}:${mesto.id}`;
+    const postojeci = this.konektori.get(kljuc);
     if (postojeci) return postojeci;
     const k = this.o.konektor
       ? this.o.konektor(mesto)
       : mesto.pfr === 'l-pfr'
         ? new LpfrConnector()
         : new VpfrConnector({ mesto, http: this.o.http, tajne: this.o.tajne, log: this.o.log, sad: () => this.o.sat.sad() });
-    this.konektori.set(mesto.id, k);
+    this.konektori.set(kljuc, k);
     return k;
   }
 

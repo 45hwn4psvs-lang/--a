@@ -6,14 +6,28 @@ import type { FilterRacuna, RezultatPretrage, Stranica } from '../servis/pretrag
 export type Rezervacija = { nov: true } | { nov: false; zapisId: string; hesTela: string };
 
 /**
- * Skladište zapisa. E-most implementira nad bazom: `rezervisiKljuc` mora biti atomičan
- * (jedinstven ključ), `dodajTok` samo dodaje.
+ * Skladište zapisa, ograničeno na jednu organizaciju. E-most implementira nad bazom.
+ *
+ * Obaveze (bez njih mogu nastati dva računa):
+ * - `rezervisiKljuc` je atomičan (jedinstven ključ) i trajan. Jezgro ga koristi i za ključ prodaje
+ *   (`prodaja:<heš>#<mesto>.<generacija>`), koji nema zapis sa tim `kljuc`;
+ * - `sacuvaj` je CAS: verzija 1 samo INSERT (postojeći `id` → KONFLIKT_VERZIJE), verzija n samo
+ *   UPDATE nad verzijom n−1 (inače KONFLIKT_VERZIJE);
+ * - svaka metoda je trajno upisana kad se vrati. SUBMITTING mora biti commit-ovan pre HTTP poziva,
+ *   pa se transakcija nikad ne drži otvorena preko PFR poziva;
+ * - `dodajTok` samo dodaje.
  */
 export interface Skladiste {
   rezervisiKljuc(kljuc: string, hesTela: string, zapisId: string): Promise<Rezervacija>;
   sacuvaj(z: ZapisRacuna): Promise<void>;
   procitaj(id: string): Promise<ZapisRacuna | undefined>;
+  /** Zapis čiji je `kljuc` jednak zadatom (njegov `id` ne mora biti onaj iz rezervacije). */
   poKljucu(kljuc: string): Promise<ZapisRacuna | undefined>;
+  /**
+   * Neobavezno: FISCALIZED zapisi bez stavke `dovrsen` u dnevniku. Kad postoji, `obradiNaCekanju`
+   * sam dopunjava izgubljene događaje i lanac; bez njega to radi samo `oporavi()`.
+   */
+  nedovrseni?(): Promise<ZapisRacuna[]>;
   poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined>;
   poOriginalu(originalId: string): Promise<ZapisRacuna[]>;
   poLancu(lanacId: string): Promise<ZapisRacuna[]>;

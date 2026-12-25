@@ -16,6 +16,18 @@ export interface VpfrOpcije {
   timeoutMs?: number;
 }
 
+/** V-PFR potpisuje sporo pod opterećenjem; prekratak rok pravi nepoznate ishode. TODO(sandbox): izmeriti (PU-16). */
+const ROK_SLANJA_MS = 90_000;
+const ROK_CITANJA_MS = 30_000;
+
+/** Zaglavlje Retry-After: sekunde ili HTTP datum. */
+function retryAfterMs(o: HttpOdgovor, sad: Date): number | undefined {
+  const v = Object.entries(o.zaglavlja).find(([k]) => k.toLowerCase() === 'retry-after')?.[1];
+  if (v === undefined) return undefined;
+  const ms = /^\d+$/.test(v.trim()) ? Number(v) * 1000 : Date.parse(v) - sad.getTime();
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
+}
+
 function parsiraj(o: HttpOdgovor): unknown {
   try {
     return o.telo ? JSON.parse(o.telo) : {};
@@ -33,8 +45,12 @@ export class VpfrConnector implements PfrConnector {
     this.o = opcije;
   }
 
-  private async zahtev(metod: HttpZahtev['metod'], putanja: string, dodatna: Record<string, string>, telo?: unknown): Promise<HttpOdgovor> {
+  /** Sve pre mreže: ako ovde nešto pukne, zahtev sigurno nije poslat. */
+  private async sastavi(metod: HttpZahtev['metod'], putanja: string, dodatna: Record<string, string>, telo?: unknown): Promise<HttpZahtev> {
     const t = await this.o.tajne.procitaj(this.o.mesto.sertifikatRef);
+    if (t.organizationId !== undefined && this.o.mesto.organizationId !== undefined && t.organizationId !== this.o.mesto.organizationId) {
+      throw new Error('Tajna ne pripada organizaciji fiskalnog mesta.');
+    }
     const z: HttpZahtev = {
       metod,
       url: this.o.mesto.vpfrUrl.replace(/\/$/, '') + putanja,
@@ -46,11 +62,15 @@ export class VpfrConnector implements PfrConnector {
         ...dodatna,
       },
       tls: { pfx: t.pfx, lozinka: t.lozinka },
-      timeoutMs: this.o.timeoutMs ?? 15000,
+      timeoutMs: this.o.timeoutMs ?? (metod === 'POST' ? ROK_SLANJA_MS : ROK_CITANJA_MS),
     };
     if (telo !== undefined) z.telo = JSON.stringify(telo);
     this.o.log.info('pfr.poziv', { mesto: this.o.mesto.id, metod, putanja });
-    return this.o.http.posalji(z);
+    return z;
+  }
+
+  private async zahtev(metod: HttpZahtev['metod'], putanja: string, dodatna: Record<string, string>): Promise<HttpOdgovor> {
+    return this.o.http.posalji(await this.sastavi(metod, putanja, dodatna));
   }
 
   async status(): Promise<StatusPFR> {
@@ -70,9 +90,16 @@ export class VpfrConnector implements PfrConnector {
   }
 
   async createInvoice(racun: PripremljenRacun, requestId: string): Promise<IshodPoziva> {
+    let z: HttpZahtev;
+    try {
+      z = await this.sastavi('POST', PUTANJE.izdaj, { [ZAGLAVLJA.requestId]: requestId }, teloRacuna(racun));
+    } catch (e) {
+      this.o.log.warn('pfr.greska', { mesto: this.o.mesto.id, requestId, klasa: 'NIJE_POSLATO' });
+      return { klasa: 'NIJE_POSLATO', poruka: e instanceof Error ? e.message : 'zahtev nije sastavljen' };
+    }
     let o: HttpOdgovor;
     try {
-      o = await this.zahtev('POST', PUTANJE.izdaj, { [ZAGLAVLJA.requestId]: requestId }, teloRacuna(racun));
+      o = await this.o.http.posalji(z);
     } catch (e) {
       const klasa = klasifikujGresku(e);
       this.o.log.warn('pfr.greska', { mesto: this.o.mesto.id, requestId, klasa });
@@ -92,7 +119,8 @@ export class VpfrConnector implements PfrConnector {
     if (klasa === 'ODBIJEN') {
       return { klasa, poruka: `PFR je odbio račun (HTTP ${o.status}).`, httpStatus: o.status, greske: greskeValidacije(json) };
     }
-    return { klasa, poruka: `HTTP ${o.status}`, httpStatus: o.status };
+    const cekaj = klasa === 'PRIVREMENO' ? retryAfterMs(o, this.o.sad()) : undefined;
+    return { klasa, poruka: `HTTP ${o.status}`, httpStatus: o.status, ...(cekaj !== undefined ? { retryAfterMs: cekaj } : {}) };
   }
 
   async getInvoice(requestId: string): Promise<IshodProvere> {
@@ -111,8 +139,7 @@ export class VpfrConnector implements PfrConnector {
         return { klasa: 'NEJASNO', poruka: e instanceof Error ? e.message : 'neispravan odgovor' };
       }
     }
-    // 404 nije viđen na sandbox-u; zadržan kao ne postoji. Prazno telo ostaje NEJASNO (moguć prekid prenosa).
-    if (o.status === 404) return { klasa: 'NE_POSTOJI' };
+    // 404 je češće pogrešna ruta ili proxy nego „nema računa“; kao i prazno telo, ostaje NEJASNO.
     return { klasa: 'NEJASNO', poruka: `HTTP ${o.status}` };
   }
 }

@@ -55,10 +55,12 @@ export type StanjeObrade =
   | 'NOT_FISCALIZED'
   | 'OUTCOME_UNKNOWN'
   | 'RECONCILING'
-  | 'ZA_PREGLED';
+  | 'ZA_PREGLED'
+  /** Odustalo se: sigurno nije kod PU (nikad poslato ili GET kaže da ne postoji). */
+  | 'OTKAZAN';
 
 /** Status koji korisnik vidi (CN 2). Tekst daje e-most. */
-export type StatusRacuna = 'izdat' | 'u_obradi' | 'odbijen' | 'ishod_nepoznat' | 'za_pregled';
+export type StatusRacuna = 'izdat' | 'u_obradi' | 'odbijen' | 'ishod_nepoznat' | 'za_pregled' | 'otkazan';
 
 export function statusIzStanja(s: StanjeObrade): StatusRacuna {
   switch (s) {
@@ -71,6 +73,8 @@ export function statusIzStanja(s: StanjeObrade): StatusRacuna {
       return 'ishod_nepoznat';
     case 'ZA_PREGLED':
       return 'za_pregled';
+    case 'OTKAZAN':
+      return 'otkazan';
     case 'RECEIVED':
     case 'SUBMITTING':
     case 'NOT_FISCALIZED':
@@ -91,7 +95,10 @@ export type RazlogZaPregledKod =
   | 'odbijen'
   | 'neispravan_zahtev'
   | 'sertifikat_odbijen'
-  | 'pfr_nedostupan';
+  | 'pfr_nedostupan'
+  | 'duplikat_kod_pu'
+  | 'tudji_racun'
+  | 'ogranicenje_ponavljanja';
 
 export interface RazlogZaPregled {
   kod: RazlogZaPregledKod;

@@ -20,6 +20,7 @@ export interface OpcijeOkruzenja {
   magacin?: Magacin;
   minimax?: FiscalProvider;
   sertifikatVaziDo?: Date;
+  mirovanjeMs?: number;
 }
 
 export async function okruzenje(o: OpcijeOkruzenja = {}) {
@@ -55,6 +56,7 @@ export async function okruzenje(o: OpcijeOkruzenja = {}) {
     emost,
     ...(o.minimax ? { minimax: o.minimax } : {}),
     magacin: () => o.magacin ?? 'emost',
+    ...(o.mirovanjeMs !== undefined ? { mirovanjeMs: o.mirovanjeMs } : {}),
   });
   const pozivi = (): HttpZahtev[] => http.zahtevi.filter((z) => z.metod === 'POST');
   return { sat, http, log, skladiste, outbox, servis, pod, pozivi, emost };
@@ -64,6 +66,8 @@ export async function okruzenje(o: OpcijeOkruzenja = {}) {
 export function pfrPotpisuje(o: Awaited<ReturnType<typeof okruzenje>>) {
   let n = 1042;
   o.http.uvek((z) => {
+    // Provera pre ponavljanja: nepoznat RequestId → 200 `null` (kao sandbox).
+    if (z.metod === 'GET' && z.url.includes('/invoices/')) return json(200, 'null');
     if (z.metod !== 'POST') return json(200, ODGOVOR_STATUS);
     n++;
     const telo = JSON.parse(z.telo ?? '{}') as { items?: { totalAmount: number }[] };

@@ -2,14 +2,32 @@ import type { Kolicina } from './kolicina.js';
 import type { Para } from './novac.js';
 import type { Kanal, RazlogZaPregled, StanjeObrade, Stampa, Transakcija, VrstaRacuna } from './tipovi.js';
 import type { PripremljenRacun, Referenca } from '../racun/sastavljanje.js';
-import type { RezultatPFR } from '../pfr/pfr-connector.js';
+import type { KlasaIshoda, RezultatPFR } from '../pfr/pfr-connector.js';
 import type { ZahtevZaRacun } from './zahtev.js';
+
+/** Jedno slanje PFR-u. Upisuje se pre POST-a, a `kraj` i `klasa` po završetku. */
+export interface PokusajSlanja {
+  broj: number;
+  /** RequestId je različit za svaki pokušaj; provera kod PU prolazi kroz sve. */
+  requestId: string;
+  pocetak: Date;
+  /** Najduže trajanje poziva; služi kad `kraj` nije upisan (pad procesa). */
+  rokMs: number;
+  kraj?: Date;
+  klasa?: KlasaIshoda;
+  /** PFR je odbio sertifikat odgovorom: pre novog ključa za istu prodaju ide GET. */
+  proveriPreNovog?: boolean;
+}
 
 /** Zapis jednog fiskalnog dokumenta (oblik `fiskal.racuni`, PR 2b). Nepromenljiv posle PFR broja. */
 export interface ZapisRacuna {
+  /** Dodeljuje server (nasumične cifre, najviše 32); ne zavisi od klijentovog ključa. */
   id: string;
+  /** Tenant (ADR (e)). Obavezan u servisu nad više organizacija. */
+  organizationId?: string;
   kljuc: string;
   hesTela: string;
+  /** RequestId poslednjeg pokušaja. */
   requestId: string;
   provajder: 'emost' | 'minimax';
   fiskalnoMestoId?: string;
@@ -27,6 +45,13 @@ export interface ZapisRacuna {
   razlozi: RazlogZaPregled[];
   pokusaji: number;
   sledeciPokusaj?: Date;
+  pokusajiSlanja?: PokusajSlanja[];
+  /** Prvi odgovor „ne postoji“ posle poslednjeg slanja; drugi, posle mirovanja, dozvoljava ponavljanje. */
+  nePostojiOd?: Date;
+  /** Deo porudžbine, kad ona legitimno ima više računa. */
+  deo?: string;
+  /** Razlozi zbog kojih se dokument ne šalje (čuva se za oporavak posle pada). */
+  zaustavi?: RazlogZaPregled[];
   /** Račun kako je poslat PFR-u (za ponovno slanje istim RequestId-em i za refundacije). */
   pripremljen?: PripremljenRacun;
   /** Zahtev iz kog je račun nastao (za ponovno slanje i Minimax). */

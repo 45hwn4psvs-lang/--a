@@ -6,6 +6,7 @@ export type VrstaDogadjaja = 'racun.fiskalizovan' | 'refundacija.izvrsena' | 'st
 /** Događaj za ostatak e-mosta (zalihe, pošta, Shopify). Ključ = PFR broj (ili zapis) + vrsta. */
 export interface Dogadjaj {
   kljuc: string;
+  organizationId?: string;
   vrsta: VrstaDogadjaja;
   zapisId: string;
   porudzbina: string;
@@ -16,5 +17,6 @@ export interface Dogadjaj {
 }
 
 export interface Outbox {
+  /** Mora biti idempotentan po `kljuc` (trajno): oporavak objavljuje isti događaj ponovo. */
   objavi(d: Dogadjaj): Promise<void>;
 }

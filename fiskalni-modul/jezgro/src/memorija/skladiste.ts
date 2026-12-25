@@ -43,7 +43,15 @@ export class MemorijskoSkladiste implements Skladiste {
 
   async poKljucu(kljuc: string): Promise<ZapisRacuna | undefined> {
     const r = this.kljucevi.get(kljuc);
-    return r ? this.procitaj(r.zapisId) : undefined;
+    const z = r && (await this.procitaj(r.zapisId));
+    if (z) return z;
+    for (const x of this.zapisi.values()) if (x.kljuc === kljuc) return kopija(x);
+    return undefined;
+  }
+
+  async nedovrseni(): Promise<ZapisRacuna[]> {
+    const dovrseni = new Set(this.dnevnik.filter((t) => t.dogadjaj === 'dovrsen').map((t) => t.zapisId));
+    return [...this.zapisi.values()].filter((z) => z.stanje === 'FISCALIZED' && !dovrseni.has(z.id)).map(kopija);
   }
 
   async poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined> {

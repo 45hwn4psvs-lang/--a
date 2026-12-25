@@ -47,11 +47,14 @@ describe('Minimax kao provajder', () => {
     mm.dodaj(() => ({ klasa: 'ISHOD_NEPOZNAT', poruka: 'timeout' }));
     const z = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'w1', kanal: 'sajt' }));
     expect(z.stanje).toBe('RECONCILING');
+    o.sat.pomeri(120_000);
+    expect((await o.servis.proveriKodPU('w1')).stanje).toBe('RECONCILING');
+    o.sat.pomeri(120_000);
     const p = await o.servis.proveriKodPU('w1');
     expect(p.stanje).toBe('NOT_FISCALIZED');
     await o.servis.obradiNaCekanju();
     expect((await o.servis.zapis('w1'))?.stanje).toBe('FISCALIZED');
-    expect(mm.pozivi.map((x) => x.requestId)).toEqual([z.requestId, z.requestId]);
+    expect(mm.pozivi.map((x) => x.requestId)).toEqual([z.requestId, expect.not.stringMatching(z.requestId)]);
   });
 
   it('neslaganje zbira se ne šalje Minimax-u', async () => {
@@ -83,7 +86,7 @@ describe('lista i pretraga', () => {
     await o.servis.refundiraj(p1!.rezultat!.pfrBroj, { kljuc: 'r1', kupac: { buyerId: '20:AB12345' }, stavke: [{ stavka: 1, kolicina: JEDAN_KOMAD }] });
     await o.servis.kopija(p1!.rezultat!.pfrBroj, { kljuc: 'kop1' });
     o.http.dodaj(() => json(422, { message: 'x' }));
-    await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'p2', kanal: 'pos', kasir: 'Đorđe Šećerović' }));
+    await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'p2', kanal: 'pos', kasir: 'Đorđe Šećerović', deo: '2' }));
     return o;
   }
 
@@ -131,10 +134,10 @@ describe('stanje fiskalizacije (kartica)', () => {
   it('sertifikat ističe, čekaju izdavanje, za pregled, ishod nepoznat', async () => {
     const m = emostMesto({ okruzenje: 'produkcija', sertifikatVaziDo: new Date('2026-12-30T00:00:00Z') });
     const o = await okruzenje({ mesta: [m, MM] });
-    o.http.dodaj(() => json(503, {}));
+    o.http.dodaj(() => json(429, {}));
     await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'a' }));
     o.pod.pravila = [SVE_OSTALO];
-    await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'b' }));
+    await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'b', deo: '2' }));
     const s = await o.servis.stanjeFiskalizacije();
     expect(s).toMatchObject({ cekaIzdavanje: 1, zaPregled: 1, ishodNepoznat: 0 });
     expect(s.mesta.find((x) => x.id === m.id)).toMatchObject({ okruzenje: 'produkcija', potpis: 'v-pfr', sertifikatIsticeZaDana: 17, zakljucano: false });

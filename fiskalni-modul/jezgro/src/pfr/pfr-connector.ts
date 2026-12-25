@@ -19,6 +19,9 @@ export interface RezultatPFR {
   verificationUrl: string;
   journal: string;
   signedBy?: string;
+  requestedBy?: string;
+  /** `invoiceCounterExtension`: vrsta + transakcija (npr. „ПП“, „ОП“). */
+  ekstenzija?: string;
   totalCounter?: number;
   transactionTypeCounter?: number;
   poruke?: string;
@@ -28,7 +31,7 @@ export type KlasaIshoda = 'IZDAT' | 'ODBIJEN' | 'SERTIFIKAT' | 'NIJE_POSLATO' | 
 
 export type IshodPoziva =
   | { klasa: 'IZDAT'; rezultat: RezultatPFR }
-  | { klasa: Exclude<KlasaIshoda, 'IZDAT'>; poruka: string; httpStatus?: number; greske?: { polje: string; kod: string }[] };
+  | { klasa: Exclude<KlasaIshoda, 'IZDAT'>; poruka: string; httpStatus?: number; retryAfterMs?: number; greske?: { polje: string; kod: string }[] };
 
 export type IshodProvere =
   | { klasa: 'NADJEN'; rezultat: RezultatPFR }

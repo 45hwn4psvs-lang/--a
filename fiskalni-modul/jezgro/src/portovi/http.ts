@@ -17,6 +17,8 @@ export interface HttpOdgovor {
 /**
  * Greška transporta. `faza` je ključna za idempotentnost:
  * pre_slanja = zahtev sigurno nije stigao do PFR-a; posle_slanja = možda jeste.
+ * Obaveza adaptera: `pre_slanja` SAMO ako TLS handshake nije završen (nijedan bajt zahteva nije poslat).
+ * Sve ostalo, i svaka nedoumica, je `posle_slanja`.
  */
 export class HttpGreska extends Error {
   readonly faza: 'pre_slanja' | 'posle_slanja';

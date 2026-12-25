@@ -133,7 +133,7 @@ describe('avansni lanac', () => {
 
   it('konačni pao → ponovni poziv ne pravi drugu refundaciju; konačni se završava', async () => {
     const { o } = await saAvansom();
-    naDrugomPozivu(o, () => json(503, {}));
+    naDrugomPozivu(o, () => json(429, {}));
     const [r, k] = await o.servis.zatvoriAvans(ORD, { zahtev: konacni('z1', [0, 1], '30200'), poslednji: true });
     expect(r?.stanje).toBe('FISCALIZED');
     expect(k?.stanje).toBe('NOT_FISCALIZED');
@@ -146,7 +146,7 @@ describe('avansni lanac', () => {
     expect(ponovo.map((z) => z.id)).toEqual([r?.id, k?.id]);
     expect(o.pozivi()).toHaveLength(posts);
 
-    o.sat.pomeri(60_000);
+    o.sat.pomeri(120_000);
     await o.servis.obradiNaCekanju();
     av = await o.servis.avans(ORD);
     expect(av?.presek.stanje).toBe('zatvoren');

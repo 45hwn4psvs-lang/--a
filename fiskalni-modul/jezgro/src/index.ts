@@ -6,7 +6,7 @@ export { jeZakljucano } from './domen/fiskalno-mesto.js';
 export type { Pravilo } from './domen/pravilo.js';
 export { ZA_PREGLED, jeSveOstalo } from './domen/pravilo.js';
 export type { ZahtevZaRacun, StavkaZahteva, PlacanjeZahteva, Kupac } from './domen/zahtev.js';
-export type { ZapisRacuna, ZapisToka } from './domen/zapis.js';
+export type { ZapisRacuna, ZapisToka, PokusajSlanja } from './domen/zapis.js';
 export type { AvansniLanac, DokumentLanca, StanjeLanca, UvozAvansa } from './domen/avans.js';
 export type {
   VrstaRacuna,
@@ -50,6 +50,7 @@ export {
   type ZatvaranjeAvansa,
   type PovracajAvansa,
   type IshodObrade,
+  type IshodOporavka,
   type StanjeFiskalizacije,
   type StanjeMesta,
   type Upozorenje,

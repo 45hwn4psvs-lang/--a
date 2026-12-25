@@ -69,7 +69,7 @@ describe('VpfrConnector', () => {
 
   it.each([
     [400, 'ODBIJEN'], [422, 'ODBIJEN'], [401, 'SERTIFIKAT'], [403, 'SERTIFIKAT'],
-    [409, 'PRIVREMENO'], [429, 'PRIVREMENO'], [503, 'PRIVREMENO'], [500, 'ISHOD_NEPOZNAT'], [502, 'ISHOD_NEPOZNAT'],
+    [409, 'ISHOD_NEPOZNAT'], [429, 'PRIVREMENO'], [503, 'ISHOD_NEPOZNAT'], [500, 'ISHOD_NEPOZNAT'], [502, 'ISHOD_NEPOZNAT'],
   ])('HTTP %i → %s', async (status, klasa) => {
     const { http, c } = okruzenje();
     http.dodaj(() => json(status, { modelState: [{ property: 'items', errors: ['2805'] }] }));
@@ -84,6 +84,7 @@ describe('VpfrConnector', () => {
       [new HttpGreska('posle_slanja', 'timeout', 'timeout'), 'ISHOD_NEPOZNAT'],
       [new HttpGreska('posle_slanja', 'mreza', 'reset'), 'ISHOD_NEPOZNAT'],
       [new HttpGreska('pre_slanja', 'tls', 'certificate expired'), 'SERTIFIKAT'],
+      [new HttpGreska('posle_slanja', 'tls', 'bad record mac'), 'ISHOD_NEPOZNAT'],
     ];
     for (const [g, klasa] of slucajevi) {
       const { http, c } = okruzenje();
@@ -104,7 +105,7 @@ describe('VpfrConnector', () => {
     const { http, c } = okruzenje();
     http.dodaj(() => json(200, odgovorIzdat()), () => json(404, {}), () => json(500, {}), () => new HttpGreska('posle_slanja', 'timeout', 't'));
     expect((await c.getInvoice('1')).klasa).toBe('NADJEN');
-    expect((await c.getInvoice('1')).klasa).toBe('NE_POSTOJI');
+    expect((await c.getInvoice('1')).klasa).toBe('NEJASNO'); // 404: pogrešna ruta ili proxy
     expect((await c.getInvoice('1')).klasa).toBe('NEJASNO');
     expect((await c.getInvoice('1')).klasa).toBe('NEJASNO');
   });

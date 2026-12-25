@@ -2,17 +2,20 @@ import { FiskalnaGreska } from '../domen/greske.js';
 import type { RazlogZaPregled, StanjeObrade } from '../domen/tipovi.js';
 import type { ZapisRacuna, ZapisToka } from '../domen/zapis.js';
 
-/** Dozvoljeni prelazi (PR 4). FISCALIZED i REJECTED su krajnja stanja. */
+/** Dozvoljeni prelazi (PR 4). FISCALIZED i REJECTED su krajnja stanja; OTKAZAN skoro. */
 const PRELAZI: Record<StanjeObrade, readonly StanjeObrade[]> = {
-  RECEIVED: ['SUBMITTING', 'ZA_PREGLED'],
+  RECEIVED: ['SUBMITTING', 'ZA_PREGLED', 'OTKAZAN'],
   SUBMITTING: ['FISCALIZED', 'REJECTED', 'NOT_FISCALIZED', 'OUTCOME_UNKNOWN'],
-  NOT_FISCALIZED: ['SUBMITTING'],
+  // Pre ponovnog slanja ide GET; nađen račun ide kroz RECONCILING.
+  NOT_FISCALIZED: ['SUBMITTING', 'RECONCILING', 'OTKAZAN'],
   OUTCOME_UNKNOWN: ['RECONCILING'],
-  RECONCILING: ['FISCALIZED', 'NOT_FISCALIZED'],
+  RECONCILING: ['FISCALIZED', 'NOT_FISCALIZED', 'OTKAZAN'],
   // Zaustavljeno pre PFR-a: posle ispravke podešavanja isti ključ sme ponovo kroz pripremu.
-  ZA_PREGLED: ['RECEIVED'],
+  ZA_PREGLED: ['RECEIVED', 'OTKAZAN'],
   FISCALIZED: [],
   REJECTED: [],
+  // Samo ako odgovor na slanje stigne posle otkazivanja: račun postoji i mora u žurnal.
+  OTKAZAN: ['FISCALIZED'],
 };
 
 export function dozvoljenPrelaz(iz: StanjeObrade, u: StanjeObrade): boolean {
