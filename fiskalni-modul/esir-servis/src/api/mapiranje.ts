@@ -79,6 +79,7 @@ export function zahtevJezgra(b: ProdajaApi, kljuc: string, mestoId: string, vrem
   if (b.discount && dinari(b.discount) > 0) z.popust = parseDinari(b.discount);
   if (b.buyer) z.kupac = { buyerId: b.buyer.id, ...(b.buyer.cost_center_id ? { buyerCostCenterId: b.buyer.cost_center_id } : {}) };
   if (b.note) z.napomena = b.note;
+  if (b.deo) z.deo = b.deo;
   return z;
 }
 
@@ -111,6 +112,8 @@ export function statusIzStanja(s: StanjeObrade): RacunApi['status'] {
       return 'outcome_unknown';
     case 'ZA_PREGLED':
       return 'needs_review';
+    case 'OTKAZAN':
+      return 'otkazan';
     case 'RECEIVED':
     case 'SUBMITTING':
     case 'NOT_FISCALIZED':
@@ -130,6 +133,7 @@ export function spoljnoStanje(s: StanjeObrade): RacunApi['state'] {
     case 'FISCALIZED':
       return 'fiscalized';
     case 'REJECTED':
+    case 'OTKAZAN':
       return 'failed';
     case 'OUTCOME_UNKNOWN':
     case 'RECONCILING':

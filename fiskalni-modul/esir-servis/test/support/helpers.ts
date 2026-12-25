@@ -136,6 +136,7 @@ export async function pokreniWorker(o: OpcijeApi & Pick<ZameneWorkera, 'sink'>):
       ...(o.sat ? { sat: o.sat } : {}),
       ...(o.sink ? { sink: o.sink } : {}),
       log: tihiLog,
+      pocetniObilazak: false,
     }),
     { logger: false },
   );

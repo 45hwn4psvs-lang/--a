@@ -31,6 +31,7 @@ const TABELE = [
   'outbox',
   'advance_chains',
   'tax_rate_snapshots',
+  'receipt_finalization',
 ] as const;
 
 let db: Db;

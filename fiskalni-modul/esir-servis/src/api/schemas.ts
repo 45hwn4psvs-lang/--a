@@ -37,6 +37,12 @@ const prodaja = z.strictObject({
   type: z.enum(TIPOVI_PRODAJE),
   sales_point_id: z.uuid(),
   order_ref: z.string().min(1).max(100).optional().describe('Vaša oznaka porudžbine; podrazumevano Idempotency-Key.'),
+  deo: z
+    .string()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Deo porudžbine. Obavezan za svaki sledeći račun iste vrste za isti order_ref (paket, rata); bez njega se vraća postojeći račun.'),
   channel: z.enum(['web', 'pos', 'b2b', 'manual']).default('manual'),
   location: z.string().min(1).max(100).optional(),
   cashier: z.string().min(1).max(100),
@@ -84,7 +90,7 @@ export const racunSema = z.object({
   type: z.enum(['normal', 'training', 'proforma', 'advance', 'copy', 'refund']),
   fiscal_type: z.enum(['Normal', 'Training', 'Proforma', 'Advance', 'Copy']).describe('invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training.'),
   transaction: z.enum(['sale', 'refund']),
-  status: z.enum(['issued', 'processing', 'outcome_unknown', 'rejected', 'needs_review']),
+  status: z.enum(['issued', 'processing', 'outcome_unknown', 'rejected', 'needs_review', 'otkazan']),
   state: z.enum(['created', 'sent', 'fiscalized', 'failed', 'unknown']).describe('Spoljno stanje (ADR 0001 (d)).'),
   environment: z.enum(['sandbox', 'production']),
   sales_point_id: z.string(),

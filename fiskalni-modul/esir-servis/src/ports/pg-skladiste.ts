@@ -35,6 +35,8 @@ const vremeZapisa = (z: ZapisRacuna): number => (z.rezultat?.sdcDateTime ?? z.kr
  * - `rezervisiKljuc`: atomično preko jedinstvenog ključa (organizacija, scope 'core', ključ).
  * - `sacuvaj`: prva verzija je INSERT, svaka sledeća UPDATE ... WHERE version = prethodna (inače KONFLIKT_VERZIJE).
  *   Izdat račun (sa PFR brojem) baza ne dozvoljava da se menja: okidač ES001 postaje NEPROMENLJIV_ZAPIS.
+ * - Nova refundacija (i avansna) se upisuje pod advisory lock-om po (organizacija, original ili lanac), uz proveru
+ *   ostalih refundacija u istoj transakciji. Lock traje samo koliko upis, nikad preko PFR poziva.
  */
 export class PgSkladiste implements Skladiste {
   constructor(
@@ -72,6 +74,7 @@ export class PgSkladiste implements Skladiste {
     try {
       await this.u(async (tx) => {
         if (z.verzija === 1) {
+          if (z.stanje === 'RECEIVED' && z.transakcija === 'Refund' && z.vrsta !== 'Copy') await this.proveriRefundaciju(tx, z);
           await tx.query(
             `INSERT INTO receipts (id, organization_id, idem_key, request_id, state, invoice_type, transaction_type, store, channel,
                location, order_ref, cashier, provider, signing, fiscal_place_id, pfr_number, total_para, original_id, chain_id,
@@ -89,12 +92,13 @@ export class PgSkladiste implements Skladiste {
         const r = await tx.query(
           `UPDATE receipts SET state = $3, invoice_type = $4, transaction_type = $5, signing = $6, fiscal_place_id = $7,
              pfr_number = $8, total_para = $9, original_id = $10, chain_id = $11, attempts = $12, next_attempt_at = $13,
-             issued_at = $14, version = $15, payload = $16::jsonb, updated_at = $17
+             issued_at = $14, version = $15, payload = $16::jsonb, updated_at = $17, request_id = $18
            WHERE id = $1 AND version = $2`,
           [
             z.id, z.verzija - 1, z.stanje, z.vrsta, z.transakcija, z.potpis ?? null, z.fiskalnoMestoId ?? null,
             rezultat?.pfrBroj ?? null, rezultat?.ukupno ?? z.ukupno ?? null, z.originalId ?? null, z.lanacId ?? null,
             z.pokusaji, z.sledeciPokusaj ?? null, rezultat?.sdcDateTime ?? null, z.verzija, payload, z.azuriran,
+            z.requestId,
           ],
         );
         if (r.rowCount !== 1) {
@@ -110,6 +114,48 @@ export class PgSkladiste implements Skladiste {
         throw new FiskalnaGreska('KONFLIKT_VERZIJE', `Zapis ${z.id} već postoji.`);
       }
       throw e;
+    }
+  }
+
+  /** Zaključava (organizacija, predmet) do kraja transakcije. */
+  private async zakljucaj(tx: Tx, predmet: string): Promise<void> {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${this.organizationId}:${predmet}`]);
+  }
+
+  /**
+   * Poslednja provera pre upisa nove refundacije, nezavisna od brava u memoriji procesa: nema druge nerazrešene
+   * refundacije istog originala (ili povraćaja istog lanca), a zbir količina ne prelazi original.
+   */
+  private async proveriRefundaciju(tx: Tx, z: ZapisRacuna): Promise<void> {
+    const odLanca = z.ulogaULancu === 'zatvaranje' || z.ulogaULancu === 'povracaj';
+    const predmet = z.originalId ?? (odLanca ? z.lanacId : undefined);
+    if (predmet === undefined) return;
+    await this.zakljucaj(tx, z.originalId !== undefined ? `original:${predmet}` : `lanac:${predmet}`);
+
+    // Isti id se preskače: dupli upis istog zapisa pada na jedinstvenom ključu (KONFLIKT_VERZIJE).
+    const filter =
+      z.originalId !== undefined
+        ? `original_id = $1 AND transaction_type = 'Refund' AND invoice_type <> 'Copy'`
+        : `chain_id = $1 AND payload->>'ulogaULancu' IN ('zatvaranje', 'povracaj')`;
+    const r = await tx.query<{ payload: unknown }>(
+      `SELECT payload FROM receipts WHERE ${filter} AND state NOT IN ('REJECTED', 'OTKAZAN') AND id <> $2`,
+      [predmet, z.id],
+    );
+    const ostale = r.rows.map((x) => dekodiraj<ZapisRacuna>(x.payload));
+    const nerazresena = ostale.find((x) => x.stanje !== 'FISCALIZED' && !(x.stanje === 'ZA_PREGLED' && x.pokusaji === 0));
+    if (nerazresena) {
+      throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Prethodna refundacija nije završena.', { zapisId: nerazresena.id, stanje: nerazresena.stanje });
+    }
+    if (z.originalId === undefined) return;
+
+    const o = await tx.query<{ payload: unknown }>('SELECT payload FROM receipts WHERE id = $1', [z.originalId]);
+    const original = o.rows[0] ? dekodiraj<ZapisRacuna>(o.rows[0].payload).pripremljen : undefined;
+    const zbir = new Map<number, number>();
+    for (const x of [...ostale, z]) for (const s of x.refundiraneStavke ?? []) zbir.set(s.stavka, (zbir.get(s.stavka) ?? 0) + s.kolicina);
+    for (const [stavka, kolicina] of zbir) {
+      if (kolicina > (original?.stavke[stavka]?.kolicina ?? 0)) {
+        throw new FiskalnaGreska('KOLICINA_PREKO_ORIGINALA', 'Traženo je više nego što je ostalo za refundaciju.', { stavka });
+      }
     }
   }
 
@@ -136,6 +182,23 @@ export class PgSkladiste implements Skladiste {
 
   async poKljucu(kljuc: string): Promise<ZapisRacuna | undefined> {
     return (await this.citaj('SELECT payload FROM receipts WHERE idem_key = $1', [kljuc]))[0];
+  }
+
+  /** Zapis po RequestId-u bilo kog pokušaja slanja. */
+  async poRequestId(requestId: string): Promise<ZapisRacuna | undefined> {
+    return (
+      await this.citaj('SELECT payload FROM receipts WHERE request_id = $1 OR attempt_request_ids @> to_jsonb($1::text)', [requestId])
+    )[0];
+  }
+
+  /** FISCALIZED zapisi bez stavke `dovrsen` (tabelu održavaju okidači iz migracije 0006). */
+  nedovrseni(): Promise<ZapisRacuna[]> {
+    return this.citaj(
+      `SELECT r.payload FROM receipt_finalization f
+         JOIN receipts r ON r.organization_id = f.organization_id AND r.id = f.receipt_id
+        WHERE f.finished_at IS NULL ORDER BY r.updated_at, r.id`,
+      [],
+    );
   }
 
   async poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined> {
@@ -224,14 +287,22 @@ export class PgSkladiste implements Skladiste {
     return (await this.lanci('SELECT payload FROM advance_chains WHERE order_ref = $1', [porudzbina]))[0];
   }
 
+  /** Pod lock-om po lancu: dokument koji je drugi proces u međuvremenu dodao se ne gubi (dokumenti se samo dodaju). */
   async sacuvajLanac(l: AvansniLanac): Promise<void> {
-    await this.u((tx) =>
-      tx.query(
+    await this.u(async (tx) => {
+      await this.zakljucaj(tx, `lanac:${l.id}`);
+      const r = await tx.query<{ payload: unknown }>('SELECT payload FROM advance_chains WHERE id = $1', [l.id]);
+      const stari = r.rows[0] ? dekodiraj<AvansniLanac>(r.rows[0].payload).dokumenti : [];
+      const kljuc = (d: AvansniLanac['dokumenti'][number]): string => d.zapisId ?? d.pfrBroj;
+      const novi = new Set(l.dokumenti.map(kljuc));
+      const izostali = stari.filter((d) => !novi.has(kljuc(d)));
+      const lanac = izostali.length ? { ...l, dokumenti: [...l.dokumenti, ...izostali].sort((a, b) => a.vreme.getTime() - b.vreme.getTime()) } : l;
+      await tx.query(
         `INSERT INTO advance_chains (organization_id, id, order_ref, payload) VALUES ($1, $2, $3, $4::jsonb)
          ON CONFLICT (organization_id, id) DO UPDATE SET order_ref = EXCLUDED.order_ref, payload = EXCLUDED.payload, updated_at = now()`,
-        [this.organizationId, l.id, l.porudzbina, JSON.stringify(kodiraj(l))],
-      ),
-    );
+        [this.organizationId, l.id, l.porudzbina, JSON.stringify(kodiraj(lanac))],
+      );
+    });
   }
 
   async obrisiLanac(id: string): Promise<void> {

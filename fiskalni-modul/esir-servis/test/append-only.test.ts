@@ -23,7 +23,7 @@ beforeAll(async () => {
   t = await napraviTenanta(db, 'append');
   kljuc = new Klijent(api.url, t.testKljuc);
   izdat = (await kljuc.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc())).telo;
-  pfr.ponasanje = 'nedostupan';
+  pfr.ponasanje = 'preopterecen';
   naCekanju = (await kljuc.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc())).telo;
   pfr.ponasanje = 'ok';
   izdatId = await interniId(t.org, izdat.id);
@@ -75,7 +75,9 @@ describe('žurnal računa je append-only', () => {
   it('neizdat račun sme da menja stanje (mašina stanja), ali ne identitet', async () => {
     expect(await sqlstate(APP_URL(), t.org, `UPDATE receipts SET attempts = attempts WHERE id = $1`, [cekaId])).toBe('OK');
     expect(await sqlstate(APP_URL(), t.org, `UPDATE receipts SET idem_key = 'drugi' WHERE id = $1`, [cekaId])).toBe('ES002');
-    expect(await sqlstate(APP_URL(), t.org, `UPDATE receipts SET request_id = '1' WHERE id = $1`, [cekaId])).toBe('ES002');
+    // request_id je RequestId poslednjeg pokušaja (0006), a zapis ne sme da pređe u drugu organizaciju
+    expect(await sqlstate(APP_URL(), t.org, `UPDATE receipts SET request_id = '1' WHERE id = $1`, [cekaId])).toBe('OK');
+    expect(await sqlstate(APP_URL(), t.org, `UPDATE receipts SET payload = jsonb_set(payload, '{organizationId}', '"x"') WHERE id = $1`, [cekaId])).toBe('23514');
     expect(await sqlstate(APP_URL(), t.org, `UPDATE receipts SET created_at = now() WHERE id = $1`, [cekaId])).toBe('ES002');
     expect(await sqlstate(APP_URL(), t.org, `UPDATE receipts SET id = '999' WHERE id = $1`, [cekaId])).toBe('ES002');
   });
@@ -87,7 +89,8 @@ describe('žurnal računa je append-only', () => {
     expect(await sqlstate(OWNER_URL(), t.org, `DELETE FROM receipt_events WHERE receipt_id = $1`, [izdatId])).toBe('ES003');
     const tok = await new PgSkladiste(db, t.org).tok(izdatId);
     expect(tok.map((x) => x.uStanje).filter(Boolean)).toEqual(['RECEIVED', 'SUBMITTING', 'FISCALIZED'].filter((s) => tok.some((x) => x.uStanje === s)));
-    expect(tok.at(-1)?.uStanje).toBe('FISCALIZED');
+    expect(tok.filter((x) => x.uStanje).at(-1)?.uStanje).toBe('FISCALIZED');
+    expect(tok.at(-1)?.dogadjaj).toBe('dovrsen');
   });
 
   it('port jezgra: pokušaj izmene izdatog zapisa je NEPROMENLJIV_ZAPIS', async () => {

@@ -16,6 +16,15 @@ import { ZodPipe } from './zod-pipe.js';
 
 const IDEM_KLJUC = /^[\x21-\x7E]{1,255}$/;
 
+function zahtevajIdemKljuc(kljuc: string | undefined): asserts kljuc is string {
+  if (kljuc === undefined || kljuc === '') {
+    throw new ApiProblem(400, 'idempotency_key_required', 'Zaglavlje Idempotency-Key je obavezno na svakom POST zahtevu.');
+  }
+  if (!IDEM_KLJUC.test(kljuc)) {
+    throw new ApiProblem(400, 'idempotency_key_invalid', 'Idempotency-Key mora imati 1–255 vidljivih ASCII znakova.');
+  }
+}
+
 @ApiTags('receipts')
 @ApiBearerAuth('bearer')
 @UseGuards(ApiKeyGuard)
@@ -45,12 +54,7 @@ export class ReceiptsController {
     @Body(new ZodPipe(zahtevZaRacunSema)) telo: ZahtevZaRacunApi,
     @Res({ passthrough: true }) res: Response,
   ): Promise<unknown> {
-    if (kljuc === undefined || kljuc === '') {
-      throw new ApiProblem(400, 'idempotency_key_required', 'Zaglavlje Idempotency-Key je obavezno na svakom POST zahtevu.');
-    }
-    if (!IDEM_KLJUC.test(kljuc)) {
-      throw new ApiProblem(400, 'idempotency_key_invalid', 'Idempotency-Key mora imati 1–255 vidljivih ASCII znakova.');
-    }
+    zahtevajIdemKljuc(kljuc);
     const { racun, ponovljen } = await this.racuni.kreiraj(auth, kljuc, telo);
     if (ponovljen) res.setHeader('Idempotent-Replayed', 'true');
     switch (racun.status) {
@@ -65,7 +69,26 @@ export class ReceiptsController {
         throw new ApiProblem(422, 'receipt_rejected', 'PFR je odbio račun.', { receipt: racun });
       case 'needs_review':
         throw new ApiProblem(422, 'receipt_needs_review', 'Račun nije poslat PFR-u i čeka pregled.', { receipt: racun });
+      case 'otkazan':
+        throw new ApiProblem(422, 'receipt_cancelled', 'Račun je otkazan i nije izdat.', { receipt: racun });
     }
+  }
+
+  @Post(':id/cancel')
+  @ApiOperation({
+    summary: 'Otkazuje račun koji nije izdat',
+    description:
+      'Dozvoljeno samo ako račun nikad nije poslat PFR-u ili provera kod PU posle perioda mirovanja kaže da ne postoji. ' +
+      'Posle otkazivanja ista prodaja sme pod novim Idempotency-Key. Ponovljen poziv vraća isti otkazan račun.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifikator računa.' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Jedinstven ključ zahteva (1–255 vidljivih ASCII znakova).', schema: { type: 'string', minLength: 1, maxLength: 255 } })
+  @ApiOkResponse({ description: 'Račun je otkazan.', schema: jsonSema(racunSaKopijomSema) })
+  @ApiGreske(400, 401, 404, 409, 500)
+  @HttpCode(200)
+  async otkazi(@Auth() auth: Autentifikacija, @Headers('idempotency-key') kljuc: string | undefined, @Param('id') id: string): Promise<unknown> {
+    zahtevajIdemKljuc(kljuc);
+    return this.racuni.otkazi(auth, id);
   }
 
   @Get(':id')

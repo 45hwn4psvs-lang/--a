@@ -299,7 +299,7 @@ describe('OpenAPI', () => {
     }>('/v1/openapi.json');
     expect(r.status).toBe(200);
     expect(r.telo.openapi).toBe('3.1.0');
-    expect(Object.keys(r.telo.paths).sort()).toEqual(['/health', '/v1/receipts', '/v1/receipts/{id}', '/v1/status']);
+    expect(Object.keys(r.telo.paths).sort()).toEqual(['/health', '/v1/receipts', '/v1/receipts/{id}', '/v1/receipts/{id}/cancel', '/v1/status']);
     const post = r.telo.paths['/v1/receipts']?.post;
     expect(post?.parameters?.find((p) => p.name === 'Idempotency-Key')?.required).toBe(true);
     expect(post?.requestBody).toBeTruthy();

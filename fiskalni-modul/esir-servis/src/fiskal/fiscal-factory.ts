@@ -87,6 +87,9 @@ interface RedMesta {
 
 const EPOHA = new Date(0);
 
+/** Najduže trajanje jednog slanja: čuvar pre POST-a može da pozove `status`, svaki sa rokom konektora, plus rezerva. */
+export const rokSlanjaMs = (pfrTimeoutMs: number): number => 2 * pfrTimeoutMs + 10_000;
+
 /** Jezgro, povezano sa bazom i PFR-om, za jednu organizaciju. Pravi se po zahtevu (ili po obilasku workera). */
 export class OrgFiscal {
   readonly skladiste: PgSkladiste;
@@ -130,6 +133,10 @@ export class OrgFiscal {
             }),
     });
     this.service = new FiscalService({
+      organizationId,
+      // Isti period kao workerov razmak provera (ADR (d)).
+      mirovanjeMs: cfg.reconcileQuietMs,
+      rokSlanjaMs: rokSlanjaMs(cfg.pfrTimeoutMs),
       skladiste: this.skladiste,
       outbox: this.outbox,
       sat,
@@ -162,6 +169,7 @@ export class OrgFiscal {
     const mesta = r.rows.map((x): ProdajnoMesto => {
       const mesto: EmostMesto = {
         id: x.id,
+        organizationId: this.organizationId,
         naziv: x.name,
         firma: { pib: x.pib, naziv: x.taxpayer_name },
         sistem: 'emost',

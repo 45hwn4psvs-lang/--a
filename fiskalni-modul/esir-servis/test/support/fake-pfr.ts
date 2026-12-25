@@ -23,8 +23,11 @@ interface Racun {
   telo: Record<string, unknown>;
 }
 
-/** `nedostupan`: sve vraća 503; `post_nedostupan`: samo slanje računa (status i provera rade). */
-export type Ponasanje = 'ok' | 'nedostupan' | 'post_nedostupan' | 'istek_pre_slanja' | 'istek_posle_slanja_nije_stiglo' | 'istek_posle_slanja_stiglo';
+/**
+ * `nedostupan`: sve vraća 503 (na POST je to za jezgro nepoznat ishod); `preopterecen`: slanje računa vraća 429
+ * (račun sigurno nije potpisan), status i provera rade.
+ */
+export type Ponasanje = 'ok' | 'nedostupan' | 'preopterecen' | 'istek_pre_slanja' | 'istek_posle_slanja_nije_stiglo' | 'istek_posle_slanja_stiglo';
 
 /**
  * Lažni PFR bez mreže (HttpPort). Ponaša se kao V-PFR iz dokaza sa sandbox-a: isti RequestId ponovljen u POST-u pravi
@@ -35,6 +38,8 @@ export class FakePfr implements HttpPort {
   readonly racuni = new Map<string, Racun[]>();
   ponasanje: Ponasanje = 'ok';
   kasnjenjeMs = 0;
+  /** UID koji PFR upisuje kao `requestedBy` i `signedBy` na računu. */
+  uidNaRacunu = STATUS_PFR.uid;
   private brojac = 0;
 
   get brojPostova(): number {
@@ -54,7 +59,9 @@ export class FakePfr implements HttpPort {
   }
 
   private izdaj(z: HttpZahtev): Racun {
-    const telo = JSON.parse(z.telo ?? '{}') as { items: { totalAmount: number; labels: string[] }[]; invoiceType: string };
+    const telo = JSON.parse(z.telo ?? '{}') as { items: { totalAmount: number; labels: string[] }[]; invoiceType: string; transactionType: string };
+    const slovoVrste = ({ Normal: 'П', Training: 'О', Copy: 'К', Advance: 'А' } as Record<string, string>)[telo.invoiceType] ?? 'Р';
+    const slovoTransakcije = telo.transactionType === 'Refund' ? 'Р' : 'П';
     let ukupno = 0;
     const poOznaci = new Map<string, number>();
     for (const s of telo.items) {
@@ -70,15 +77,15 @@ export class FakePfr implements HttpPort {
       return { categoryType: 0, label, amount: Math.round((bruto * stopa) / (100 + stopa)) / 100, rate: stopa, categoryName: 'ECAL' };
     });
     const odgovor = {
-      requestedBy: 'FAKE0001',
+      requestedBy: this.uidNaRacunu,
       sdcDateTime: new Date().toISOString(),
-      invoiceCounter: `${n}/${n}ПП`,
+      invoiceCounter: `${n}/${n}${slovoVrste}${slovoTransakcije}`,
       invoiceNumber: `FAKE0001-FAKE0001-${n}`,
       taxItems,
       verificationUrl: `https://suf.example.invalid/v/?vl=${n}`,
       journal: `==== ФИСКАЛНИ РАЧУН ====\r\n${telo.invoiceType} ${n}\r\n==== КРАЈ ====\r\n`,
       messages: 'Успешно',
-      signedBy: 'FAKE0001',
+      signedBy: this.uidNaRacunu,
       totalCounter: n,
       transactionTypeCounter: n,
       totalAmount: ukupno / 100,
@@ -106,8 +113,9 @@ export class FakePfr implements HttpPort {
       const requestId = z.zaglavlja.RequestId ?? '';
       switch (this.ponasanje) {
         case 'nedostupan':
-        case 'post_nedostupan':
           return json(503, {});
+        case 'preopterecen':
+          return json(429, {});
         case 'istek_pre_slanja':
           throw new HttpGreska('pre_slanja', 'mreza', 'veza nije uspostavljena');
         case 'istek_posle_slanja_nije_stiglo':

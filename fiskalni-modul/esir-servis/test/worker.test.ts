@@ -66,53 +66,53 @@ afterAll(async () => {
 });
 
 const requestIdovi = (): string[] => pfr.zahteviPoPutanji('POST', '/api/v3/invoices').map((z) => z.zaglavlja.RequestId ?? '');
-/** RequestId zapisa za javni id računa (javni id je UUID servera, a RequestId pravi jezgro). */
-const requestIdZa = async (javniId: string): Promise<string> => {
-  const r = await sirovo(OWNER_URL(), t.org, (c) => c.query<{ request_id: string }>('SELECT request_id FROM receipts WHERE public_id = $1', [javniId]));
-  return r.rows[0]?.request_id ?? '';
+/** RequestId-evi svih pokušaja zapisa sa javnim id-em (javni id je UUID servera, a RequestId pravi jezgro). */
+const requestIdoviZa = async (javniId: string): Promise<string[]> => {
+  const r = await sirovo(OWNER_URL(), t.org, (c) => c.query<{ attempt_request_ids: string[] }>('SELECT attempt_request_ids FROM receipts WHERE public_id = $1', [javniId]));
+  return r.rows[0]?.attempt_request_ids ?? [];
 };
 /** Slanja jednog računa; ostali računi na čekanju iz drugih testova ne smetaju. */
 const slanja = async (javniId: string): Promise<string[]> => {
-  const id = await requestIdZa(javniId);
-  return requestIdovi().filter((x) => x === id);
+  const ids = await requestIdoviZa(javniId);
+  return requestIdovi().filter((x) => ids.includes(x));
 };
 
 describe('worker: ponovno slanje', () => {
-  it('PFR nedostupan (503): račun čeka, worker ga kasnije šalje ISTIM RequestId-em i izdaje', async () => {
-    pfr.ponasanje = 'post_nedostupan';
+  it('PFR preopterećen (429): račun čeka, worker ga kasnije šalje NOVIM RequestId-em i izdaje; svi su upisani', async () => {
+    pfr.ponasanje = 'preopterecen';
     const r = await klijent.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc());
     pfr.ponasanje = 'ok';
     expect(r.status).toBe(202);
     expect(r.telo.status).toBe('processing');
     expect(await slanja(r.telo.id)).toHaveLength(1);
 
-    sat.napred(2 * 60 * MIN); // preko svakog odlaganja ponovnog pokušaja
+    sat.napred(10 * MIN); // preko odlaganja i mirovanja, a ispod ograničenja starosti
     const ishod = await worker.obradiOrganizaciju(t.org);
     expect(ishod.izdato).toBe(1);
 
     const posle = await klijent.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`);
     expect(posle.telo).toMatchObject({ status: 'issued', state: 'fiscalized' });
     expect(posle.telo.invoice_number).toMatch(/^FAKE0001-/);
-    expect(await slanja(r.telo.id)).toHaveLength(2); // isti RequestId u oba slanja
+    const poslati = await slanja(r.telo.id);
+    expect(poslati).toHaveLength(2);
+    expect(new Set(poslati).size).toBe(2);
     expect(pfr.brojIzdatih).toBeGreaterThan(0);
   });
 
-  it('veza nije uspostavljena (pre slanja): ponovo se šalje, bez provere kod PU', async () => {
+  it('veza nije uspostavljena (pre slanja): ponovo se šalje', async () => {
     pfr.ponasanje = 'istek_pre_slanja';
     const r = await klijent.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc());
     pfr.ponasanje = 'ok';
     expect(r.status).toBe(202);
-    const getovi = pfr.zahteviPoPutanji('GET', '/api/v3/invoices/').length;
-    sat.napred(2 * 60 * MIN);
+    sat.napred(10 * MIN);
     await worker.obradiOrganizaciju(t.org);
     expect((await klijent.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`)).telo.status).toBe('issued');
-    expect(pfr.zahteviPoPutanji('GET', '/api/v3/invoices/').length).toBe(getovi);
   });
 
-  it('PFR nedostupan i dalje: račun ostaje na čekanju, a broj pokušaja raste', async () => {
-    pfr.ponasanje = 'post_nedostupan';
+  it('PFR preopterećen i dalje: račun ostaje na čekanju, a broj pokušaja raste', async () => {
+    pfr.ponasanje = 'preopterecen';
     const r = await klijent.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc());
-    sat.napred(2 * 60 * MIN);
+    sat.napred(10 * MIN);
     const probe = requestIdovi().length;
     await worker.obradiOrganizaciju(t.org);
     expect(requestIdovi().length).toBe(probe + 1); // pokušao je ponovo i opet nije uspeo
@@ -149,7 +149,7 @@ describe('worker: nepoznat ishod (isteklo posle slanja)', () => {
     expect(await slanja(r.telo.id)).toHaveLength(1); // nije poslato drugi put
   });
 
-  it('PFR računa nema: posle provere (telo null) šalje se jednom, istim RequestId-em', async () => {
+  it('PFR računa nema: posle dve provere (telo null) šalje se jednom, novim RequestId-em', async () => {
     pfr.ponasanje = 'istek_posle_slanja_nije_stiglo';
     const r = await klijent.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc());
     pfr.ponasanje = 'ok';
@@ -157,14 +157,15 @@ describe('worker: nepoznat ishod (isteklo posle slanja)', () => {
 
     sat.napred(3 * MIN);
     await worker.obradiOrganizaciju(t.org);
-    sat.napred(2 * 60 * MIN);
+    expect(await slanja(r.telo.id)).toHaveLength(1); // jedno „ne postoji“ nije dovoljno
+    sat.napred(3 * MIN);
     await worker.obradiOrganizaciju(t.org);
 
     const posle = await klijent.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`);
     expect(posle.telo.status).toBe('issued');
-    expect(await slanja(r.telo.id)).toHaveLength(2); // prvo slanje (isteklo) i jedno ponovljeno, isti RequestId
-    // tačno jedan račun u PFR-u za taj RequestId
-    expect(pfr.racuni.get(await requestIdZa(r.telo.id))).toHaveLength(1);
+    expect(await slanja(r.telo.id)).toHaveLength(2); // prvo slanje (isteklo) i jedno ponovljeno
+    // tačno jedan račun u PFR-u za sve pokušaje
+    expect((await requestIdoviZa(r.telo.id)).flatMap((id) => pfr.racuni.get(id) ?? [])).toHaveLength(1);
   });
 
   it('ponovljeni obilasci ne proveravaju češće od jednom po periodu mirovanja', async () => {
@@ -202,7 +203,7 @@ describe('tajne', () => {
     expect(JSON.stringify(r.telo)).not.toMatch(/nema-me|LAZN/);
 
     tajne.postavi('nema-me', { pfx: new Uint8Array([9]), lozinka: 'LAZNA-LOZINKA-3', pak: 'LAZNI-PAK-3' });
-    sat.napred(2 * 60 * MIN);
+    sat.napred(10 * MIN);
     await worker.obradiOrganizaciju(drugi.org);
     expect((await k.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`)).telo.status).toBe('issued');
     const poslat = pfr.zahteviPoPutanji('POST', '/api/v3/invoices').at(-1);

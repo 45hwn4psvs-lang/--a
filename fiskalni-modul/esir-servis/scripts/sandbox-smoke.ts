@@ -54,7 +54,7 @@ try {
     tajne,
     log,
     sat,
-    konektor: (m) => new VpfrConnector({ mesto: m as EmostMesto, http, tajne, log, sad: () => sat.sad(), timeoutMs: 20_000 }),
+    konektor: (m) => new VpfrConnector({ mesto: m as EmostMesto, http, tajne, log, sad: () => sat.sad(), timeoutMs: 90_000 }),
   });
   // Oznake poreskih stopa dolaze iz PFR-a: prvo se čita status, pa se stopa od 20% (inače prva pozitivna) mapira na S20.
   const veza = await taxCore.proveriVezu(mesto);

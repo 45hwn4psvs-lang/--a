@@ -13,7 +13,8 @@ const sema = z.object({
   ESIR_SANDBOX_ENV: z.string().min(1).optional(),
   /** Dodatni korenski sertifikati (PEM ili DER), odvojeni zarezom. */
   ESIR_EXTRA_CA_FILES: z.string().optional(),
-  ESIR_PFR_TIMEOUT_MS: CELO(15_000),
+  /** V-PFR potpisuje sporo pod opterećenjem; prekratak rok pravi nepoznate ishode. */
+  ESIR_PFR_TIMEOUT_MS: CELO(90_000),
   ESIR_WORKER_INTERVAL_MS: CELO(5_000),
   /** Period mirovanja posle nepoznatog ishoda pre provere kod PU (ADR (d); UNVERIFIED, meri se na sandbox-u). */
   ESIR_RECONCILE_QUIET_MS: CELO(120_000),

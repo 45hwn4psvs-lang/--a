@@ -131,7 +131,7 @@ describe('Idempotency-Key', () => {
 
   it('račun koji čeka (PFR nedostupan) se ponovljenim zahtevom ne šalje drugi put', async () => {
     const kljuc = noviKljuc();
-    pfr.ponasanje = 'nedostupan';
+    pfr.ponasanje = 'preopterecen';
     try {
       const prvi = await klijent.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), kljuc);
       expect(prvi.status).toBe(202);

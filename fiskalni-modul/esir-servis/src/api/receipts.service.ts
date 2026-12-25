@@ -81,12 +81,27 @@ export class ReceiptsService {
   }
 
   async procitaj(auth: Autentifikacija, id: string): Promise<RacunSaKopijomApi> {
-    if (!jeUuid(id)) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
     const fiscal = this.fiscal(auth);
+    return this.prikazi(fiscal, auth, await this.nadji(fiscal, id));
+  }
+
+  /** Odustajanje od dokumenta koji sigurno ne postoji kod PU; pravila su u jezgru (`otkazi`). */
+  async otkazi(auth: Autentifikacija, id: string): Promise<RacunSaKopijomApi> {
+    const fiscal = this.fiscal(auth);
+    const z = await fiscal.service.otkazi((await this.nadji(fiscal, id)).kljuc);
+    const racun = await this.prikazi(fiscal, auth, z);
+    if (z.stanje !== 'OTKAZAN') {
+      throw new ApiProblem(409, 'action_not_allowed', 'Račun je nađen kod PU i ne može se otkazati.', { receipt: racun });
+    }
+    return racun;
+  }
+
+  private async nadji(fiscal: OrgFiscal, id: string): Promise<ZapisRacuna> {
+    if (!jeUuid(id)) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
     const interni = await fiscal.skladiste.idZaJavni(id);
     const z = interni ? await fiscal.skladiste.procitaj(interni) : undefined;
     if (!z || !(await this.uOkruzenju(fiscal, z))) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
-    return this.prikazi(fiscal, auth, z);
+    return z;
   }
 
   // ───────── plan: sve provere koje ne traže upis, pa tek onda rezervacija ključa ─────────
@@ -198,6 +213,8 @@ export class ReceiptsService {
           [idemKljuc, glavni.id],
         ),
       );
+      // Jezgro je prodaju našlo pod drugim ključem i vratilo taj zapis: ništa novo nije izdato.
+      if (glavni.kljuc !== kljuc) return { racun: await this.prikazi(fiscal, auth, glavni), ponovljen: true };
       return { racun: await this.sastavi(fiscal, auth, glavni, kopija), ponovljen: false };
     } catch (e) {
       // Poslovna greška pre nego što je išta zapisano: ključ se oslobađa da klijent može da ispravi zahtev.
