@@ -84,3 +84,10 @@
 **Odluka:**
 - SemVer. ESIR broj na računu je IB odobrenja + „/“ + verzija (R-056). Verzija se vidi u `/v1/status` i u aplikaciji.
 - Svaka promena izgleda računa znači novo odobrenje (R-018). Build za predaju se zamrzava i dobija SHA-256 heš.
+
+**Dopuna (Uredba o registru elemenata EFU, čl. 9):** „У случају промена на елементу … дужно је да поднесе нов захтев … за сваки елемент … на кога ће утицати промена.“ Ovo je strože od TAP pomoći. Posledice:
+- **Odobreni element ESIR-a se drži malim i stabilnim.** To su: sastavljanje računa, komunikacija sa PFR-om, mašina stanja, prikaz i štampa računa, žurnal i izveštaji koje traži upitnik.
+- **Sve što se često menja je van elementa i koristi samo javni API:** konektori (eMost, Shopify, Minimax), naplata, webhook isporuka, administracija tenant-a, infrastruktura.
+- Svaka promena unutar elementa znači novu verziju i novi zahtev. Promene se skupljaju u planirana izdanja, a ne objavljuju se kontinuirano.
+- Da li se promena infrastrukture i nova integracija bez izmene elementa računaju kao promena elementa, nije rešeno dokumentacijom. To je jedno od retkih pitanja za PU.
+
