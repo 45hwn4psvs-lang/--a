@@ -18,7 +18,15 @@
     "pg:test:stop": "bash scripts/pg-test-cluster.sh stop",
     "sandbox:smoke": "tsx scripts/sandbox-smoke.ts",
     "uzorci": "tsx scripts/uzorci.ts",
-    "avans:100": "tsx scripts/avans-100.ts"
+    "avans:100": "tsx scripts/avans-100.ts",
+    "perf:outbox": "tsx perf/outbox-drain.ts",
+    "perf:pg": "bash perf/pg-perf.sh",
+    "perf:burst": "tsx perf/burst.ts",
+    "perf:sustained": "tsx perf/sustained.ts",
+    "perf:seed": "tsx perf/seed.ts",
+    "perf:big": "tsx perf/big.ts",
+    "perf:failure": "tsx perf/failure.ts",
+    "perf:fairness": "tsx perf/fairness.ts"
   },
   "dependencies": {
     "@e-most/fiskalno-jezgro": "file:../jezgro",
