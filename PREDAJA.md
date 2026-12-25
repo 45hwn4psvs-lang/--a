@@ -283,6 +283,10 @@ Brojevi 82–111 i 113+ su izvedeni iz redosleda, nisu pojedinačno zapisani. Ta
 
 ## 13. Mapa dokumenata
 
+- `fiskalni-modul/docs/predaja/povelja-izvorni-prompt.md`: **povelja (izvorni prompt vlasnika), doslovno**. Čitati prvo.
+- `fiskalni-modul/docs/predaja/poruke-vlasnika.md`: sve poruke vlasnika iz cloud sesije, hronološki, bez tajni.
+- `fiskalni-modul/PROMPT-razvoj.md`, `fiskalni-modul/PROMPT-izrada-jezgra.md`: raniji promptovi.
+
 - `fiskalni-modul/docs/adr/0001-faza1-odluke.md`: sve arhitektonske odluke.
 - `fiskalni-modul/docs/pregledi/`: Opus pregledi 1–7 (nalazi, presude, uslovi).
 - `fiskalni-modul/docs/dokazi/`: sandbox dokazi E-01..E-10, proba 3, PDV računi, primeri PU, repro testovi pregleda (`repro/`).
