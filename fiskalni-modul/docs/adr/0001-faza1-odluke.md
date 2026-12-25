@@ -90,3 +90,11 @@
 - Svaka promena unutar elementa znači novu verziju i novi zahtev. Promene se skupljaju u planirana izdanja, a ne objavljuju se kontinuirano.
 - Da li se promena infrastrukture i nova integracija bez izmene elementa računaju kao promena elementa, nije rešeno dokumentacijom. To je jedno od retkih pitanja za PU.
 
+**Dopuna (elektronska dostava, 2026-12-25):** upitnik kaže „ЕСИР мора да подржава електронску доставу за све врсте фискалних рачуна које подржава.“ (R-115). Ručni test PU to proverava.
+- **U elementu ESIR-a:**
+  - elektronski oblik računa: PDF, tekst žurnala doslovno i link za proveru umesto QR koda (R-155), preko `GET /v1/receipts/:id/{pdf,txt,png}`;
+  - jedno osnovno slanje mejlom, za ručni test;
+  - štampa na termalnom štampaču (ESC/POS) i A4.
+- **Van elementa (eMost):** mejlovi sa izgledom, šablonima i obaveštenjima, SMS i dostava kroz aplikaciju. Koristi se samo javni API.
+- Elektronska dostava kupcu ide samo uz njegovu saglasnost, osim kod prodaje isključivo preko interneta (Pravilnik o vrstama fiskalnih računa, čl. 13 st. 2; `odgovori-iz-propisa.md`).
+

@@ -36,7 +36,7 @@ Testovi su planirani (T-xxx) i još ne postoje. Dokaz je ono što ide u dosije z
 | M-21 | R-072, R-116 | Papir 58 mm ili šire, A4, Shopify POS štampač | T-072 | Fotografije računa | D, ? (57 mm protiv 58 mm) |
 | M-22 | R-081, R-082, R-035 | Izbor artikla po imenu i GTIN-u; unos novog artikla; promena cene; 3 decimale količine | T-080 | Ručni test PU | **?** Ko to radi u API ESIR-u: naš panel ili eMost? |
 | M-23 | R-112, R-114 | Elektronski žurnal sa pretragom; presek stanja po periodu | T-081 | Ručni test PU | P (pretraga), D (izveštaj) |
-| M-24 | R-109, R-115, R-156 | Račun elektronski ili štampan; dostava mejlom, SMS-om ili kroz aplikaciju | T-082 | Uzorak | D |
+| M-24 | R-109, R-115, R-156 | Račun elektronski ili štampan; ESIR: PDF, tekst, link za proveru, osnovno slanje mejlom; eMost: bogati mejlovi, SMS i aplikacija (van elementa) | T-082 | Ručni test PU | D, ADR dopuna o dostavi |
 | M-25 | R-117, R-135, R-153 | Ishod nepoznat: provera `GET /invoices/{requestId}` pre ponavljanja; jedinstven RequestId; nikad drugi račun | T-090 timeout; T-091 duplikat i istovremenost; T-092 prekid usred zahteva | Izveštaj testa | P, obavezan Opus pregled |
 | M-26 | R-129–R-134, R-137 | V-PFR v3 ugovor: zaglavlja, obavezna polja, kodovi grešaka | T-093 ugovorni testovi na sandbox-u | Izveštaj | P (mapiranje), D (sandbox) |
 | M-27 | R-004, R-005, R-141 | Protokol v3 za Srbiju; v4 samo u drugoj zemlji; praćenje zastarevanja API-ja (12 meseci) | — | Beleška u izvorima | N/P sada, praćenje |
