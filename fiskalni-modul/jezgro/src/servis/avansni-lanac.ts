@@ -116,7 +116,8 @@ export function stopeLanca(l: AvansniLanac): Record<string, number> {
 }
 
 /** Naziv reda avansa. TODO(e-most): tačni nazivi i šifre (`10: Аванс (Ђ)`…). */
-export const nazivAvansa = (oznaka: string): string => `Аванс (${oznaka})`;
+// PFR sam dopisuje oznaku uz naziv u žurnalu („Аванс (Ж)“). Ako je i mi pošaljemo, ispadne „Аванс (Ж) (Ж)“ (sandbox 2026-12-25).
+export const nazivAvansa = (_oznaka: string): string => 'Аванс';
 
 /** Advance Refund / Advance Sale sastavljen direktno iz iznosa po oznaci. */
 export function racunAvansa(o: {

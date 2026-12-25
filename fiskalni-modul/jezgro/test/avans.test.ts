@@ -79,7 +79,7 @@ const telo = (o: Awaited<ReturnType<typeof okruzenje>>, i: number) => JSON.parse
 describe('avansni lanac', () => {
   it('tok: uplate → delimično zatvoren → zatvoren', async () => {
     const { o, a2 } = await saAvansom();
-    expect(telo(o, 0)).toMatchObject({ invoiceType: 'Advance', transactionType: 'Sale', items: [{ name: 'Аванс (Ђ)', labels: ['Ђ'] }] });
+    expect(telo(o, 0)).toMatchObject({ invoiceType: 'Advance', transactionType: 'Sale', items: [{ name: 'Аванс', labels: ['Ђ'] }] });
     let av = await o.servis.avans(ORD);
     expect(av?.presek.stanje).toBe('otvoren');
     expect(av?.presek.ukupnoUplaceno).toBe(din('30200'));
@@ -212,7 +212,7 @@ describe('avansni lanac', () => {
     pfrPotpisuje(o);
     const a = await o.servis.otvoriAvans(uplata({ oznakeStavki: ['S20', 'S10'], specifikacija: { S20: din('6000'), S10: din('4000') } }));
     expect(a.stanje).toBe('FISCALIZED');
-    expect((telo(o, 0).items as { name: string }[]).map((i) => i.name)).toEqual(['Аванс (Ђ)', 'Аванс (Е)']);
+    expect((telo(o, 0).items as { name: string }[]).map((i) => i.name)).toEqual(['Аванс', 'Аванс']);
     expect((await o.servis.avans(ORD))?.presek.uplaceno).toEqual({ 'Ђ': din('6000'), 'Е': din('4000') });
   });
 

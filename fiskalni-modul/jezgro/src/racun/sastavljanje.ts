@@ -159,7 +159,11 @@ export function sastaviRacun(
       ...(m.s.sifra ? { sifra: m.s.sifra } : {}),
       ...(m.s.gtin ? { gtin: m.s.gtin } : {}),
     };
-    const delovi = stavkePoslePopusta(osnova, m.s.kolicina, novi);
+    // Bez popusta na stavci: cena kupca ostaje tačno kakva je zadata (0,333 × 99,99 = 33,30, cena 99,99, ne 100,00).
+    const delovi =
+      novi === m.ukupno
+        ? [{ ...osnova, kolicina: m.s.kolicina, cena: m.s.cena, ukupno: m.ukupno }]
+        : stavkePoslePopusta(osnova, m.s.kolicina, novi);
     if (!delovi) {
       razlozi.push({ kod: 'neslaganje_iznosa', detalj: `„${m.s.naziv}“: popust ne može da se rasporedi do pare.` });
       return;

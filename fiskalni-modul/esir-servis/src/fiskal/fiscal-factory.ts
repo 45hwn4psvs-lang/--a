@@ -109,7 +109,7 @@ export class OrgFiscal {
   private ucitano: Promise<ProdajnoMesto[]> | undefined;
   /** PIM tabela po mestu; puni se pri učitavanju mesta, a to se uvek dešava pre sastavljanja računa (podesavanje()). */
   private readonly pimKes = new Map<string, TabelaPimUPU>();
-  /** Mesto čije oznake stopa imenuju redove avansa („Аванс (Ђ)“). */
+  /** Mesto čije oznake stopa imenuju redove avansa (naziv „Аванс“, oznaku dopisuje PFR). */
   private mestoAvansa: string | undefined;
 
   constructor(

@@ -98,3 +98,20 @@ describe('kupac', () => {
     expect(() => proveriKupca({ buyerId: '99:1' })).toThrow();
   });
 });
+
+
+describe('cena bez popusta ostaje kakva je zadata (sandbox U-02)', () => {
+  it('0,333 × 99,99: cena 99,99, ukupno 33,30, jedna stavka', () => {
+    const z = zahtev({
+      stavke: [{ naziv: 'Traka bordura m', kolicina: parseKolicina('0.333'), cena: parseDinari('99.99'), pimOznaka: 'S20' }],
+      placanja: [{ naziv: 'Kartica (banka)', iznos: parseDinari('33.30') }],
+      ocekivaniIznos: parseDinari('33.30'),
+    });
+    const r = sastaviRacun(z, PROD, STOPE, TABELE, NORMAL);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.racun.stavke).toHaveLength(1);
+    expect(r.racun.stavke[0]!.cena).toBe(parseDinari('99.99'));
+    expect(r.racun.stavke[0]!.ukupno).toBe(parseDinari('33.30'));
+  });
+});

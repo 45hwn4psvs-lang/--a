@@ -128,7 +128,7 @@ describe('avansni lanac AP → AP → AR → PP', () => {
 
     const ap1 = (await saPonavljanjem<AvansApi>(live, '/v1/advances', otvaranje(t.produkcijaMesto, order_ref, '10000.00', { buyer: KUPAC, paid_at: juce, order_total: '31200.00' }))).telo;
     expect(ap1).toMatchObject({ type: 'advance', transaction: 'sale', total: '10000.00', esir_number: ESIR, flags: [] });
-    expect(ap1.items).toMatchObject([{ name: 'Аванс (Ђ)', total: '10000.00', tax_labels: ['Ђ'] }]);
+    expect(ap1.items).toMatchObject([{ name: 'Аванс', total: '10000.00', tax_labels: ['Ђ'] }]);
     expect(ap1.chain).toMatchObject({ order_ref, state: 'open', paid_total: '10000.00', remaining_total: '10000.00', order_total: '31200.00' });
     expect(zadnji()).toMatchObject({ invoiceType: 'Advance', transactionType: 'Sale', invoiceNumber: ESIR });
     expect(zadnji().dateAndTimeOfIssue).toBeTruthy();
