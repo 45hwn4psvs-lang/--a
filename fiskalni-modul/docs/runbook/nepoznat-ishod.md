@@ -15,6 +15,7 @@ Važi za ESIR 1.0.0. Ručno razrešavanje kroz API ne postoji (pregled 6, odluka
 2. Proveriti uzrok zašto GET ne radi: mreža do PFR-a, istekao ili opozvan sertifikat (stari sertifikat mora ostati dostupan servisu), PAC, status V-PFR-a (`GET /v1/status`).
 3. Otkloniti uzrok. Worker sam ponavlja GET (naknadna provera +15 min, +24 h, zatim dnevno). Kad PFR odgovori:
    - NADJEN → zapis postaje FISCALIZED, prodaja se oslobađa;
-   - dva puta NE_POSTOJI → zapis se zatvara i prodaja se može izdati.
+   - dva puta NE_POSTOJI za zapis koji nikad nije mogao biti potpisan → zapis prelazi u NOT_FISCALIZED i prodaja se šalje ponovo;
+   - zapis sa mogućim potpisom (odgovor izgubljen posle slanja) se ne zatvara sam: naknadna provera se ponavlja dnevno, bez kraja. Posle 3 čista NE_POSTOJI u ≥24 h zatvara se samo zapis bez mogućeg potpisa.
 4. Ako GET ni posle otklanjanja uzroka ne radi (npr. sertifikat opozvan bez kopije): obratiti se PU (budiefiskalizovan@purs.gov.rs) sa JID-om, RequestId-evima i vremenima pokušaja, i tražiti potvrdu da li je račun potpisan. Odgovor PU upisati u tiket. Promenu u bazi radi samo administrator, uz drugu osobu koja proverava, i uz zapis u žurnal; to je van API-ja i van verzije 1.0.0.
 5. Kupca obavestiti da račun stiže naknadno. Novac ne vraćati dok se ishod ne zna.
