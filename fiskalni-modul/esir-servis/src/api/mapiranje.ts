@@ -16,7 +16,6 @@ import {
 import { NACINI_PLACANJA } from '../fiskal/fiscal-factory.js';
 import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
 import { ApiProblem } from './errors.js';
-import type { ZapisSaEsir } from '../ports/pg-skladiste.js';
 import { kupacJezgra } from './kupac.js';
 import type { LanacApi, ProdajaApi, RacunApi, RefundacijaApi } from './schemas.js';
 
@@ -66,13 +65,15 @@ export function zahtevJezgra(
   vremeOdluke: Date,
   porudzbina: string,
   dozvoljenoPolje: boolean,
+  /** Konačni posle avansa: plaćanja pokrivaju samo ostatak (tačan zbir proverava jezgro, koje zna avans). */
+  ostatak = false,
 ): ZahtevZaRacun {
   const ocekivano = ocekivaniIznos(b);
   const primljeno = placanjaPrimljena(b.payments);
   if (b.expected_total !== undefined && BigInt(dinari(b.expected_total)) !== ocekivano) {
     throw new ApiProblem(422, 'total_mismatch', `Zbir stavki je ${uDecimalni(para(Number(ocekivano)))}, a očekivano je ${b.expected_total}.`);
   }
-  if (primljeno !== ocekivano) {
+  if (ostatak ? primljeno > ocekivano : primljeno !== ocekivano) {
     throw new ApiProblem(422, 'payment_mismatch', 'Zbir plaćanja (umanjen za kusur) mora biti jednak ukupnom iznosu računa.');
   }
   const z: ZahtevZaRacun = {
@@ -180,7 +181,9 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdo
   const pr = z.pripremljen;
   const jeRefund = z.transakcija === 'Refund' && z.vrsta !== 'Copy';
   const ukupno = rez?.ukupno ?? z.ukupno;
-  const esirBroj = (z as ZapisSaEsir).esirBroj ?? null;
+  const esirBroj = z.esirBroj ?? null;
+  const avans = z.avans;
+  const preostalo = avans && ukupno !== undefined ? ukupno - avans.placeno - (pr?.placanja ?? []).reduce((s, p) => s + p.iznos, 0) : 0;
   const kupac = pr?.kupac ?? z.zahtev?.kupac;
   const kusur = (z.zahtev?.placanja ?? []).reduce((s, p) => s + (p.kusur ?? 0), 0);
   return {
@@ -207,6 +210,8 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdo
     })),
     payments: (pr?.placanja ?? []).map((p) => ({ method: NAZIV_PLACANJA.get(p.vrsta) ?? 'other', amount: pare(p.iznos) })),
     change: kusur > 0 ? pare(kusur) : null,
+    // PU: ova tri podatka štampa ESIR na konačnom računu; ne šalju se PFR-u.
+    advance: avans ? { paid: pare(avans.placeno), vat: pare(avans.pdv), remaining: pare(preostalo) } : null,
     // Kopija ne nosi opciono polje kupca (R-047).
     buyer: kupac ? { id: kupac.buyerId, cost_center_id: z.vrsta === 'Copy' ? null : (kupac.buyerCostCenterId ?? null) } : null,
     esir_number: esirBroj,
@@ -248,7 +253,11 @@ const TIP_DOKUMENTA = {
   uvoz: 'imported',
 } as const;
 
-export function prikaziLanac(porudzbina: string, avans: { lanac: AvansniLanac; presek: PresekLanca } | undefined): LanacApi {
+export function prikaziLanac(
+  porudzbina: string,
+  avans: { lanac: AvansniLanac; presek: PresekLanca; duplikati: ZapisRacuna[] } | undefined,
+  javniIdovi: ReadonlyMap<string, string>,
+): LanacApi {
   const l = avans?.lanac;
   const p = avans?.presek;
   const stanja = { otvoren: 'open', delimicno_zatvoren: 'partially_closed', zatvoren: 'closed' } as const;
@@ -274,5 +283,6 @@ export function prikaziLanac(porudzbina: string, avans: { lanac: AvansniLanac; p
       total: pare(Object.values(d.poOznaci).reduce((a, b) => a + b, 0)),
       issued_at: iso(d.vreme),
     })),
+    unresolved_duplicates: (avans?.duplikati ?? []).map((d) => ({ receipt_id: javniIdovi.get(d.id) ?? '', invoice_number: d.rezultat?.pfrBroj ?? null })),
   };
 }

@@ -128,7 +128,7 @@ describe('avansni lanac AP → AP → AR → PP', () => {
 
     const ap1 = (await saPonavljanjem<AvansApi>(live, '/v1/advances', otvaranje(t.produkcijaMesto, order_ref, '10000.00', { buyer: KUPAC, paid_at: juce, order_total: '31200.00' }))).telo;
     expect(ap1).toMatchObject({ type: 'advance', transaction: 'sale', total: '10000.00', esir_number: ESIR, flags: [] });
-    expect(ap1.items).toMatchObject([{ name: 'Аванс', total: '10000.00', tax_labels: ['Ђ'] }]);
+    expect(ap1.items).toMatchObject([{ name: '10: Аванс', total: '10000.00', tax_labels: ['Ђ'] }]);
     expect(ap1.chain).toMatchObject({ order_ref, state: 'open', paid_total: '10000.00', remaining_total: '10000.00', order_total: '31200.00' });
     expect(zadnji()).toMatchObject({ invoiceType: 'Advance', transactionType: 'Sale', invoiceNumber: ESIR });
     expect(zadnji().dateAndTimeOfIssue).toBeTruthy();
@@ -148,7 +148,11 @@ describe('avansni lanac AP → AP → AR → PP', () => {
     expect(ap2.chain).toMatchObject({ paid_total: '16100.00', remaining_total: '16100.00', state: 'open' });
     expect(zadnji().dateAndTimeOfIssue).toBeUndefined();
 
-    const pp = (await saPonavljanjem<ZatvaranjeApi>(live, `${put}/close`, roba({ expected_total: '31200.00' }))).telo;
+    const ostatak = { expected_total: '31200.00', payments: [{ method: 'wire_transfer', amount: '15100.00' }] };
+    const pp = (await saPonavljanjem<ZatvaranjeApi>(live, `${put}/close`, roba(ostatak))).telo;
+    // PU: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“; PFR dobija samo ostatak.
+    expect(pp.final_receipt?.advance).toEqual({ paid: '16100.00', vat: '2600.00', remaining: '0.00' });
+    expect(pp.final_receipt?.payments).toEqual([{ method: 'wire_transfer', amount: '15100.00' }]);
     expect(pp.advance_refund).toMatchObject({ type: 'refund', fiscal_type: 'Advance', total: '16100.00', reference_invoice_number: ap2.invoice_number });
     expect(pp.advance_refund?.tax_items).toEqual([
       { label: 'Ђ', rate_percent: '20.00', tax_amount: '2500.00' },
@@ -228,10 +232,11 @@ describe('avansni lanac AP → AP → AR → PP', () => {
     expect((await live.post(put, { buyer: KUPAC }, noviKljuc())).status).toBe(409);
   });
 
-  const paket = (iznos: string, p: Record<string, unknown> = {}) => ({
+  // Plaćanja konačnog su samo ostatak posle avansa; kad avans pokriva sve, prazna.
+  const paket = (iznos: string, p: Record<string, unknown> = {}, ostatak?: string) => ({
     cashier: 'Jelena',
     items: [{ name: 'Paket kom', quantity: '1', unit_price: iznos, tax_category: 'S20' }],
-    payments: [{ method: 'wire_transfer', amount: iznos }],
+    payments: ostatak ? [{ method: 'wire_transfer', amount: ostatak }] : [],
     ...p,
   });
 
@@ -260,7 +265,9 @@ describe('avansni lanac AP → AP → AR → PP', () => {
     const malo = await live.post<Greska>(put, paket('999.00'), noviKljuc());
     expect([malo.status, malo.telo.error.code]).toEqual([422, 'receipt_needs_review']);
     expect(brojPostova()).toBe(pre);
-    const dobro = await live.post<ZatvaranjeApi>(put, paket('1500.00'), noviKljuc());
+    const ceo = await live.post<Greska>(put, paket('1500.00', {}, '1500.00'), noviKljuc());
+    expect([ceo.status, ceo.telo.error.code]).toEqual([422, 'payment_mismatch']);
+    const dobro = await live.post<ZatvaranjeApi>(put, paket('1500.00', {}, '500.00'), noviKljuc());
     expect([dobro.status, dobro.telo.chain?.state], JSON.stringify(dobro.telo)).toEqual([201, 'closed']);
     expect(brojPostova()).toBe(pre + 2);
   });
@@ -286,7 +293,8 @@ describe('avansni lanac AP → AP → AR → PP', () => {
     const put = `/v1/advances/${ap.chain.id}/close`;
     const kljuc = noviKljuc();
     pfr.ponasanjeZa = (r) => (r.invoiceType === 'Advance' && r.transactionType === 'Refund' ? 'istek_posle_slanja_stiglo' : undefined);
-    const prvi = await live.post<ZatvaranjeApi>(put, roba(), kljuc);
+    const ostatak = { payments: [{ method: 'card', amount: '15100.00' }] };
+    const prvi = await live.post<ZatvaranjeApi>(put, roba(ostatak), kljuc);
     pfr.ponasanjeZa = undefined;
     expect(prvi.status).toBe(202);
     expect(prvi.telo).toMatchObject({ advance_refund: { status: 'outcome_unknown' }, final_receipt: null });
@@ -296,19 +304,19 @@ describe('avansni lanac AP → AP → AR → PP', () => {
     await worker.obradiOrganizaciju(t.org);
     expect(brojPostova()).toBe(pre); // worker potvrđuje refundaciju, konačni šalje tek ponovljen zahtev
 
-    const drugi = await live.post<ZatvaranjeApi>(put, roba(), kljuc);
+    const drugi = await live.post<ZatvaranjeApi>(put, roba(ostatak), kljuc);
     expect([drugi.status, drugi.zaglavlja.get('idempotent-replayed')]).toEqual([200, 'true']);
     expect(drugi.telo.final_receipt).toMatchObject({ status: 'issued', total: '31200.00', reference_invoice_number: drugi.telo.advance_refund?.invoice_number });
     expect(drugi.telo.chain).toMatchObject({ state: 'closed', final_sale_pending: false });
     expect(brojPostova()).toBe(pre + 1);
-    const treci = await live.post<ZatvaranjeApi>(put, roba(), kljuc);
+    const treci = await live.post<ZatvaranjeApi>(put, roba(ostatak), kljuc);
     expect(treci.telo).toEqual(drugi.telo);
     expect(brojPostova()).toBe(pre + 1);
   });
 
   it('PFR odbija konačni (preopterećen): lanac to pokazuje, a worker ga kasnije izda', async () => {
     const ap = (await live.post<AvansApi>('/v1/advances', otvaranje(t.produkcijaMesto, noviKljuc(), '1000.00'), noviKljuc())).telo;
-    const telo = { cashier: 'Jelena', items: [{ name: 'Roba kom', quantity: '1', unit_price: '1000.00', tax_category: 'S20' }], payments: [{ method: 'wire_transfer', amount: '1000.00' }] };
+    const telo = { cashier: 'Jelena', items: [{ name: 'Roba kom', quantity: '1', unit_price: '1000.00', tax_category: 'S20' }], payments: [] };
     pfr.ponasanjeZa = (r) => (r.invoiceType === 'Normal' ? 'preopterecen' : undefined);
     const r = await live.post<ZatvaranjeApi>(`/v1/advances/${ap.chain.id}/close`, telo, noviKljuc());
     pfr.ponasanjeZa = undefined;
@@ -489,12 +497,14 @@ describe('ESIR broj', () => {
 
   it('podešavanje: oba polja, bez kose crte, u skladu sa rešenjem PU', () => {
     const osnova = { DATABASE_URL: 'postgres://x/y' };
-    expect(ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '2.0.0' }).esirBroj).toBe('80/2.0.0');
+    expect(ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '0.1.0' }).esirBroj).toBe('80/0.1.0');
+    expect(() => ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '2.0.0' })).toThrow('ESIR_VERZIJA');
+    expect(ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '2.0.0', ESIR_VERZIJA_IZRICITA: '1' }).esirBroj).toBe('80/2.0.0');
     expect(ucitajConfig(osnova).esirBroj).toBeUndefined();
     expect(() => ucitajConfig({ ...osnova, ESIR_IB: '80' })).toThrow();
     expect(() => ucitajConfig({ ...osnova, ESIR_IB: '8/0', ESIR_VERZIJA: '1' })).toThrow();
     const resenje = { ESIR_RESENJE_PU_BROJ: '1', ESIR_RESENJE_PU_IB: '81', ESIR_RESENJE_PU_VERZIJA: '2.0.0' };
-    expect(() => ucitajConfig({ ...osnova, ...resenje, ESIR_IB: '80', ESIR_VERZIJA: '2.0.0' })).toThrow();
+    expect(() => ucitajConfig({ ...osnova, ...resenje, ESIR_IB: '80', ESIR_VERZIJA: '2.0.0', ESIR_VERZIJA_IZRICITA: '1' })).toThrow('rešenja PU');
   });
 });
 
@@ -526,7 +536,7 @@ describe('odluke operatera', () => {
     const telo = { operator: 'Petar', reason: 'Potvrđeno na portalu PU', invoice_number: broj };
     expect((await test.post(`/v1/receipts/${id}/accept`, telo)).status).toBe(400);
     const zivi = await live.post<Greska>(`/v1/receipts/${id}/accept`, telo, noviKljuc());
-    expect([zivi.status, zivi.telo.error.code]).toEqual([403, 'operator_actions_test_only']);
+    expect([zivi.status, zivi.telo.error.code]).toEqual([403, 'operator_key_required']);
     const r = (await saPonavljanjem<RacunSaKopijomApi>(test, `/v1/receipts/${id}/accept`, telo, 200)).telo;
     expect(r).toMatchObject({ status: 'issued', invoice_number: broj, operator_decision: { type: 'accepted', reason: 'Potvrđeno na portalu PU' } });
     expect(r.operator_decision?.operator).toContain(`[api_key ${t.testKljucId}]`);

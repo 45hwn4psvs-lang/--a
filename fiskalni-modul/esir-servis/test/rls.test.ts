@@ -32,6 +32,7 @@ const TABELE = [
   'advance_chains',
   'tax_rate_snapshots',
   'receipt_finalization',
+  'late_check_pending',
 ] as const;
 
 let db: Db;
@@ -66,6 +67,10 @@ beforeAll(async () => {
       uvezen: false,
       razlozi: [],
     });
+    // Red posla naknadne provere nastaje tek posle ponovljenog slanja, pa se upisuje direktno.
+    await db.uOrganizaciji(t.org, (tx) =>
+      tx.query(`INSERT INTO late_check_pending (organization_id, receipt_id, resolved_at) VALUES ($1, 'rls-seed', now())`, [t.org]),
+    );
   }
 });
 

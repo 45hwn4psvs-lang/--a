@@ -16,7 +16,11 @@ const OPISI: Record<number, string> = {
   401: 'Nedostaje ili je neispravan API ključ.',
   403: 'Radnja nije dozvoljena za ovu vrstu ključa.',
   404: 'Nije pronađeno (račun, prodajno mesto ili original; uključuje i resurse drugog okruženja).',
-  409: 'Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.',
+  409:
+    'Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: ' +
+    'sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), ' +
+    'sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), ' +
+    'duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.',
   422: 'Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).',
   500: 'Interna greška.',
 };

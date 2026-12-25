@@ -14,6 +14,8 @@ export interface Dogadjaj {
   lokacija?: string;
   stavke: { naziv: string; sifra?: string; kolicina: Kolicina; ukupno: Para }[];
   razduziZalihe: boolean;
+  /** Dokument ispravlja duplikat (ili je nad duplikatom): id zapisa čiji je duplikat višak. Nije nova prodaja ni povraćaj robe. */
+  duplikatOd?: string;
 }
 
 export interface Outbox {

@@ -97,7 +97,8 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
       naknadno: { provereno: 0, nadjeno: 0, nejasno: 0 }, nerazreseniDugo: 0, isporuceno: 0, neuspesno: 0 };
     const sad = this.sat.sad().getTime();
     // Okruženja odvojeno: lanci i ključevi prodaje sandbox-a i produkcije se ne mešaju.
-    for (const okruzenje of Object.values(MESTA_ZA_KLJUC)) await this.obradiOkruzenje(this.factory.forOrg(org, [okruzenje]), org, sad, ishod);
+    for (const okruzenje of Object.values(MESTA_ZA_KLJUC)) await this.obradiOkruzenje(this.factory.forOrg(org, okruzenje), org, sad, ishod);
+    await this.upozoriNaZapiseBezMesta(org, sad);
 
     // 4. Isporuka događaja.
     const o = await this.isporuci(org);
@@ -139,18 +140,42 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
     ishod.nerazreseniDugo += await this.upozoriNaNerazresene(fiscal, org, sad);
   }
 
-  /** RECONCILING (i nepoznat ishod) stariji od 30 min od poslednjeg slanja. */
+  /**
+   * RECONCILING (i nepoznat ishod) stariji od 30 min od poslednjeg slanja, i NOT_FISCALIZED kome ni posle 30 min
+   * od prvog pokušaja račun nije izdat.
+   */
   private async upozoriNaNerazresene(fiscal: OrgFiscal, org: string, sad: number): Promise<number> {
     let broj = 0;
-    for (const z of await fiscal.skladiste.uStanju(['OUTCOME_UNKNOWN', 'RECONCILING'])) {
-      const od = (z.pokusajiSlanja?.at(-1)?.pocetak ?? z.kreiran).getTime();
+    for (const z of await fiscal.skladiste.uStanju(['OUTCOME_UNKNOWN', 'RECONCILING', 'NOT_FISCALIZED'])) {
+      const neposlat = z.stanje === 'NOT_FISCALIZED';
+      const od = ((neposlat ? z.pokusajiSlanja?.[0]?.pocetak : z.pokusajiSlanja?.at(-1)?.pocetak) ?? z.kreiran).getTime();
       if (sad - od < PRAG_NERAZRESENOG_MS) continue;
       broj++;
-      if (sad - (this.poslednjiAlarm.get(z.id) ?? 0) < PRAG_NERAZRESENOG_MS) continue;
-      this.poslednjiAlarm.set(z.id, sad);
-      this.log.error('fiskal: alarm', { alarm: 'reconciling_predugo', zapis: z.id, organizacija: org, minuta: Math.floor((sad - od) / 60_000) });
+      this.alarm(neposlat ? 'nefiskalizovan_predugo' : 'reconciling_predugo', z.id, org, sad, Math.floor((sad - od) / 60_000));
     }
     return broj;
+  }
+
+  /**
+   * Otvoren zapis čije prodajno mesto ne postoji ne vidi nijedan obilazak po okruženju (mesta se ne brišu, pa je
+   * ovo greška u podacima): samo alarm, da ne ostane neprimećen.
+   */
+  private async upozoriNaZapiseBezMesta(org: string, sad: number): Promise<void> {
+    const r = await this.db.uOrganizaciji(org, (tx) =>
+      tx.query<{ id: string }>(
+        `SELECT r.id FROM receipts r
+          WHERE r.state IN ('RECEIVED', 'SUBMITTING', 'NOT_FISCALIZED', 'OUTCOME_UNKNOWN', 'RECONCILING', 'ZA_PREGLED')
+            AND NOT EXISTS (SELECT 1 FROM sales_points s WHERE s.organization_id = r.organization_id AND s.id::text = r.store)`,
+      ),
+    );
+    for (const x of r.rows) this.alarm('zapis_bez_prodajnog_mesta', x.id, org, sad);
+  }
+
+  private alarm(alarm: string, zapis: string, organizacija: string, sad: number, minuta?: number): void {
+    const kljuc = `${alarm}:${zapis}`;
+    if (sad - (this.poslednjiAlarm.get(kljuc) ?? 0) < PRAG_NERAZRESENOG_MS) return;
+    this.poslednjiAlarm.set(kljuc, sad);
+    this.log.error('fiskal: alarm', { alarm, zapis, organizacija, ...(minuta !== undefined ? { minuta } : {}) });
   }
 
   /** Događaji se zaključavaju sa SKIP LOCKED, pa više workera ne isporučuje isti događaj. */

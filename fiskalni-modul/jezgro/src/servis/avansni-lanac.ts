@@ -2,7 +2,7 @@ import type { AvansniLanac, DokumentLanca, StanjeLanca } from '../domen/avans.js
 import { FiskalnaGreska } from '../domen/greske.js';
 import { JEDAN_KOMAD } from '../domen/kolicina.js';
 import { izBigInt, NULA, type Para } from '../domen/novac.js';
-import type { Placanje, PoreskaStopa, VrstaRacuna, Transakcija } from '../domen/tipovi.js';
+import type { PimOznaka, Placanje, PoreskaStopa, VrstaRacuna, Transakcija } from '../domen/tipovi.js';
 import type { Kupac } from '../domen/zahtev.js';
 import { poreziPoOznaci, type PripremljenRacun, type Referenca } from '../racun/sastavljanje.js';
 
@@ -115,9 +115,25 @@ export function stopeLanca(l: AvansniLanac): Record<string, number> {
   return s;
 }
 
-/** Naziv reda avansa. TODO(e-most): tačni nazivi i šifre (`10: Аванс (Ђ)`…). */
-// PFR sam dopisuje oznaku uz naziv u žurnalu („Аванс (Ж)“). Ako je i mi pošaljemo, ispadne „Аванс (Ж) (Ж)“ (sandbox 2026-12-25).
-export const nazivAvansa = (_oznaka: string): string => 'Аванс';
+/**
+ * Šifra avansnog artikla po PDV kategoriji (PU): 10 opšta stopa, 11 posebna, 12 oslobođeno, 13 van PDV-a.
+ * TODO(pravno): Z i E se vode kao oslobođeno (12), OE kao „nije predmet PDV-a“ (13).
+ */
+const SIFRA_AVANSA: Record<PimOznaka, string> = { S20: '10', S10: '11', Z: '12', E: '12', OE: '13' };
+
+// PFR sam dopisuje oznaku uz naziv u žurnalu („10: Аванс (Ђ)“). Ako je i mi pošaljemo, ispadne dvaput (sandbox 2026-12-25).
+export const nazivAvansa = (kategorija: PimOznaka): string => `${SIFRA_AVANSA[kategorija]}: Аванс`;
+
+/** Za lanac bez sačuvanih naziva (uvezen avans): kategorija se čita iz stope i oznake. */
+const nazivPoStopi = (oznaka: string, stopa: number): string =>
+  nazivAvansa(stopa === 2000 ? 'S20' : stopa === 1000 ? 'S10' : oznaka === 'А' ? 'OE' : 'E');
+
+/** Nazivi redova po oznaci iz dokumenata lanca. */
+export function naziviLanca(l: AvansniLanac): Record<string, string> {
+  const n: Record<string, string> = {};
+  for (const d of l.dokumenti) if (d.vrsta === 'uplata') Object.assign(n, d.nazivi);
+  return n;
+}
 
 /** Advance Refund / Advance Sale sastavljen direktno iz iznosa po oznaci. */
 export function racunAvansa(o: {
@@ -129,11 +145,13 @@ export function racunAvansa(o: {
   kupac?: Kupac;
   referenca?: Referenca;
   napomena?: string;
+  nazivi?: Record<string, string>;
 }): PripremljenRacun {
   const oznake = Object.keys(o.poOznaci).filter((k) => (o.poOznaci[k] ?? NULA) > 0).sort();
   const stavke = oznake.map((oz) => {
     const iznos = o.poOznaci[oz] ?? NULA;
-    return { naziv: nazivAvansa(oz), kolicina: JEDAN_KOMAD, cena: iznos, ukupno: iznos, oznake: [oz] };
+    const naziv = o.nazivi?.[oz] ?? nazivPoStopi(oz, o.stope[oz] ?? 0);
+    return { naziv, kolicina: JEDAN_KOMAD, cena: iznos, ukupno: iznos, oznake: [oz] };
   });
   const zaPorez = stavke.map((s) => {
     const oz = s.oznake[0] ?? '';
@@ -179,5 +197,6 @@ export function dokumentIzZapisa(
     poOznaci: poOznaciIzRacuna(r),
     placanja: r.placanja,
     stope: Object.fromEntries(r.porezi.map((p) => [p.oznaka, p.stopa])),
+    nazivi: Object.fromEntries(r.stavke.map((s) => [s.oznake[0] ?? '', s.naziv])),
   };
 }

@@ -1,14 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Clock, Logger, ZapisRacuna } from '@e-most/fiskalno-jezgro';
-import { CLOCK, CONFIG, LOGGER } from '../app/tokens.js';
+import { jeFiskalnaGreska, type Clock, type Logger, type ZapisRacuna } from '@e-most/fiskalno-jezgro';
+import { CLOCK, CONFIG, DB, LOGGER } from '../app/tokens.js';
 import type { Config } from '../config.js';
-import { jeUuid } from '../db/db.js';
+import { jeUuid, type Db } from '../db/db.js';
 import { FiscalFactory, type OrgFiscal } from '../fiskal/fiscal-factory.js';
 import { MESTA_ZA_KLJUC, type Autentifikacija } from '../tenancy/api-keys.js';
 import { ApiProblem } from './errors.js';
 import { IdempotencyService, type Ishod, type Plan } from './idempotency.service.js';
 import { kupacJezgra } from './kupac.js';
-import { placanjaRefundacijeIzTela, prikaziRacun, stavkeRefundacijeIzTela, zahtevJezgra } from './mapiranje.js';
+import { placanjaRefundacijeIzTela, prikaziRacun, statusIzStanja, stavkeRefundacijeIzTela, zahtevJezgra } from './mapiranje.js';
 import type {
   KopijaApi,
   OdbaciApi,
@@ -33,10 +33,11 @@ export class ReceiptsService {
     @Inject(CONFIG) private readonly cfg: Config,
     @Inject(CLOCK) private readonly sat: Clock,
     @Inject(LOGGER) private readonly log: Logger,
+    @Inject(DB) private readonly db: Db,
   ) {}
 
   fiscal(auth: Autentifikacija): OrgFiscal {
-    return this.factory.forOrg(auth.organizationId, [MESTA_ZA_KLJUC[auth.okruzenje]]);
+    return this.factory.forOrg(auth.organizationId, MESTA_ZA_KLJUC[auth.okruzenje]);
   }
 
   kljucJezgra(auth: Autentifikacija, idemKljuc: string): string {
@@ -93,15 +94,18 @@ export class ReceiptsService {
     return this.idempotencija.izvedi(auth, fiscal, idemKljuc, { radnja: 'storno', id, telo: b }, plan);
   }
 
-  /** Ručna odluka operatera (`prihvati` / `odbaci` u jezgru); ko i zašto ostaje u dnevniku računa. Za sada samo test_. */
+  /**
+   * Ručna odluka operatera (`prihvati` / `odbaci` u jezgru); ko i zašto ostaje u dnevniku računa. Uz live_ traži
+   * operatorski ključ (`api_keys.operator`).
+   */
   async odluci(auth: Autentifikacija, idemKljuc: string, id: string, o: Odluka): Promise<Ishod<RacunSaKopijomApi>> {
-    if (auth.okruzenje !== 'test') {
-      throw new ApiProblem(403, 'operator_actions_test_only', 'Odluke operatera su za sada dozvoljene samo uz test_ ključ.');
+    if (auth.okruzenje === 'live' && !(await this.jeOperatorski(auth))) {
+      throw new ApiProblem(403, 'operator_key_required', 'Odluke operatera uz live_ okruženje traže operatorski API ključ.');
     }
     const fiscal = this.fiscal(auth);
     const z0 = await this.nadji(fiscal, id);
     // Uz ime operatera upisuje se i kojim API ključem je odluka doneta.
-    const odluka = { operater: `${o.operator} [api_key ${auth.apiKeyId}]`, razlog: o.reason };
+    const odluka = { operater: `${o.operator} [api_key ${auth.apiKeyId}]`, razlog: o.reason, nalog: auth.apiKeyId };
     const plan: Plan<RacunSaKopijomApi> = {
       kljucevi: [],
       ponovi: (zapisId) => this.ponovi(fiscal, auth, zapisId),
@@ -119,6 +123,40 @@ export class ReceiptsService {
       },
     };
     return this.idempotencija.izvedi(auth, fiscal, idemKljuc, { radnja: o.tip, id, telo: o }, plan);
+  }
+
+  private async jeOperatorski(auth: Autentifikacija): Promise<boolean> {
+    const r = await this.db.uOrganizaciji(auth.organizationId, (tx) =>
+      tx.query<{ operator: boolean }>('SELECT operator FROM api_keys WHERE id = $1 AND revoked_at IS NULL', [auth.apiKeyId]),
+    );
+    return r.rows[0]?.operator === true;
+  }
+
+  /**
+   * Zauzeta prodaja i duplikat: uz kod greške ide i račun koji smeta (javni id, status, PFR broj), a za prolazno
+   * zauzeće i `Retry-After`. Interni ključevi jezgra ne izlaze iz servisa.
+   */
+  async saDetaljima<T>(fiscal: OrgFiscal, posao: () => Promise<T>): Promise<T> {
+    try {
+      return await posao();
+    } catch (e) {
+      if (!jeFiskalnaGreska(e) || (e.kod !== 'PRODAJA_ZAUZETA' && e.kod !== 'PRODAJA_NA_PROVERI' && e.kod !== 'POSTOJI_DUPLIKAT')) throw e;
+      const d = (e.detalji ?? {}) as { zapisId?: string; duplikati?: { zapisId: string }[] };
+      const poruka = e.message.replace(/^[A-Z_]+: /, '');
+      const opisi = async (ids: string[]) => {
+        const javni = await fiscal.skladiste.javniIdovi(ids);
+        const svi = await Promise.all(ids.map((id) => fiscal.skladiste.procitaj(id)));
+        return svi.flatMap((z) => (z && javni.has(z.id) ? [{ receipt_id: javni.get(z.id), status: statusIzStanja(z.stanje), invoice_number: z.rezultat?.pfrBroj ?? null }] : []));
+      };
+      if (e.kod === 'POSTOJI_DUPLIKAT') {
+        throw new ApiProblem(409, 'duplicate_exists', poruka, { duplicates: await opisi((d.duplikati ?? []).map((x) => x.zapisId)) });
+      }
+      const [nosilac] = d.zapisId ? await opisi([d.zapisId]) : [];
+      if (e.kod === 'PRODAJA_ZAUZETA') throw new ApiProblem(409, 'sale_already_recorded', poruka, nosilac ? { receipt: nosilac } : undefined);
+      throw new ApiProblem(409, 'sale_pending_check', poruka, nosilac ? { receipt: nosilac } : undefined, {
+        'Retry-After': String(Math.ceil(this.cfg.reconcileQuietMs / 1000)),
+      });
+    }
   }
 
   async procitaj(auth: Autentifikacija, id: string): Promise<RacunSaKopijomApi> {
@@ -165,7 +203,7 @@ export class ReceiptsService {
       ponovi: (zapisId) => this.ponovi(fiscal, auth, zapisId),
       izvrsi: async (vreme) => {
         this.zahtevajEsirBroj(auth);
-        const z = await posao(vreme);
+        const z = await this.saDetaljima(fiscal, () => posao(vreme));
         // Jezgro je prodaju našlo pod drugim ključem i vratilo taj zapis: ništa novo nije izdato.
         if (z.kljuc !== kljuc) return { zapisId: z.id, odgovor: await this.prikazi(fiscal, auth, z), ponovljen: true };
         return { zapisId: z.id, odgovor: await this.sastavi(fiscal, auth, z, kopijaUz?.()), ponovljen: false };
@@ -182,11 +220,13 @@ export class ReceiptsService {
     if (auth.okruzenje === 'live' && !b.order_ref?.trim()) {
       throw new ApiProblem(422, 'order_ref_required', 'Za live_ ključ je obavezan order_ref: ista porudžbina ne sme dobiti drugi račun.');
     }
-    const zahtev = (vreme: Date) => zahtevJezgra(b, kljuc, b.sales_point_id, vreme, b.order_ref ?? idemKljuc, b.type === 'normal');
+    const zahtev = (vreme: Date) => ({
+      ...zahtevJezgra(b, kljuc, b.sales_point_id, vreme, b.order_ref ?? idemKljuc, b.type === 'normal'),
+      ...(b.reissue ? { ponovnoIzdavanje: true } : {}),
+    });
     zahtev(this.sat.sad()); // samo provera iznosa i kupca; baca ApiProblem
     const vrsta = ({ normal: 'Normal', training: 'Training', proforma: 'Proforma' } as const)[b.type];
-    // TODO(jezgro): `OpcijeIzdavanja.vrsta` nema Training; do tada cast, a `ProviderPoMestu` vraća Training na račun.
-    return this.planJednog(fiscal, auth, kljuc, (vreme) => fiscal.service.izdaj(zahtev(vreme), { vrsta: vrsta as 'Normal' }));
+    return this.planJednog(fiscal, auth, kljuc, (vreme) => fiscal.service.izdaj(zahtev(vreme), { vrsta }));
   }
 
   async trebaMesto(fiscal: OrgFiscal, id: string): Promise<void> {

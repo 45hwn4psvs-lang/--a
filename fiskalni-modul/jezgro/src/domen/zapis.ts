@@ -1,7 +1,7 @@
 import type { Kolicina } from './kolicina.js';
 import type { Para } from './novac.js';
 import type { Kanal, RazlogZaPregled, StanjeObrade, Stampa, Transakcija, VrstaRacuna } from './tipovi.js';
-import type { PripremljenRacun, Referenca } from '../racun/sastavljanje.js';
+import type { PlacenoAvansom, PripremljenRacun, Referenca } from '../racun/sastavljanje.js';
 import type { KlasaIshoda, RezultatPFR } from '../pfr/pfr-connector.js';
 import type { ZahtevZaRacun } from './zahtev.js';
 
@@ -11,6 +11,8 @@ export interface IdentitetPfr {
   url: string;
   /** SHA-256 klijentskog .pfx fajla. */
   sertifikat?: string;
+  /** Referenca na tajnu pod kojom je poslato: posle zamene sertifikata provera ide starim. */
+  sertifikatRef?: string;
 }
 
 /** Ručna odluka o nalazu koji jezgro ne sme samo da razreši; ostaje i u dnevniku. */
@@ -19,6 +21,8 @@ export interface OdlukaOperatera {
   operater: string;
   razlog: string;
   vreme: Date;
+  /** Prijavljeni nalog (npr. id API ključa), uz ime koje je operater upisao. */
+  nalog?: string;
 }
 
 /** Jedno slanje PFR-u. Upisuje se pre POST-a, a `kraj` i `klasa` po završetku. */
@@ -35,6 +39,8 @@ export interface PokusajSlanja {
   proveriPreNovog?: boolean;
   /** Identitet pod kojim je poslato; nema ga kod starijih zapisa. */
   identitet?: IdentitetPfr;
+  /** ESIR broj pod kojim je ovaj pokušaj poslat. */
+  esirBroj?: string;
 }
 
 /** Zapis jednog fiskalnog dokumenta (oblik `fiskal.racuni`, PR 2b). Nepromenljiv posle PFR broja. */
@@ -70,6 +76,12 @@ export interface ZapisRacuna {
   duplikatOd?: string;
   /** Refundacija ili storno duplikata: roba nije ni bila razdužena, pa se ne vraća na stanje. */
   bezZaliha?: boolean;
+  /** Dokument koji ispravlja duplikat: `duplikatOd` tog duplikata (ide u događaj). */
+  ispravljaDuplikat?: string;
+  /** ESIR broj pod kojim je poslat pokušaj čiji je ovo račun (odnosno poslednji). */
+  esirBroj?: string;
+  /** Konačni račun posle avansa: deo pokriven avansom (PFR dobija samo plaćanja za ostatak). */
+  avans?: PlacenoAvansom;
   odluka?: OdlukaOperatera;
   /** Deo porudžbine, kad ona legitimno ima više računa. */
   deo?: string;

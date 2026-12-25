@@ -20,6 +20,8 @@ export interface DokumentLanca {
   placanja: Placanje[];
   /** Stopa po oznaci (stoti delovi procenta) kako je bila na dokumentu. */
   stope: Record<string, number>;
+  /** Naziv reda avansa po oznaci (refundacija avansa nosi iste nazive kao uplata). */
+  nazivi?: Record<string, string>;
 }
 
 /** Avansni lanac porudžbine. Stanje se uvek računa iz dokumenata (`stanjeLanca`). */

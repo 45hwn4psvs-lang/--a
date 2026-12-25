@@ -99,7 +99,9 @@ export type RazlogZaPregledKod =
   | 'duplikat_kod_pu'
   | 'tudji_racun'
   | 'ogranicenje_ponavljanja'
-  | 'identitet_pfr_promenjen';
+  | 'identitet_pfr_promenjen'
+  /** Zamena čeka jer se raniji dokument iste prodaje ne može proveriti kod PU. */
+  | 'raniji_neproveren';
 
 export interface RazlogZaPregled {
   kod: RazlogZaPregledKod;

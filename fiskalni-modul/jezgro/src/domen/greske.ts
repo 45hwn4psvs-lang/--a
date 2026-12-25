@@ -27,8 +27,12 @@ export type KodGreske =
   | 'NEPROMENLJIV_ZAPIS'
   | 'NEDOZVOLJENA_RADNJA'
   | 'PLACANJE_NEJASNO'
-  /** Prodaju (porudžbinu) već drži dokument drugog sadržaja ili sa neproverenim ishodom. */
-  | 'PRODAJA_ZAUZETA';
+  /** Trajno: prodaju (porudžbinu) već drži dokument drugog sadržaja, ili je refundirana a novi račun nije izričito tražen. */
+  | 'PRODAJA_ZAUZETA'
+  /** Prolazno: raniji dokument iste prodaje još nije proveren kod PU; ponoviti kasnije. */
+  | 'PRODAJA_NA_PROVERI'
+  /** Za istu prodaju kod PU postoji još jedan račun; prvo se ispravlja (stornira) duplikat. */
+  | 'POSTOJI_DUPLIKAT';
 
 export class FiskalnaGreska extends Error {
   readonly kod: KodGreske;

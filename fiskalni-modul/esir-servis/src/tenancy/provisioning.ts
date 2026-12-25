@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { Db } from '../db/db.js';
+import type pg from 'pg';
+import { ApiProblem } from '../api/errors.js';
+import { jeUuid, type Db } from '../db/db.js';
 import { napraviKljuc, type NoviKljuc, type OkruzenjeKljuca, type OkruzenjeMesta } from './api-keys.js';
 
 /**
@@ -54,12 +56,58 @@ export async function napraviProdajnoMesto(db: Db, org: string, o: NovoProdajnoM
   return (r.rows[0] as { id: string }).id;
 }
 
-export async function napraviApiKljuc(db: Db, org: string, o: { naziv: string; okruzenje: OkruzenjeKljuca }): Promise<NoviKljuc & { id: string }> {
+export interface ZamenaIdentiteta {
+  organizacija: string;
+  prodajnoMestoId: string;
+  /** Nova referenca na tajnu. Stari zapis u SecretStore-u ostaje: njime se proveravaju raniji računi. */
+  tajnaRef: string;
+  jid?: string;
+  pfrUrl?: string;
+  vaziDo?: Date;
+}
+
+/**
+ * Zamena sertifikata (i JID-a ili adrese PFR-a) na prodajnom mestu. Aplikacija nema to pravo (0005), pa radi preko
+ * veze administratora baze. Odbija se (409 `unresolved_receipts`, sa spiskom) dok mesto ima nerazrešene račune;
+ * isto štiti i okidač iz migracije 0012.
+ */
+export async function zameniSertifikat(admin: pg.Client, o: ZamenaIdentiteta): Promise<void> {
+  if (!jeUuid(o.organizacija) || !jeUuid(o.prodajnoMestoId)) throw new Error('organizacija i prodajno mesto moraju biti uuid');
+  await admin.query('BEGIN');
+  try {
+    await admin.query(`SET LOCAL app.organization_id = '${o.organizacija.toLowerCase()}'`);
+    const r = await admin.query<{ public_id: string; state: string; order_ref: string }>(
+      `SELECT public_id, state, order_ref FROM receipts
+        WHERE organization_id = $1 AND (store = $2 OR fiscal_place_id = $2)
+          AND (state IN ('RECEIVED', 'SUBMITTING', 'NOT_FISCALIZED', 'OUTCOME_UNKNOWN', 'RECONCILING') OR (state = 'ZA_PREGLED' AND attempts > 0))
+        ORDER BY created_at, id`,
+      [o.organizacija, o.prodajnoMestoId],
+    );
+    if (r.rows.length) {
+      throw new ApiProblem(409, 'unresolved_receipts', `Prodajno mesto ima ${r.rows.length} nerazrešenih računa; prvo ih razrešite (provera kod PU, cancel, accept ili reject).`, {
+        receipts: r.rows.map((x) => ({ receipt_id: x.public_id, state: x.state, order_ref: x.order_ref })),
+      });
+    }
+    const u = await admin.query(
+      `UPDATE sales_points SET secret_ref = $3, jid = COALESCE($4, jid), pfr_url = COALESCE($5, pfr_url),
+         certificate_valid_until = COALESCE($6, certificate_valid_until) WHERE organization_id = $1 AND id = $2`,
+      [o.organizacija, o.prodajnoMestoId, o.tajnaRef, o.jid ?? null, o.pfrUrl ?? null, o.vaziDo ?? null],
+    );
+    if (u.rowCount !== 1) throw new ApiProblem(404, 'sales_point_not_found', 'Prodajno mesto ne postoji.');
+    await admin.query('COMMIT');
+  } catch (e) {
+    await admin.query('ROLLBACK');
+    throw e;
+  }
+}
+
+/** `operater`: ključ kojim se uz live_ okruženje smeju donositi odluke operatera (accept / reject). */
+export async function napraviApiKljuc(db: Db, org: string, o: { naziv: string; okruzenje: OkruzenjeKljuca; operater?: boolean }): Promise<NoviKljuc & { id: string }> {
   const k = napraviKljuc(o.okruzenje);
   const r = await db.uOrganizaciji(org, (tx) =>
     tx.query<{ id: string }>(
-      'INSERT INTO api_keys (organization_id, name, environment, key_prefix, key_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-      [org, o.naziv, o.okruzenje, k.prefiks, k.hash],
+      'INSERT INTO api_keys (organization_id, name, environment, key_prefix, key_hash, operator) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [org, o.naziv, o.okruzenje, k.prefiks, k.hash, o.operater ?? false],
     ),
   );
   return { ...k, id: (r.rows[0] as { id: string }).id };

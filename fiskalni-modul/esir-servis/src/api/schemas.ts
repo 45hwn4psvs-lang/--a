@@ -58,6 +58,10 @@ const prodaja = z.strictObject({
   buyer: kupac.optional(),
   expected_total: iznos.optional().describe('Iznos koji očekujete; ako se ne poklopi do pare, zahtev se odbija.'),
   note: napomena.optional(),
+  reissue: z
+    .boolean()
+    .optional()
+    .describe('Izričit nov račun za porudžbinu čiji je isti račun potpuno refundiran (npr. posle storna). Bez njega (i bez deo): 409 sale_already_recorded.'),
 });
 
 const kopija = z.strictObject({
@@ -151,7 +155,10 @@ export const zatvaranjeAvansaSema = z.strictObject({
   location: lokacija.optional(),
   items: z.array(stavka).min(1).max(200),
   discount: iznos.optional(),
-  payments: placanja.describe('Plaćanja za ceo iznos konačnog računa, uključujući deo pokriven avansom.'),
+  payments: z
+    .array(placanje)
+    .max(10)
+    .describe('Samo ostatak posle avansa: plaćanja + iznos refundiranog avansa = ukupno (inače 422 payment_mismatch). Kad avans pokriva sve: prazan niz.'),
   buyer: kupac.optional(),
   expected_total: iznos.optional(),
   note: napomena.optional(),
@@ -190,6 +197,10 @@ export const racunSema = z.object({
   ),
   payments: z.array(z.object({ method: z.string(), amount: z.string() })),
   change: z.string().nullable().describe('Ukupan kusur.'),
+  advance: z
+    .object({ paid: z.string(), vat: z.string(), remaining: z.string() })
+    .nullable()
+    .describe('Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR).'),
   buyer: z.object({ id: z.string(), cost_center_id: z.string().nullable() }).nullable(),
   esir_number: z.string().nullable().describe('ESIR broj pod kojim je poslat PFR-u.'),
   flags: z.array(z.enum(['esir_number_missing'])),
@@ -232,6 +243,9 @@ export const lanacSema = z.object({
       issued_at: z.string(),
     }),
   ),
+  unresolved_duplicates: z
+    .array(z.object({ receipt_id: z.string(), invoice_number: z.string().nullable() }))
+    .describe('Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja.'),
 });
 export type LanacApi = z.infer<typeof lanacSema>;
 

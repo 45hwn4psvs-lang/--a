@@ -155,7 +155,7 @@ export class ReceiptsController {
 
   @Post(':id/accept')
   @ApiOperation({
-    summary: 'Operater prihvata račun nađen kod PU (samo test_ ključ)',
+    summary: 'Operater prihvata račun nađen kod PU (live_: operatorski ključ)',
     description: 'Za zapis sa razlogom tudji_racun. Operater, razlog i API ključ ostaju u dnevniku računa.',
   })
   @ApiParam({ name: 'id', description: 'Identifikator računa.' })
@@ -177,7 +177,7 @@ export class ReceiptsController {
 
   @Post(':id/reject')
   @ApiOperation({
-    summary: 'Operater odbacuje nalaz: zapis nema svoj račun kod PU (samo test_ ključ)',
+    summary: 'Operater odbacuje nalaz: zapis nema svoj račun kod PU (live_: operatorski ključ)',
     description: 'Ako provera ipak nađe naš račun, on se upisuje i odgovor je 409. Operater, razlog i API ključ ostaju u dnevniku računa.',
   })
   @ApiParam({ name: 'id', description: 'Identifikator računa.' })

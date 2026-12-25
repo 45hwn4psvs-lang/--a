@@ -91,3 +91,19 @@ describe('ESC/POS', () => {
     expect(citajQr(PNG.sync.write(png)).data).toBe(o.verificationUrl);
   });
 });
+
+describe('avans na konačnom računu', () => {
+  it('tri reda avansa oko plaćanja, poravnata; redovi žurnala ostaju isti', () => {
+    const o = odgovor();
+    const t = tekst(pripremi(o, { avans: { placeno: '3500000.00', pdv: '356060.60', preostalo: '0.00' } }));
+    const svi = t.split('\r\n');
+    const i = svi.findIndex((r) => r.startsWith('Укупан износ:'));
+    expect(svi[i + 1]).toMatch(/^Плаћено авансом: +3\.500\.000,00$/);
+    expect(svi[i + 2]).toMatch(/^ПДВ на аванс: +356\.060,60$/);
+    expect(svi[i + 3]).toMatch(/^Преостало за плаћање: +0,00$/);
+    expect(svi[i + 4]!.startsWith('=')).toBe(true);
+    for (const n of [1, 2, 3]) expect([...svi[i + n]!].length).toBe([...svi[i]!].length);
+    const bez = [...svi.slice(0, i + 1), ...svi.slice(i + 4)].join('\r\n').replace(`${o.verificationUrl}\r\n`, '');
+    expect(bez).toBe(o.journal);
+  });
+});

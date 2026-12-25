@@ -24,6 +24,8 @@ export interface DbOpcije {
  */
 export class Db {
   private readonly pool: pg.Pool;
+  /** Poseban pool: posao pod bravom koristi glavni, pa oni koji čekaju bravu ne mogu da ga iscrpe. */
+  private readonly brave: pg.Pool;
 
   constructor(opcije: DbOpcije) {
     this.pool = new Pool({
@@ -33,6 +35,35 @@ export class Db {
     });
     // Greška na praznoj konekciji (npr. restart baze) ne sme da obori proces.
     this.pool.on('error', () => undefined);
+    this.brave = new Pool({
+      connectionString: opcije.connectionString,
+      max: opcije.max ?? 20,
+      ...(opcije.applicationName ? { application_name: `${opcije.applicationName}-brava` } : {}),
+    });
+    this.brave.on('error', () => undefined);
+  }
+
+  /** Advisory lock po predmetu, zajednički svim procesima nad bazom; traje dok traje `posao`. Ne ugnežđuje se. */
+  async podBravom<T>(predmet: string, posao: () => Promise<T>): Promise<T> {
+    const c = await this.brave.connect();
+    const prekid = (): void => undefined;
+    c.on('error', prekid);
+    let ispravna = true;
+    try {
+      await c.query('BEGIN');
+      // Posao može da čeka PFR; transakcija koja samo drži bravu ne sme zbog toga da bude prekinuta.
+      await c.query('SET LOCAL idle_in_transaction_session_timeout = 0');
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [predmet]);
+      return await posao();
+    } finally {
+      try {
+        await c.query('COMMIT');
+      } catch {
+        ispravna = false;
+      }
+      c.removeListener('error', prekid);
+      c.release(!ispravna);
+    }
   }
 
   async uOrganizaciji<T>(organizationId: string, posao: (tx: Tx) => Promise<T>): Promise<T> {
@@ -64,6 +95,6 @@ export class Db {
   }
 
   async zatvori(): Promise<void> {
-    await this.pool.end();
+    await Promise.all([this.pool.end(), this.brave.end()]);
   }
 }

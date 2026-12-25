@@ -42,6 +42,11 @@ export interface ZahtevZaRacun {
    * Bez njega (ili sa istim) vraća se postojeći zapis, bez obzira na ključ idempotentnosti.
    */
   deo?: string;
+  /**
+   * Izričit nov račun za istu porudžbinu i sadržaj posle pune refundacije. Bez njega (i bez `deo`)
+   * takav zahtev se odbija (`PRODAJA_ZAUZETA`).
+   */
+  ponovnoIzdavanje?: boolean;
   /** Uplata za sajt, transakcija za POS. */
   vremeOdluke: Date;
   /** Ime i prezime; za internet „WEB KASA“. */

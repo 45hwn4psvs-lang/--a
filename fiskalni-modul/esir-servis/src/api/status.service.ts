@@ -32,7 +32,7 @@ export class StatusService {
 
   async status(auth: Autentifikacija, prodajnoMestoId?: string): Promise<StatusOdgovor> {
     const okruzenje = MESTA_ZA_KLJUC[auth.okruzenje];
-    const fiscal = this.factory.forOrg(auth.organizationId, [okruzenje]);
+    const fiscal = this.factory.forOrg(auth.organizationId, okruzenje);
     let mesta = await fiscal.mesta();
     if (prodajnoMestoId !== undefined) {
       mesta = mesta.filter((m) => m.mesto.id === prodajnoMestoId);

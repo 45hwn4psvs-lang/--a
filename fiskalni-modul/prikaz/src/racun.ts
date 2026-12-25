@@ -25,6 +25,11 @@ export interface Dodaci {
   reklama?: string;
   /** `electronic`: u HTML/PDF umesto QR koda ide hiperlink (R-071, R-155). */
   dostava?: 'printed' | 'electronic';
+  /**
+   * Konačni račun posle avansa (PU): „Плаћено авансом“, „ПДВ на аванс“ i „Преостало за плаћање“. Ne šalju se
+   * PFR-u, pa ih ESIR dodaje pri štampi. Iznosi su decimalni tekst, npr. "16100.00".
+   */
+  avans?: { placeno: string; pdv: string; preostalo: string };
 }
 
 export interface Racun {
@@ -69,6 +74,42 @@ const OZNAKE: Record<string, [VrstaRacuna, Transakcija]> = Object.fromEntries(
   ]),
 );
 
+export const NATPIS_PLACENO_AVANSOM = 'Плаћено авансом:';
+export const NATPIS_PDV_NA_AVANS = 'ПДВ на аванс:';
+export const NATPIS_PREOSTALO = 'Преостало за плаћање:';
+
+/** "16100.00" → "16.100,00". */
+function iznosZurnala(v: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(v);
+  if (!m) throw new Error(`Neispravan iznos avansa: ${v}`);
+  return `${m[1]}${m[2]!.replace(/\B(?=(\d{3})+$)/g, '.')},${(m[3] ?? '').padEnd(2, '0')}`;
+}
+
+/**
+ * Redovi avansa oko plaćanja, poravnati na širinu žurnala: dva posle „Укупан износ“, „Преостало“ pre sledeće
+ * linije `=`. Redovi žurnala se ne menjaju. `undefined` ako žurnal nema red sa ukupnim iznosom.
+ */
+function saAvansom(redovi: string[], avans: NonNullable<Dodaci['avans']>): string[] | undefined {
+  const i = redovi.findIndex((r) => r.startsWith('Укупан износ:'));
+  if (i < 0) return undefined;
+  const sirina = [...bezKraja(redovi[i]!)].length;
+  const eol = redovi[i]!.endsWith('\r\n') ? '\r\n' : '\n';
+  const red = (natpis: string, v: string): string => {
+    const iznos = iznosZurnala(v);
+    return natpis + ' '.repeat(Math.max(1, sirina - [...natpis].length - iznos.length)) + iznos + eol;
+  };
+  let kraj = redovi.findIndex((r, j) => j > i && r.startsWith('='));
+  if (kraj < 0) kraj = redovi.length;
+  return [
+    ...redovi.slice(0, i + 1),
+    red(NATPIS_PLACENO_AVANSOM, avans.placeno),
+    red(NATPIS_PDV_NA_AVANS, avans.pdv),
+    ...redovi.slice(i + 1, kraj),
+    red(NATPIS_PREOSTALO, avans.preostalo),
+    ...redovi.slice(kraj),
+  ];
+}
+
 /** Redovi sa zadržanim krajem reda; `spojeno === journal`. */
 export const uRedove = (tekst: string): string[] => tekst.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 
@@ -110,6 +151,12 @@ export function pripremi(odgovor: PfrOdgovor, dodaci: Dodaci = {}): Racun {
   if (!imaZavrsni) upozorenja.push('Žurnal nema prepoznatu završnu liniju; QR/URL ide posle žurnala.');
   if (vrsta === 'Advance' && !reklama) upozorenja.push('Avansni račun bez teksta u polju za reklamu (R-069).');
   if (vrsta === 'Advance' && transakcija === 'Refund') upozorenja.push('Avans Refundacija se ne izdaje kupcu (R-068).');
+  let pre = redovi.slice(0, rez);
+  if (dodaci.avans) {
+    const dopunjeni = saAvansom(pre, dodaci.avans);
+    if (dopunjeni) pre = dopunjeni;
+    else upozorenja.push('Žurnal nema red „Укупан износ“: podaci o avansu nisu dodati.');
+  }
 
   return {
     journal,
@@ -120,7 +167,7 @@ export function pripremi(odgovor: PfrOdgovor, dodaci: Dodaci = {}): Racun {
     potpisKupca: vrsta === 'Copy' && transakcija === 'Refund' && dodaci.potpisKupca !== false,
     reklama,
     elektronski: dodaci.dostava === 'electronic',
-    pre: redovi.slice(0, rez),
+    pre,
     posle: redovi.slice(rez),
     upozorenja,
   };

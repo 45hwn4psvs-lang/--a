@@ -73,19 +73,23 @@ export function izvedeniRacun(original: PripremljenRacun, o: OpcijeIzvedenog): P
   });
   const ukupno = izBigInt(stavke.reduce((z, s) => z + BigInt(s.ukupno), 0n));
 
+  // Kopija konačnog ostaje kakva je bila; refundacija vraća i deo plaćen avansom.
+  const avans = o.vrsta === 'Copy' && o.transakcija === original.transakcija ? original.avans : undefined;
+  const izvorna = avans || !original.avans ? original.placanja : spojiPlacanja(original.placanja, original.avans.placanja);
+
   let placanja: Placanje[];
   if (o.placanja) {
     placanja = o.placanja;
   } else if (ukupno === original.ukupno) {
-    placanja = original.placanja;
+    placanja = izvorna;
   } else {
-    const vrste = [...new Set(original.placanja.map((p) => p.vrsta))];
+    const vrste = [...new Set(izvorna.map((p) => p.vrsta))];
     if (vrste.length !== 1 || vrste[0] === undefined) {
       throw new FiskalnaGreska('PLACANJE_NEJASNO', 'Original je plaćen na više načina: navedite kako se vraća novac.');
     }
     placanja = [{ vrsta: vrste[0], iznos: ukupno }];
   }
-  const zbirPl = placanja.reduce((z, p) => z + BigInt(p.iznos), 0n);
+  const zbirPl = placanja.reduce((z, p) => z + BigInt(p.iznos), BigInt(avans?.placeno ?? 0));
   if (zbirPl !== BigInt(ukupno)) throw new FiskalnaGreska('PLACANJE_NEJASNO', 'Zbir plaćanja nije jednak iznosu dokumenta.');
 
   const kupac = o.kupac ?? original.kupac;
@@ -100,7 +104,15 @@ export function izvedeniRacun(original: PripremljenRacun, o: OpcijeIzvedenog): P
     ...(kupac ? { kupac } : {}),
     referenca: o.referenca,
     ...(original.napomena ? { napomena: original.napomena } : {}),
+    ...(avans ? { avans } : {}),
   };
+}
+
+/** Zbir po vrsti plaćanja, bez nultih. */
+function spojiPlacanja(...liste: Placanje[][]): Placanje[] {
+  const m = new Map<VrstaPlacanja, bigint>();
+  for (const p of liste.flat()) m.set(p.vrsta, (m.get(p.vrsta) ?? 0n) + BigInt(p.iznos));
+  return [...m].filter(([, iznos]) => iznos !== 0n).map(([vrsta, iznos]) => ({ vrsta, iznos: izBigInt(iznos) }));
 }
 
 /** Zahtev koji se čuva uz izvedeni dokument (za ponovno slanje, Minimax i ekran). */

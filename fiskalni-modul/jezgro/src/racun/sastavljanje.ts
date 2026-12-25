@@ -2,6 +2,7 @@ import type { EmostMesto } from '../domen/fiskalno-mesto.js';
 import { FiskalnaGreska } from '../domen/greske.js';
 import { jeCeoBroj, kolicina, pomnozi, type Kolicina } from '../domen/kolicina.js';
 import { izBigInt, oduzmi, podeliZaokruzi, type Para } from '../domen/novac.js';
+import { VrstaPlacanja } from '../domen/tipovi.js';
 import type {
   Placanje,
   PorezPoOznaci,
@@ -53,12 +54,27 @@ export interface PripremljenRacun {
   referenca?: Referenca;
   napomena?: string;
   posTime?: Date;
+  /** Konačni račun posle avansa; ne šalje se PFR-u (PU: podatak koji dodaje ESIR pri štampi). */
+  avans?: PlacenoAvansom;
+}
+
+export interface PlacenoAvansom {
+  /** „Плаћено авансом“: iznos refundiranog avansa koji pokriva ovaj račun. */
+  placeno: Para;
+  /** „ПДВ на аванс“: porez sa Avans Refundacije. */
+  pdv: Para;
+  /** Načini kojima je taj avans bio plaćen (za kasniju refundaciju konačnog). */
+  placanja: Placanje[];
 }
 
 export interface OpcijeSastavljanja {
-  vrsta: Exclude<VrstaRacuna, 'Training'>;
+  vrsta: VrstaRacuna;
   transakcija: Transakcija;
   referenca?: Referenca;
+  /** Plaćanja zahteva tada pokrivaju samo ostatak: plaćanja + avans = ukupno. */
+  avans?: PlacenoAvansom;
+  /** Samo probno sastavljanje konačnog, dok iznos avansa još nije poznat. */
+  bezProverePlacanja?: boolean;
 }
 
 export type RezultatSastavljanja = { ok: true; racun: PripremljenRacun } | { ok: false; razlozi: RazlogZaPregled[] };
@@ -111,6 +127,13 @@ function stavkePoslePopusta(
     { ...osnova, kolicina: k1, cena: izBigInt(p1), ukupno: izBigInt((n - 1n) * p1) },
     { ...osnova, kolicina: kolicina(1000), cena: izBigInt(p2), ukupno: izBigInt(p2) },
   ];
+}
+
+/** Kad avans pokriva ceo račun, PFR dobija jedno plaćanje od 0 (TODO(sandbox): potvrditi). */
+function placanjaOstatka(placanja: Placanje[], avans: PlacenoAvansom): Placanje[] {
+  const ostatak = placanja.filter((p) => p.iznos !== 0);
+  if (ostatak.length) return ostatak;
+  return [{ vrsta: avans.placanja[0]?.vrsta ?? VrstaPlacanja.Other, iznos: izBigInt(0n) }];
 }
 
 export function sastaviRacun(
@@ -174,7 +197,8 @@ export function sastaviRacun(
 
   const ukupno = izBigInt(sastavljene.reduce((z, s) => z + BigInt(s.stavka.ukupno), 0n));
   const r1 = proveriDoPare(ukupno, zahtev.ocekivaniIznos, 'Zbir stavki');
-  const r2 = proveriDoPare(zbirPlacanja(pl.placanja), ukupno, 'Zbir plaćanja');
+  const zaPlacanje = opcije.avans ? oduzmi(ukupno, opcije.avans.placeno) : ukupno;
+  const r2 = opcije.bezProverePlacanja ? undefined : proveriDoPare(zbirPlacanja(pl.placanja), zaPlacanje, opcije.avans ? 'Zbir plaćanja (bez avansa)' : 'Zbir plaćanja');
   if (r1) razlozi.push(r1);
   if (r2) razlozi.push(r2);
   if (razlozi.length) return { ok: false, razlozi };
@@ -186,7 +210,8 @@ export function sastaviRacun(
     vrsta,
     transakcija: opcije.transakcija,
     stavke: sastavljene.map((s) => s.stavka),
-    placanja: pl.placanja,
+    placanja: opcije.avans ? placanjaOstatka(pl.placanja, opcije.avans) : pl.placanja,
+    ...(opcije.avans ? { avans: opcije.avans } : {}),
     ukupno,
     porezi: poreziPoOznaci(sastavljene.map((s) => ({ ukupno: s.stavka.ukupno, stopa: s.stopa }))),
     kasir: zahtev.kasir,

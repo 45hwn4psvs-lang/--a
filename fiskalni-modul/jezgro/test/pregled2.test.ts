@@ -83,12 +83,14 @@ describe('nalaz 1: ključ prodaje ne vraća tiho tuđ sadržaj', () => {
     expect(pfr.svi()).toHaveLength(2);
   });
 
-  it('posle storna ispravljen račun se izdaje; ponovljen nov zahtev ga vraća', async () => {
+  it('posle storna ispravljen račun se izdaje na izričit zahtev; ponovljen nov zahtev ga vraća', async () => {
     const o = await okruzenje();
     const pfr = lazniVpfr(o);
     const a = await o.servis.izdaj(zahtev());
     await o.servis.storno(a.rezultat!.pfrBroj, { kljuc: 's1', razlog: 'pogrešan ID kupca' });
-    const b = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2', kupac: { buyerId: '10:123456789' } }));
+    const ispravljen = { kupac: { buyerId: '10:123456789' } };
+    expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2', ...ispravljen })))).toBe('PRODAJA_ZAUZETA');
+    const b = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2', ...ispravljen, ponovnoIzdavanje: true }));
     expect(b.id).not.toBe(a.id);
     expect(b.stanje).toBe('FISCALIZED');
     expect((await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k3' }))).id).toBe(b.id);
@@ -165,7 +167,7 @@ describe('nalaz 2: kasno potpisan raniji pokušaj', () => {
     expect(fiskalizovani(o)).toHaveLength(1);
   });
 
-  it('stari zapis bez liste pokušaja: stari RequestId ostaje kao pokušaj 0', async () => {
+  it('stari zapis bez podataka o identitetu: „ne postoji“ ne dozvoljava novo slanje; nalaz se i dalje prihvata', async () => {
     const o = await okruzenje();
     const pfr = lazniVpfr(o, (i) => (i === 1 ? { odgovor: 'pre_slanja', potpisPosleMs: 3 * MIN } : {}));
     const a = await o.servis.izdaj(zahtev());
@@ -174,9 +176,11 @@ describe('nalaz 2: kasno potpisan raniji pokušaj', () => {
     o.sat.pomeri(MIN);
     await o.servis.obradiNaCekanju();
     const z = (await o.servis.zapis('k1'))!;
-    expect(z.pokusajiSlanja?.map((p) => [p.broj, p.requestId === a.requestId])).toEqual([[0, true], [2, false]]);
+    expect([z.stanje, z.razlozi.map((r) => r.kod)]).toEqual(['RECONCILING', ['identitet_pfr_promenjen']]);
+    expect(o.pozivi()).toHaveLength(1);
     o.sat.pomeri(15 * MINUT);
-    await o.servis.naknadnaProvera();
+    expect((await o.servis.proveriKodPU('k1')).requestId).toBe(a.requestId);
+    expect((await o.servis.zapis('k1'))!.stanje).toBe('FISCALIZED');
     await sveUpisano(o, pfr.svi());
   });
 
@@ -522,7 +526,7 @@ describe('nalaz 7: 401/403, a račun ipak potpisan', () => {
     const o = await okruzenje();
     potpisPa403(o, () => json(500, {}));
     await o.servis.izdaj(zahtev());
-    expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_ZAUZETA');
+    expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_NA_PROVERI');
     expect(o.pozivi()).toHaveLength(1);
   });
 });
@@ -549,10 +553,22 @@ describe('nalaz 10: GET samo pod istim identitetom (UID, URL, sertifikat)', () =
     return { o, tajne, pfr, servis: drugaInstanca(o, { emost }) };
   }
 
-  it.each(izmene)('promenjen %s: nema GET-a ni ponovnog slanja; posle vraćanja se razrešava', async (_, izmeni) => {
+  it.each(izmene.slice(0, 2))('promenjen %s: raniji pokušaj se proverava pod identitetom kojim je poslat', async (_, izmeni) => {
     const { o, tajne, servis } = await sa((i) => (i === 1 ? { odgovor: 'timeout' } : {}));
     await servis.izdaj(zahtev());
-    const vrati = izmeni(o, tajne);
+    izmeni(o, tajne);
+    o.sat.pomeri(MIN);
+    await servis.proveriKodPU('k1');
+    expect((await servis.zapis('k1'))?.stanje).toBe('FISCALIZED');
+    const get = o.http.zahtevi.filter((z) => z.url.includes('/invoices/')).at(-1)!;
+    expect(new URL(get.url).host).toBe(new URL(MESTO.vpfrUrl!).host);
+    expect(o.pozivi()).toHaveLength(1);
+  });
+
+  it('sertifikat prepisan pod istom referencom: nema GET-a ni ponovnog slanja; posle vraćanja se razrešava', async () => {
+    const { o, tajne, servis } = await sa((i) => (i === 1 ? { odgovor: 'timeout' } : {}));
+    await servis.izdaj(zahtev());
+    const vrati = izmene[2]![1](o, tajne);
     const pre = o.http.zahtevi.length;
     o.sat.pomeri(MIN);
     await servis.proveriKodPU('k1');

@@ -48,7 +48,7 @@ export class TaxCoreProvider implements FiscalProvider {
 
   private konektor(mesto: EmostMesto): PfrConnector {
     // Adresa i sertifikat su u ključu: posle izmene mesta ne sme da ostane konektor sa starim.
-    const kljuc = JSON.stringify([mesto.organizationId ?? '', mesto.id, mesto.vpfrUrl, mesto.sertifikatRef]);
+    const kljuc = JSON.stringify([mesto.organizationId ?? '', mesto.id, mesto.vpfrUrl, mesto.sertifikatRef, mesto.jid ?? '']);
     const postojeci = this.konektori.get(kljuc);
     if (postojeci) return postojeci;
     const k = this.o.konektor
@@ -94,7 +94,7 @@ export class TaxCoreProvider implements FiscalProvider {
 
   async identitet(mesto: FiskalnoMesto): Promise<IdentitetPfr> {
     const m = samoEmost(mesto);
-    const i: IdentitetPfr = { url: m.vpfrUrl.replace(/\/$/, '') };
+    const i: IdentitetPfr = { url: m.vpfrUrl.replace(/\/$/, ''), sertifikatRef: m.sertifikatRef };
     if (m.jid) i.uid = m.jid;
     try {
       const t = await this.o.tajne.procitaj(m.sertifikatRef);
@@ -103,6 +103,15 @@ export class TaxCoreProvider implements FiscalProvider {
       // Bez tajni ionako nema slanja.
     }
     return i;
+  }
+
+  async zaIdentitet(mesto: FiskalnoMesto, identitet: IdentitetPfr): Promise<FiskalnoMesto | undefined> {
+    const m = samoEmost(mesto);
+    const stari: EmostMesto = { ...m, vpfrUrl: identitet.url, sertifikatRef: identitet.sertifikatRef ?? m.sertifikatRef };
+    if (identitet.uid !== undefined) stari.jid = identitet.uid;
+    if (identitet.sertifikat === undefined) return stari;
+    // Stari sertifikat je upotrebljiv samo ako pod referencom i dalje stoji isti fajl.
+    return (await this.identitet(stari)).sertifikat === identitet.sertifikat ? stari : undefined;
   }
 
   async proveriVezu(mesto: FiskalnoMesto): Promise<StanjeVeze> {

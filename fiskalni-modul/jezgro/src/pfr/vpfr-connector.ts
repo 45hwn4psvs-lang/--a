@@ -141,6 +141,6 @@ export class VpfrConnector implements PfrConnector {
       }
     }
     // 404 je češće pogrešna ruta ili proxy nego „nema računa“; kao i prazno telo, ostaje NEJASNO.
-    return { klasa: 'NEJASNO', poruka: `HTTP ${o.status}` };
+    return { klasa: 'NEJASNO', poruka: `HTTP ${o.status}`, ...(o.status === 401 || o.status === 403 ? { odbijen: true } : {}) };
   }
 }

@@ -19,6 +19,11 @@ export class ServisFiskal extends FiscalService {
     }
     const referenca = { pfrBroj: original.rezultat.pfrBroj, vreme: original.rezultat.sdcDateTime };
     const kasir = r.kasir ?? original.kasir;
+    // Predračun se refundira samo ceo, pa i samo jednom.
+    const ranija = (await this.o.skladiste.poOriginalu(original.id)).find(
+      (z) => z.transakcija === 'Refund' && z.vrsta === 'Proforma' && z.stanje !== 'REJECTED' && z.stanje !== 'OTKAZAN' && z.kljuc !== r.kljuc,
+    );
+    if (ranija) throw new FiskalnaGreska('NEDOZVOLJENA_RADNJA', 'Predračun je već refundiran (ili je refundacija u toku).', { pfrBroj });
     const { posTime: _vreme, ...osnova } = original.pripremljen;
     const { posTime: _vremeZahteva, ...zahtev } = original.zahtev;
     return this.obradi(
@@ -29,6 +34,8 @@ export class ServisFiskal extends FiscalService {
         pripremljen: { ...osnova, transakcija: 'Refund', referenca, kupac: r.kupac, kasir },
         referenca,
         originalId: original.id,
+        // I baza (provera pod bravom originala) tada odbija drugu refundaciju iz drugog procesa.
+        refundiraneStavke: original.pripremljen.stavke.map((s, stavka) => ({ stavka, kolicina: s.kolicina })),
         ...(original.fiskalnoMestoId !== undefined ? { mestoId: original.fiskalnoMestoId } : {}),
         ...(original.stampa !== undefined ? { stampa: original.stampa } : {}),
       },

@@ -20,6 +20,8 @@ import type { AvansApi, LanacApi, OtvaranjeAvansaApi, PovracajAvansaApi, UplataA
 
 /** Dozvoljeno odstupanje sata klijenta za `paid_at`. */
 const ODSTUPANJE_SATA_MS = 5 * 60_000;
+/** Najstarija uplata prenosom koja se još fiskalizuje sa ranijim `paid_at` (izvod stiže sa zakašnjenjem). */
+const NAJSTARIJI_PRENOS_MS = 5 * 24 * 60 * 60_000;
 
 function poOznakama(s: OtvaranjeAvansaApi['specification']): { oznake: PimOznaka[]; specifikacija: Partial<Record<PimOznaka, ReturnType<typeof para>>>; iznos: ReturnType<typeof para> } {
   const specifikacija: Partial<Record<PimOznaka, ReturnType<typeof para>>> = {};
@@ -61,14 +63,14 @@ export class AdvancesService {
     const fiscal = this.racuni.fiscal(auth);
     const { porudzbina, mesto } = await this.lanac(fiscal, chainId);
     const kljuc = this.racuni.kljucJezgra(auth, idemKljuc);
-    const zahtev = (vreme: Date) => zahtevJezgra(b, kljuc, mesto.mesto.id, vreme, porudzbina, true);
+    const zahtev = (vreme: Date) => zahtevJezgra(b, kljuc, mesto.mesto.id, vreme, porudzbina, true, true);
     zahtev(this.sat.sad()); // samo provera iznosa i kupca
 
     // Jezgro je idempotentno po ovom ključu: ponovljen zahtev vraća iste račune, ili šalje konačni koji nedostaje.
     const izvrsi = async (vreme: Date): Promise<Ishod<ZatvaranjeApi> & { zapisId: string }> => {
       const postojao = (await fiscal.skladiste.poKljucu(`${kljuc}:konacni`)) !== undefined;
       if (!postojao) this.racuni.zahtevajEsirBroj(auth);
-      const zapisi = await fiscal.service.zatvoriAvans(porudzbina, { zahtev: zahtev(vreme), poslednji: b.last });
+      const zapisi = await this.racuni.saDetaljima(fiscal, () => fiscal.service.zatvoriAvans(porudzbina, { zahtev: zahtev(vreme), poslednji: b.last }));
       const prikazi = async (z: ZapisRacuna | undefined) => {
         if (!z) return null;
         const { copy: _kopija, ...racun } = await this.racuni.prikazi(fiscal, auth, z);
@@ -160,9 +162,15 @@ export class AdvancesService {
       ...(uplaceno ? { posTime: uplaceno } : {}),
     });
     fiscal.zaAvans(mestoId);
-    return this.planAvansa(fiscal, auth, kljuc, porudzbina, (vreme) =>
-      prva ? fiscal.service.otvoriAvans(uplata(vreme)) : fiscal.service.dodajUplatu(uplata(vreme)),
-    );
+    return this.planAvansa(fiscal, auth, kljuc, porudzbina, (vreme) => {
+      // Prema vremenu prvog prijema, pa i ponovljen zahtev prolazi isto. TODO(pravno): rok za prenos.
+      if (uplaceno && vreme.getTime() - uplaceno.getTime() > ODSTUPANJE_SATA_MS) {
+        if (b.payments.some((p) => p.method !== 'wire_transfer') || vreme.getTime() - uplaceno.getTime() > NAJSTARIJI_PRENOS_MS) {
+          throw new ApiProblem(422, 'invalid_paid_at', 'paid_at u prošlosti dozvoljen je samo za wire_transfer, najviše 5 dana unazad.');
+        }
+      }
+      return prva ? fiscal.service.otvoriAvans(uplata(vreme)) : fiscal.service.dodajUplatu(uplata(vreme));
+    });
   }
 
   private planAvansa(
@@ -181,7 +189,7 @@ export class AdvancesService {
       ponovi: async (zapisId) => ({ ...(await this.racuni.ponovi(fiscal, auth, zapisId)), chain: await this.stanje(fiscal, porudzbina) }),
       izvrsi: async (vreme) => {
         this.racuni.zahtevajEsirBroj(auth);
-        const z = await posao(vreme);
+        const z = await this.racuni.saDetaljima(fiscal, () => posao(vreme));
         return { zapisId: z.id, odgovor: await odgovor(z), ponovljen: z.kljuc !== kljuc };
       },
     };
@@ -197,6 +205,7 @@ export class AdvancesService {
   }
 
   private async stanje(fiscal: OrgFiscal, porudzbina: string): Promise<LanacApi> {
-    return prikaziLanac(porudzbina, await fiscal.service.avans(porudzbina));
+    const avans = await fiscal.service.avans(porudzbina);
+    return prikaziLanac(porudzbina, avans, await fiscal.skladiste.javniIdovi((avans?.duplikati ?? []).map((d) => d.id)));
   }
 }

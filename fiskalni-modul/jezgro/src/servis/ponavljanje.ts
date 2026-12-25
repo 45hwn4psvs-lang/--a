@@ -24,7 +24,7 @@ export function krajSlanja(z: ZapisRacuna): number | undefined {
 }
 
 /** Pokušaji za GET; stariji zapis bez liste ima samo poslednji RequestId. */
-export function pokusajiZaProveru(z: ZapisRacuna): Pick<PokusajSlanja, 'requestId' | 'identitet' | 'klasa' | 'proveriPreNovog'>[] {
+export function pokusajiZaProveru(z: ZapisRacuna): Pick<PokusajSlanja, 'requestId' | 'identitet' | 'klasa' | 'proveriPreNovog' | 'esirBroj'>[] {
   return z.pokusajiSlanja?.length ? z.pokusajiSlanja : [{ requestId: z.requestId }];
 }
 
@@ -59,10 +59,14 @@ export function kljucProdaje(
   // Refundacije avansa (pri zatvaranju i povraćaj kupcu) nemaju original i dele isti ključ: isti novac.
   // Prodavnica nije u njemu: povraćaj i zatvaranje ne moraju doći iz iste (uvezen lanac, drugi kanal).
   const povracajAvansa = d.vrsta === 'Advance' && d.transakcija === 'Refund' && d.originalId === undefined;
-  const izvor = d.transakcija === 'Refund' ? (d.originalId ?? null) : null;
+  // `originalId` ima i prodaja koja ispravlja dupliranu refundaciju: ona nije ista prodaja kao porudžbina.
+  const izvor = d.originalId ?? null;
   const prodavnica = povracajAvansa ? null : zahtev.prodavnica;
   return `prodaja:${hesTela([organizationId, prodavnica, zahtev.porudzbina, d.vrsta, d.transakcija, izvor, zahtev.deo ?? ''])}`;
 }
+
+/** Ista porudžbina je ista i sa razmacima na krajevima ili drugim Unicode zapisom. */
+export const normalizujPorudzbinu = (porudzbina: string): string => porudzbina.normalize('NFC').trim();
 
 /** Da li dva zahteva opisuju istu robu i iznos (ponovljen zahtev pod novim ključem). */
 export function istiSadrzaj(a: ZahtevZaRacun | undefined, b: ZahtevZaRacun): boolean {

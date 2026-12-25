@@ -28,6 +28,8 @@ const sema = z.object({
   /** ESIR broj na računu (R-056) = IB rešenja o odobrenju + „/“ + verzija softvera. Oba ili nijedno. */
   ESIR_IB: z.string().regex(/^[^\s/]+$/).optional(),
   ESIR_VERZIJA: z.string().regex(/^[^\s/]+$/).optional(),
+  /** `1`: ESIR_VERZIJA se namerno razlikuje od verzije paketa (npr. rešenje PU navodi drugu oznaku). */
+  ESIR_VERZIJA_IZRICITA: z.enum(['0', '1']).optional(),
 });
 
 export interface Config {
@@ -68,6 +70,10 @@ export function ucitajConfig(env: Record<string, string | undefined> = process.e
   const delova = [e.ESIR_RESENJE_PU_BROJ, e.ESIR_RESENJE_PU_IB, e.ESIR_RESENJE_PU_VERZIJA].filter(Boolean).length;
   if (delova !== 0 && delova !== 3) throw new Error('Rešenje PU traži sva tri polja: ESIR_RESENJE_PU_BROJ, _IB i _VERZIJA.');
   if (Boolean(e.ESIR_IB) !== Boolean(e.ESIR_VERZIJA)) throw new Error('ESIR broj traži oba polja: ESIR_IB i ESIR_VERZIJA.');
+  const serviceVersion = verzijaPaketa();
+  if (e.ESIR_VERZIJA && e.ESIR_VERZIJA !== serviceVersion && e.ESIR_VERZIJA_IZRICITA !== '1') {
+    throw new Error(`ESIR_VERZIJA (${e.ESIR_VERZIJA}) nije verzija ovog softvera (${serviceVersion}); ako je namerno, postavite ESIR_VERZIJA_IZRICITA=1.`);
+  }
   const esirBroj = e.ESIR_IB ? `${e.ESIR_IB}/${e.ESIR_VERZIJA}` : undefined;
   if (esirBroj && esirBroj.length > 60) throw new Error('ESIR broj (ESIR_IB/ESIR_VERZIJA) ima najviše 60 znakova.');
   if (esirBroj && delova === 3 && (e.ESIR_IB !== e.ESIR_RESENJE_PU_IB || e.ESIR_VERZIJA !== e.ESIR_RESENJE_PU_VERZIJA)) {
@@ -90,6 +96,6 @@ export function ucitajConfig(env: Record<string, string | undefined> = process.e
       delova === 3
         ? { broj: e.ESIR_RESENJE_PU_BROJ as string, ibEsir: e.ESIR_RESENJE_PU_IB as string, verzija: e.ESIR_RESENJE_PU_VERZIJA as string }
         : undefined,
-    serviceVersion: verzijaPaketa(),
+    serviceVersion,
   };
 }

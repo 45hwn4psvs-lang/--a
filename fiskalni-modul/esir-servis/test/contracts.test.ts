@@ -86,7 +86,7 @@ describe('refundacije iz dva procesa na istoj bazi', () => {
       const pre = postovi();
       pfr.kasnjenjeMs = krug * 40;
       const ishodi = await Promise.allSettled(
-        [dbA, dbB].map((db) => fabrika(db).forOrg(t.org).service.refundiraj(original.invoice_number as string, { kljuc: `${t.org}:${noviKljuc()}`, kupac: KUPAC })),
+        [dbA, dbB].map((db) => fabrika(db).forOrg(t.org, 'sandbox').service.refundiraj(original.invoice_number as string, { kljuc: `${t.org}:${noviKljuc()}`, kupac: KUPAC })),
       );
       pfr.kasnjenjeMs = 0;
       expect(ishodi.filter((i) => i.status === 'fulfilled')).toHaveLength(1);

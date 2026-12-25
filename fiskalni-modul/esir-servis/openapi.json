@@ -203,6 +203,10 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                      },
+                      "reissue": {
+                        "description": "Izričit nov račun za porudžbinu čiji je isti račun potpuno refundiran (npr. posle storna). Bez njega (i bez deo): 409 sale_already_recorded.",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -589,6 +593,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -922,6 +954,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -1112,6 +1172,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -1154,6 +1215,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -1339,6 +1401,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -1672,6 +1762,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -1862,6 +1980,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -1904,6 +2023,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -2089,6 +2209,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -2422,6 +2570,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -2612,6 +2788,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -2654,6 +2831,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -2786,7 +2964,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3092,6 +3270,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -3425,6 +3631,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -3615,6 +3849,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -3657,6 +3892,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -3842,6 +4078,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -4175,6 +4439,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -4365,6 +4657,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -4407,6 +4700,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -4592,6 +4886,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -4925,6 +5247,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -5115,6 +5465,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -5157,6 +5508,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -5289,7 +5641,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5622,6 +5974,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -5955,6 +6335,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -6145,6 +6553,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -6187,6 +6596,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -6372,6 +6782,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -6705,6 +7143,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -6895,6 +7361,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -6937,6 +7404,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -7122,6 +7590,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -7455,6 +7951,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -7645,6 +8169,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -7687,6 +8212,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -7819,7 +8345,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8160,6 +8686,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -8493,6 +9047,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -8683,6 +9265,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -8725,6 +9308,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -8893,7 +9477,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9006,7 +9590,7 @@
             "bearer": []
           }
         ],
-        "summary": "Operater prihvata račun nađen kod PU (samo test_ ključ)",
+        "summary": "Operater prihvata račun nađen kod PU (live_: operatorski ključ)",
         "tags": [
           "receipts"
         ]
@@ -9227,6 +9811,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -9560,6 +10172,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -9750,6 +10390,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -9792,6 +10433,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -9960,7 +10602,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10073,7 +10715,7 @@
             "bearer": []
           }
         ],
-        "summary": "Operater odbacuje nalaz: zapis nema svoj račun kod PU (samo test_ ključ)",
+        "summary": "Operater odbacuje nalaz: zapis nema svoj račun kod PU (live_: operatorski ključ)",
         "tags": [
           "receipts"
         ]
@@ -10266,6 +10908,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -10599,6 +11269,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -10789,6 +11487,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -10831,6 +11530,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -10963,7 +11663,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11221,6 +11921,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -11554,6 +12282,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -11744,6 +12500,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -11786,6 +12543,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -12270,6 +13028,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -12603,6 +13389,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -12793,6 +13607,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -12924,6 +13739,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -12936,7 +13774,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -12957,6 +13796,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -13143,6 +13983,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -13476,6 +14344,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -13666,6 +14562,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -13797,6 +14694,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -13809,7 +14729,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -13830,6 +14751,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -14016,6 +14938,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -14349,6 +15299,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -14539,6 +15517,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -14670,6 +15649,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -14682,7 +15684,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -14703,6 +15706,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -14836,7 +15840,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15291,6 +16295,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -15624,6 +16656,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -15814,6 +16874,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -15945,6 +17006,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -15957,7 +17041,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -15978,6 +17063,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -16164,6 +17250,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -16497,6 +17611,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -16687,6 +17829,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -16818,6 +17961,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -16830,7 +17996,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -16851,6 +18018,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -17037,6 +18205,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -17370,6 +18566,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -17560,6 +18784,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -17691,6 +18916,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -17703,7 +18951,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -17724,6 +18973,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -17857,7 +19107,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18090,7 +19340,6 @@
                     "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
                   },
                   "payments": {
-                    "minItems": 1,
                     "maxItems": 10,
                     "type": "array",
                     "items": {
@@ -18125,7 +19374,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "description": "Plaćanja za ceo iznos konačnog računa, uključujući deo pokriven avansom."
+                    "description": "Samo ostatak posle avansa: plaćanja + iznos refundiranog avansa = ukupno (inače 422 payment_mismatch). Kad avans pokriva sve: prazan niz."
                   },
                   "buyer": {
                     "type": "object",
@@ -18296,6 +19545,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -18308,7 +19580,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     },
@@ -18471,6 +19744,34 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
                             },
                             "buyer": {
                               "anyOf": [
@@ -18662,6 +19963,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -18846,6 +20148,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -19036,6 +20366,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -19189,6 +20520,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -19201,7 +20555,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     },
@@ -19364,6 +20719,34 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
                             },
                             "buyer": {
                               "anyOf": [
@@ -19555,6 +20938,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -19739,6 +21123,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -19929,6 +21341,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -20082,6 +21495,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -20094,7 +21530,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     },
@@ -20257,6 +21694,34 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
                             },
                             "buyer": {
                               "anyOf": [
@@ -20448,6 +21913,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -20632,6 +22098,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -20822,6 +22316,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -20967,7 +22462,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21376,6 +22871,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -21709,6 +23232,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -21899,6 +23450,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -22030,6 +23582,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -22042,7 +23617,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -22063,6 +23639,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -22249,6 +23826,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -22582,6 +24187,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -22772,6 +24405,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -22903,6 +24537,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -22915,7 +24572,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -22936,6 +24594,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -23122,6 +24781,34 @@
                         "null"
                       ]
                     },
+                    "advance": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "paid": {
+                              "type": "string"
+                            },
+                            "vat": {
+                              "type": "string"
+                            },
+                            "remaining": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "paid",
+                            "vat",
+                            "remaining"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                    },
                     "buyer": {
                       "anyOf": [
                         {
@@ -23455,6 +25142,34 @@
                                 "null"
                               ]
                             },
+                            "advance": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "paid": {
+                                      "type": "string"
+                                    },
+                                    "vat": {
+                                      "type": "string"
+                                    },
+                                    "remaining": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "paid",
+                                    "vat",
+                                    "remaining"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
+                            },
                             "buyer": {
                               "anyOf": [
                                 {
@@ -23645,6 +25360,7 @@
                             "items",
                             "payments",
                             "change",
+                            "advance",
                             "buyer",
                             "esir_number",
                             "flags",
@@ -23776,6 +25492,29 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "unresolved_duplicates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "receipt_id": {
+                                "type": "string"
+                              },
+                              "invoice_number": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "receipt_id",
+                              "invoice_number"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Duplirani dokumenti lanca kod PU: stornirajte ih (POST /v1/receipts/{id}/storno) pre zatvaranja ili povraćaja."
                         }
                       },
                       "required": [
@@ -23788,7 +25527,8 @@
                         "paid_total",
                         "remaining_total",
                         "taxes",
-                        "documents"
+                        "documents",
+                        "unresolved_duplicates"
                       ],
                       "additionalProperties": false
                     }
@@ -23809,6 +25549,7 @@
                     "items",
                     "payments",
                     "change",
+                    "advance",
                     "buyer",
                     "esir_number",
                     "flags",
@@ -23942,7 +25683,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {

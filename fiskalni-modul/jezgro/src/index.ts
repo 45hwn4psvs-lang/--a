@@ -37,7 +37,7 @@ export { proveriPodesavanje, zahtevajIspravnoPodesavanje, type ProblemPodesavanj
 export { izaberiFiskalnoMesto, type UlazRutiranja, type RezultatRutiranja } from './rutiranje/pravila.js';
 export type { TabelaPimUPU } from './mapiranje/poreske-oznake.js';
 export type { TabelaPlacanja, RezimPlacanja } from './mapiranje/placanja.js';
-export type { Tabele, PripremljenRacun, PripremljenaStavka, Referenca } from './racun/sastavljanje.js';
+export type { Tabele, PripremljenRacun, PripremljenaStavka, Referenca, PlacenoAvansom } from './racun/sastavljanje.js';
 
 // Servis
 export {

@@ -3,7 +3,7 @@ import { FiskalnaGreska } from '../domen/greske.js';
 import type { PoreskeStope, StanjeObrade } from '../domen/tipovi.js';
 import type { ZapisRacuna, ZapisToka } from '../domen/zapis.js';
 import type { Rezervacija, Skladiste } from '../portovi/skladiste.js';
-import { kanonskiJson } from '../servis/idempotentnost.js';
+import { Brava, kanonskiJson } from '../servis/idempotentnost.js';
 import { odgovaraFilteru, vremeZapisa, type FilterRacuna, type RezultatPretrage, type Stranica } from '../servis/pretraga.js';
 
 const kopija = <T>(v: T): T => structuredClone(v);
@@ -15,6 +15,11 @@ export class MemorijskoSkladiste implements Skladiste {
   private readonly dnevnik: ZapisToka[] = [];
   private readonly stopeMesta = new Map<string, PoreskeStope>();
   private readonly lanci = new Map<string, AvansniLanac>();
+  private readonly brava = new Brava();
+
+  zakljucano<T>(predmet: string, posao: () => Promise<T>): Promise<T> {
+    return this.brava.uRedu(predmet, posao);
+  }
 
   async rezervisiKljuc(kljuc: string, hesTela: string, zapisId: string): Promise<Rezervacija> {
     // Bez `await` pre provere: u jednoj niti je ovo atomično (u bazi: jedinstven ključ).

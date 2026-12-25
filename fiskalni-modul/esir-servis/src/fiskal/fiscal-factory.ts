@@ -54,15 +54,10 @@ class ProviderPoMestu implements FiscalProvider {
   constructor(
     private readonly unutra: TaxCoreProvider,
     private readonly pimZa: (mestoId: string) => TabelaPimUPU | undefined,
-    private readonly jeObuka: (kljuc: string) => Promise<boolean>,
   ) {}
 
-  async pripremi(...[zahtev, mesto, tabele, opcije]: Parameters<FiscalProvider['pripremi']>): ReturnType<FiscalProvider['pripremi']> {
-    const r = await this.unutra.pripremi(zahtev, mesto, { ...tabele, pim: this.pimZa(mesto.id) ?? {} }, opcije);
-    // Jezgro pri sastavljanju Training svodi na Normal; vrsta zapisa (upisana pre pripreme) ga vraća.
-    // TODO(jezgro): `OpcijeSastavljanja.vrsta` treba da primi i Training.
-    if (r.ok && (await this.jeObuka(zahtev.kljucIdempotentnosti))) return { ok: true, racun: { ...r.racun, vrsta: 'Training' } };
-    return r;
+  pripremi(...[zahtev, mesto, tabele, opcije]: Parameters<FiscalProvider['pripremi']>): ReturnType<FiscalProvider['pripremi']> {
+    return this.unutra.pripremi(zahtev, mesto, { ...tabele, pim: this.pimZa(mesto.id) ?? {} }, opcije);
   }
   izdaj(...[mesto, racun, requestId]: Parameters<FiscalProvider['izdaj']>): ReturnType<FiscalProvider['izdaj']> {
     // R-047: opciono polje kupca samo na Promet Prodaji. Jezgro ga prenosi na kopiju, pa se ovde izostavlja.
@@ -77,6 +72,9 @@ class ProviderPoMestu implements FiscalProvider {
   }
   identitet(...a: Parameters<NonNullable<FiscalProvider['identitet']>>): ReturnType<NonNullable<FiscalProvider['identitet']>> {
     return this.unutra.identitet(...a);
+  }
+  zaIdentitet(...a: Parameters<NonNullable<FiscalProvider['zaIdentitet']>>): ReturnType<NonNullable<FiscalProvider['zaIdentitet']>> {
+    return this.unutra.zaIdentitet(...a);
   }
 }
 
@@ -115,7 +113,7 @@ export class OrgFiscal {
   constructor(
     private readonly db: Db,
     readonly organizationId: string,
-    private readonly okruzenja: readonly OkruzenjeMesta[] | undefined,
+    private readonly okruzenje: OkruzenjeMesta,
     http: HttpPort,
     tajne: SecretStore,
     sat: Clock,
@@ -124,8 +122,8 @@ export class OrgFiscal {
     urlIzSertifikata: UrlIzSertifikata,
     potvrdjeni: Set<string>,
   ) {
-    this.skladiste = new PgSkladiste(db, organizationId, okruzenja?.length === 1 ? okruzenja[0] : undefined, cfg.esirBroj);
-    this.outbox = new PgOutbox(db, organizationId, okruzenja?.length === 1 ? okruzenja[0] : undefined);
+    this.skladiste = new PgSkladiste(db, organizationId, okruzenje);
+    this.outbox = new PgOutbox(db, organizationId, okruzenje);
     const taxCore = new TaxCoreProvider({
       skladiste: this.skladiste,
       http,
@@ -161,11 +159,8 @@ export class OrgFiscal {
       sat,
       log,
       podesavanje: () => this.podesavanje(),
-      emost: new ProviderPoMestu(
-        taxCore,
-        (id) => this.pimKes.get(id),
-        async (kljuc) => (await this.skladiste.poKljucu(kljuc))?.vrsta === 'Training',
-      ),
+      emost: new ProviderPoMestu(taxCore, (id) => this.pimKes.get(id)),
+      ...(cfg.esirBroj ? { esirBroj: cfg.esirBroj } : {}),
       magacin: () => 'emost',
     });
   }
@@ -174,7 +169,7 @@ export class OrgFiscal {
     this.mestoAvansa = mestoId;
   }
 
-  /** Prodajna mesta organizacije (samo okruženja koja ključ sme da dotakne; worker vidi sva). */
+  /** Prodajna mesta organizacije u ovom okruženju. */
   mesta(): Promise<ProdajnoMesto[]> {
     this.ucitano ??= this.ucitajMesta();
     return this.ucitano;
@@ -188,9 +183,9 @@ export class OrgFiscal {
            FROM sales_points sp
            JOIN premises p ON p.organization_id = sp.organization_id AND p.id = sp.premises_id
            JOIN taxpayers t ON t.organization_id = p.organization_id AND t.id = p.taxpayer_id
-          WHERE ($1::text[] IS NULL OR sp.environment = ANY($1::text[]))
+          WHERE sp.environment = $1
           ORDER BY sp.created_at, sp.id`,
-        [this.okruzenja ?? null],
+        [this.okruzenje],
       ),
     );
     const mesta = r.rows.map((x): ProdajnoMesto => {
@@ -248,7 +243,8 @@ export class FiscalFactory {
     @Inject(URL_IZ_SERTIFIKATA) private readonly urlIzSertifikata: UrlIzSertifikata,
   ) {}
 
-  forOrg(organizationId: string, okruzenja?: readonly OkruzenjeMesta[]): OrgFiscal {
-    return new OrgFiscal(this.db, organizationId, okruzenja, this.http, this.tajne, this.sat, this.log, this.cfg, this.urlIzSertifikata, this.potvrdjeni);
+  /** Uvek jedno okruženje: liste, ključevi prodaje i lanci sandbox-a i produkcije se ne mešaju. */
+  forOrg(organizationId: string, okruzenje: OkruzenjeMesta): OrgFiscal {
+    return new OrgFiscal(this.db, organizationId, okruzenje, this.http, this.tajne, this.sat, this.log, this.cfg, this.urlIzSertifikata, this.potvrdjeni);
   }
 }

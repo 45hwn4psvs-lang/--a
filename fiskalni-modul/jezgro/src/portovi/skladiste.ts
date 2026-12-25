@@ -34,6 +34,13 @@ export interface Skladiste {
    * i više; bez njega jezgro čita sve razrešene zapise.
    */
   zaNaknadnuProveru?(sad: Date): Promise<ZapisRacuna[]>;
+  /**
+   * Brava po predmetu (prodaji), zajednička svim procesima nad istim skladištem, dok `posao` traje. Jezgro je
+   * ne ugnežđuje. Bez nje brava važi samo unutar jednog procesa.
+   */
+  zakljucano?<T>(predmet: string, posao: () => Promise<T>): Promise<T>;
+  /** Neobavezno: izdati računi sa PFR vremenom od `od` (provera niza `totalCounter`). */
+  izdatiOd?(od: Date): Promise<ZapisRacuna[]>;
   /** Neobavezno: svi zapisi porudžbine; bez njega jezgro pretražuje sve. */
   poPorudzbini?(porudzbina: string): Promise<ZapisRacuna[]>;
   poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined>;

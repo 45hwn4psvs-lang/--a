@@ -27,9 +27,6 @@ const greska = (e: unknown): PgGreska => (e && typeof e === 'object' ? (e as PgG
 const ES_NEPROMENLJIV = 'ES001';
 const ES_IDENTITET = 'ES002';
 
-/** Zapis jezgra uz ESIR broj pod kojim je poslat (upisuje ga skladište pre slanja). */
-export type ZapisSaEsir = ZapisRacuna & { esirBroj?: string };
-
 /** Uslov „red pripada okruženju `$n`“ (prodajno mesto je u `store`); bez okruženja propušta sve. */
 const uOkruzenju = (n: number, kolona = 'store'): string =>
   `($${n}::text IS NULL OR ${kolona} IN (SELECT id::text FROM sales_points WHERE environment = $${n}))`;
@@ -47,15 +44,18 @@ const vremeZapisa = (z: ZapisRacuna): number => (z.rezultat?.sdcDateTime ?? z.kr
  *   ostalih refundacija u istoj transakciji. Lock traje samo koliko upis, nikad preko PFR poziva.
  * - Sa zadatim okruženjem (ključ test_ / live_, ili obilazak workera) liste, avansni lanci i ključevi prodaje vide
  *   samo to okruženje.
- * - Uz SUBMITTING (pre POST-a ka PFR-u) upisuje se ESIR broj pod kojim se šalje.
+ * - `zakljucano`: advisory lock po prodaji, zajednički API-ju i workeru.
  */
 export class PgSkladiste implements Skladiste {
   constructor(
     private readonly db: Db,
     readonly organizationId: string,
     private readonly okruzenje?: OkruzenjeMesta,
-    private readonly esirBroj?: string,
   ) {}
+
+  zakljucano<T>(predmet: string, posao: () => Promise<T>): Promise<T> {
+    return this.db.podBravom(`brava:${this.organizationId}:${predmet}`, posao);
+  }
 
   private u<T>(posao: (tx: Tx) => Promise<T>): Promise<T> {
     return this.db.uOrganizaciji(this.organizationId, posao);
@@ -84,8 +84,6 @@ export class PgSkladiste implements Skladiste {
   }
 
   async sacuvaj(z: ZapisRacuna, tok: ZapisToka[] = []): Promise<void> {
-    // Namerno menja prosleđeni zapis: jezgro sledeće verzije pravi od njega, pa broj ostaje uz račun.
-    if (z.stanje === 'SUBMITTING') (z as ZapisSaEsir).esirBroj = this.esirBroj;
     const payload = JSON.stringify(kodiraj(z));
     const rezultat = z.rezultat;
     try {
@@ -154,7 +152,8 @@ export class PgSkladiste implements Skladiste {
     // Isti id se preskače: dupli upis istog zapisa pada na jedinstvenom ključu (KONFLIKT_VERZIJE).
     const filter =
       z.originalId !== undefined
-        ? `original_id = $1 AND transaction_type = 'Refund' AND invoice_type <> 'Copy'`
+        ? // Duplikat refundacije ne troši količinu originala (kao u jezgru).
+          `original_id = $1 AND transaction_type = 'Refund' AND invoice_type <> 'Copy' AND payload->>'duplikatOd' IS NULL`
         : `chain_id = $1 AND payload->>'ulogaULancu' IN ('zatvaranje', 'povracaj')`;
     const r = await tx.query<{ payload: unknown }>(
       `SELECT payload FROM receipts WHERE ${filter} AND state NOT IN ('REJECTED', 'OTKAZAN') AND id <> $2 AND ${uOkruzenju(3)}`,
@@ -224,15 +223,24 @@ export class PgSkladiste implements Skladiste {
     return this.citaj(`SELECT payload FROM receipts WHERE order_ref = $1 AND ${uOkruzenju(2)} ORDER BY created_at, id`, [porudzbina, this.okruzenje ?? null]);
   }
 
-  /** Dospele naknadne provere kod PU; uslov je isti kao u `esir_orgs_with_work` (migracija 0007). */
+  /**
+   * Dospele naknadne provere kod PU; uslov je isti kao u `esir_orgs_with_work`. Kandidati su samo nezavršeni
+   * redovi `late_check_pending` (migracija 0010), pa se ne prolazi kroz celu istoriju.
+   */
   zaNaknadnuProveru(sad: Date): Promise<ZapisRacuna[]> {
     return this.citaj(
-      `SELECT r.payload FROM receipts r
-        WHERE esir_late_check_candidate(r.state, r.attempts, r.payload) AND esir_late_check_due(r.organization_id, r.id, r.updated_at, $1)
+      `SELECT r.payload FROM late_check_pending p
+         JOIN receipts r ON r.organization_id = p.organization_id AND r.id = p.receipt_id
+        WHERE p.done_at IS NULL AND p.resolved_at <= $1::timestamptz - interval '15 minutes'
+          AND esir_late_check_candidate(r.state, r.attempts, r.payload) AND esir_late_check_due(r.organization_id, r.id, r.updated_at, $1)
           AND ${uOkruzenju(2, 'r.store')}
         ORDER BY r.updated_at, r.id`,
       [sad, this.okruzenje ?? null],
     );
+  }
+
+  izdatiOd(od: Date): Promise<ZapisRacuna[]> {
+    return this.citaj(`SELECT payload FROM receipts WHERE state = 'FISCALIZED' AND issued_at >= $1 AND ${uOkruzenju(2)}`, [od, this.okruzenje ?? null]);
   }
 
   async poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined> {

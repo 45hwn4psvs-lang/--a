@@ -31,7 +31,9 @@ function drugaInstanca(o: Okruzenje, p: Partial<OpcijeServisa> = {}): FiscalServ
   return new FiscalService({ skladiste: o.skladiste, outbox: o.outbox, sat: o.sat, log: o.log, podesavanje: async () => o.pod, emost: o.emost, magacin: () => 'emost', ...p });
 }
 
-const konacni = (kljuc: string) => zahtev({ kljucIdempotentnosti: kljuc, kanal: 'sajt', kasir: 'WEB KASA' });
+// Avans 10.000 od 30.200: kupac na konačnom plaća samo ostatak.
+const konacni = (kljuc: string) =>
+  zahtev({ kljucIdempotentnosti: kljuc, kanal: 'sajt', kasir: 'WEB KASA', placanja: [{ naziv: 'Kartica (banka)', iznos: din('20200') }] });
 const avans = (kljuc: string, iznos: string) => ({
   kljuc,
   prodavnica: 'tapete',

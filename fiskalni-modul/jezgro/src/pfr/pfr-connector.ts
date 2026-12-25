@@ -36,7 +36,8 @@ export type IshodPoziva =
 export type IshodProvere =
   | { klasa: 'NADJEN'; rezultat: RezultatPFR }
   | { klasa: 'NE_POSTOJI' }
-  | { klasa: 'NEJASNO'; poruka: string };
+  /** `odbijen`: PFR nije prihvatio sertifikat ili PAK (401/403), pa ni ponovljena provera ne pomaže. */
+  | { klasa: 'NEJASNO'; poruka: string; odbijen?: boolean };
 
 /** Zajednički interfejs za V-PFR (sada) i L-PFR (faza 3). */
 export interface PfrConnector {

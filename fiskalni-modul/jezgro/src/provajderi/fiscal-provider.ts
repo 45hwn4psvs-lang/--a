@@ -30,4 +30,9 @@ export interface FiscalProvider {
   proveriVezu(mesto: FiskalnoMesto): Promise<StanjeVeze>;
   /** Neobavezno: identitet koji se pamti uz svaki pokušaj; GET ide samo pod istim. */
   identitet?(mesto: FiskalnoMesto): Promise<IdentitetPfr>;
+  /**
+   * Neobavezno: mesto podešeno na ranije zabeležen identitet (stari URL, UID, sertifikat), za GET po
+   * starim pokušajima. `undefined` kad stari sertifikat više nije dostupan.
+   */
+  zaIdentitet?(mesto: FiskalnoMesto, identitet: IdentitetPfr): Promise<FiskalnoMesto | undefined>;
 }
