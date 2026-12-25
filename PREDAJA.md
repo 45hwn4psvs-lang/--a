@@ -237,7 +237,7 @@ U oblaku su trebale i promenljive `NODE_USE_ENV_PROXY=1` i `ESIR_EXTRA_CA_FILES=
 |---|---|---|
 | `AD7J2TPR-DeveloperAuthenticationCertificate.pfx` | Glavni sertifikat dobavljača (JID AD7J2TPR) za V-PFR sandbox i portal | Vlasnik ga ima na Mac-u. Za servis ga staviti van repoa |
 | `dev-auth.pem` | Isti sertifikat i ključ u PEM obliku (za curl) | Izvesti iz .pfx lokalno, van repoa |
-| `Sandbox_SUF_RCA.cer`, `Sandbox_SUF_Issuing_CA_1.cer` | CA lanac sandbox-a (SHA-256 otisci su u `docs/izlozene-tajne.md`) | Vlasnik ih ima. Van repoa |
+| `Sandbox_SUF_RCA.cer`, `Sandbox_SUF_Issuing_CA_1.cer` | CA lanac sandbox-a (javni, nisu tajna) | **U repou:** `fiskalni-modul/docs/sertifikati-sandbox-ca/` |
 | `sandbox.env` sa `ESIR_SANDBOX_PFX` (putanja), `ESIR_SANDBOX_PFX_LOZINKA`, `ESIR_SANDBOX_PAK`, `ESIR_SANDBOX_JID` | Sve što treba `sandbox:smoke`, `uzorci`, `avans:100` (putanja do fajla ide kroz `ESIR_SANDBOX_ENV`) | Vlasnik pravi fajl sa `chmod 600`, van repoa. Lozinka i PAK su u mejlu PU |
 | `ESIR_IB`, `ESIR_VERZIJA` (1.0.0), `ESIR_VERZIJA_IZRICITA` | ESIR broj na računu | Postavlja se pri pokretanju |
 | `ESIR_WEBHOOK_<REF>_SECRET` | HMAC tajna za webhook po tenantu | Samo kad se podese webhook adrese |
