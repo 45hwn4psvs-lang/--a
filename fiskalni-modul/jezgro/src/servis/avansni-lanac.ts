@@ -126,15 +126,24 @@ const SIFRA_AVANSA: Record<PimOznaka, string> = { S20: '10', S10: '11', Z: '12',
 export const nazivAvansa = (kategorija: PimOznaka): string => `${SIFRA_AVANSA[kategorija]}: Аванс`;
 
 /**
- * Za lanac bez sačuvanih naziva (uvezen avans): kategorija se čita iz tabele PIM → PU mesta, ne iz stope
- * (stope se menjaju). Bez veze u tabeli nema podrazumevane šifre.
+ * Naziv reda avansa za poresku oznaku PU, po tabeli PIM → PU mesta (ne po stopi: stope se menjaju). Oznaka na
+ * koju vodi i OE je „van PDV-a“ (13; tako je i kod obveznika van sistema PDV-a, kome sve vodi na nju). Inače
+ * sve kategorije sa istom oznakom moraju imati istu šifru. Bez veze u tabeli nema podrazumevane šifre.
  */
-function nazivIzTabele(oznaka: string, pim: TabelaPimUPU): string {
-  const kategorija = PIM_OZNAKE.find((k) => pim[k] === oznaka);
-  if (!kategorija) {
+export function nazivAvansaZaOznaku(oznaka: string, pim: TabelaPimUPU): string {
+  const kategorije = PIM_OZNAKE.filter((k) => pim[k] === oznaka);
+  const [prva] = kategorije;
+  if (!prva) {
     throw new FiskalnaGreska('NEISPRAVNO_PODESAVANJE', `Oznaka ${oznaka} nije povezana ni sa jednom PIM oznakom; naziv avansa se ne može odrediti.`);
   }
-  return nazivAvansa(kategorija);
+  if (kategorije.includes('OE')) return nazivAvansa('OE');
+  if (new Set(kategorije.map((k) => SIFRA_AVANSA[k])).size > 1) {
+    throw new FiskalnaGreska(
+      'NEISPRAVNO_PODESAVANJE',
+      `Na oznaku ${oznaka} vode kategorije ${kategorije.join(', ')} sa različitim šiframa avansa; ispravite tabelu poreskih oznaka.`,
+    );
+  }
+  return nazivAvansa(prva);
 }
 
 /** Nazivi redova po oznaci iz dokumenata lanca. */
@@ -161,7 +170,7 @@ export function racunAvansa(o: {
   const oznake = Object.keys(o.poOznaci).filter((k) => (o.poOznaci[k] ?? NULA) > 0).sort();
   const stavke = oznake.map((oz) => {
     const iznos = o.poOznaci[oz] ?? NULA;
-    const naziv = o.nazivi?.[oz] ?? nazivIzTabele(oz, o.pim);
+    const naziv = o.nazivi?.[oz] ?? nazivAvansaZaOznaku(oz, o.pim);
     return { naziv, kolicina: JEDAN_KOMAD, cena: iznos, ukupno: iznos, oznake: [oz] };
   });
   const zaPorez = stavke.map((s) => {

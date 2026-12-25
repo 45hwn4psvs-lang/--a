@@ -156,7 +156,9 @@ export class ReceiptsController {
   @Post(':id/accept')
   @ApiOperation({
     summary: 'Operater prihvata račun nađen kod PU (live_: operatorski ključ)',
-    description: 'Za zapis sa razlogom tudji_racun. Operater, razlog i API ključ ostaju u dnevniku računa.',
+    description:
+      'Za zapis sa razlogom tudji_racun, ili sa nepoznatim ishodom slanja (broj sa portala PU). Ako PFR provera taj broj ne vraća, ' +
+      'navodi se i issued_at; takav račun nema žurnal ni QR (razlog rezultat_uneo_operater). Operater, razlog i API ključ ostaju u dnevniku računa.',
   })
   @ApiParam({ name: 'id', description: 'Identifikator računa.' })
   @ApiBody({ schema: jsonSema(prihvatiSema, 'input') })
@@ -178,7 +180,12 @@ export class ReceiptsController {
   @Post(':id/reject')
   @ApiOperation({
     summary: 'Operater odbacuje nalaz: zapis nema svoj račun kod PU (live_: operatorski ključ)',
-    description: 'Ako provera ipak nađe naš račun, on se upisuje i odgovor je 409. Operater, razlog i API ključ ostaju u dnevniku računa.',
+    description:
+      'Sam razlog je dovoljan samo za tuđ nalaz. Kad je ishod slanja nepoznat (istek veze, 401/403), a provera kod PU nije moguća ' +
+      '(PFR ne odgovara, odbija sertifikat, ili je identitet promenjen), odgovor je 409 bez not_at_tax_authority: prvo potražiti ' +
+      'račun na portalu PU pa accept, a tek ako ga nema potvrditi uz dokaz. Takav račun se i dalje proverava dnevno; ako se ipak ' +
+      'nađe, upisuje se uz razlog potreban_storno i alarm. Ako provera odmah nađe naš račun, on se upisuje i odgovor je 409. ' +
+      'Operater, razlog, dokaz i API ključ ostaju u dnevniku računa.',
   })
   @ApiParam({ name: 'id', description: 'Identifikator računa.' })
   @ApiBody({ schema: jsonSema(odbaciSema, 'input') })

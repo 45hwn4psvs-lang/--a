@@ -50,6 +50,9 @@ describe('R4-1 prodaja blokirana ranijim pokušajem koji ne može da se proveri'
     expect(alarmi(o)).toEqual([]);
 
     o.sat.pomeri(25 * SAT);
+    // Blokada tek kad ni naknadna provera u pozadini ne dobije odgovor.
+    expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2a' })))).toBe('PRODAJA_NA_PROVERI');
+    await o.servis.naknadnaProvera();
     const pre = greske(o);
     expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k3' })))).toBe('PRODAJA_BLOKIRANA');
     expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k4' })))).toBe('PRODAJA_BLOKIRANA');
@@ -59,7 +62,8 @@ describe('R4-1 prodaja blokirana ranijim pokušajem koji ne može da se proveri'
 
     // Razlog je obavezan i kad je odluka dozvoljena.
     expect(await greska(o.servis.odbaci('k1', { operater: 'ana', razlog: ' ' }))).toBe('NEDOZVOLJENA_RADNJA');
-    expect((await o.servis.odbaci('k1', ODLUKA)).odluka?.vrsta).toBe('odbaceno');
+    expect(await greska(o.servis.odbaci('k1', ODLUKA))).toBe('NEDOZVOLJENA_RADNJA');
+    expect((await o.servis.odbaci('k1', { ...ODLUKA, potvrdaNePostoji: { dokaz: 'portal PU: nema računa' } })).odluka?.vrsta).toBe('odbaceno');
     stanje.post403 = false;
     expect((await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k5' }))).stanje).toBe('FISCALIZED');
   });

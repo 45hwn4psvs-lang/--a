@@ -39,6 +39,8 @@ export class Db {
   private readonly pool: pg.Pool;
   /** Poseban pool: posao pod bravom koristi glavni, pa oni koji čekaju bravu ne mogu da ga iscrpe. */
   private readonly brave: pg.Pool;
+  /** Rep reda po predmetu u ovom procesu: konekciju za bravu uzima samo prvi, ostali čekaju bez nje. */
+  private readonly redovi = new Map<string, Promise<void>>();
 
   private readonly lockTimeoutMs: number;
   private readonly log: Logger;
@@ -71,8 +73,38 @@ export class Db {
    * Advisory lock po predmetu, zajednički svim procesima nad bazom; traje dok traje `posao`. Ne ugnežđuje se.
    * Brava je na zasebnoj konekciji, pa se posle posla proverava da je još drži: ako je veza u međuvremenu pukla,
    * drugi proces je mogao da radi uporedo, i posao se ne proglašava uspelim.
+   * Pozivi istog procesa za isti predmet idu redom (FIFO) i bez konekcije, da čekaoci na jednu porudžbinu ne
+   * bi iscrpli pool; `lockTimeoutMs` važi za ukupno čekanje.
    */
   async podBravom<T>(predmet: string, posao: () => Promise<T>): Promise<T> {
+    const pocetak = Date.now();
+    const prethodni = this.redovi.get(predmet);
+    let pusti = (): void => undefined;
+    const moj = new Promise<void>((r) => (pusti = r));
+    const rep = prethodni ? prethodni.then(() => moj) : moj;
+    this.redovi.set(predmet, rep);
+    void rep.then(() => {
+      if (this.redovi.get(predmet) === rep) this.redovi.delete(predmet);
+    });
+    try {
+      if (prethodni) await this.sacekaj(prethodni);
+      return await this.saBravom(predmet, Math.max(1, this.lockTimeoutMs - (Date.now() - pocetak)), posao);
+    } finally {
+      pusti();
+    }
+  }
+
+  private async sacekaj(prethodni: Promise<void>): Promise<void> {
+    let tajmer: NodeJS.Timeout | undefined;
+    const istek = new Promise<never>((_r, odbij) => (tajmer = setTimeout(() => odbij(zauzeto()), this.lockTimeoutMs)));
+    try {
+      await Promise.race([prethodni, istek]);
+    } finally {
+      clearTimeout(tajmer);
+    }
+  }
+
+  private async saBravom<T>(predmet: string, cekanjeMs: number, posao: () => Promise<T>): Promise<T> {
     const c = await this.brave.connect().catch((e: unknown) => {
       if (e instanceof Error && e.message.includes('timeout')) throw zauzeto();
       throw e;
@@ -84,7 +116,7 @@ export class Db {
       await c.query('BEGIN');
       // Posao može da čeka PFR; transakcija koja samo drži bravu ne sme zbog toga da bude prekinuta.
       await c.query('SET LOCAL idle_in_transaction_session_timeout = 0');
-      await c.query(`SET LOCAL lock_timeout = ${this.lockTimeoutMs}`);
+      await c.query(`SET LOCAL lock_timeout = ${Math.trunc(cekanjeMs)}`);
       try {
         await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [predmet]);
       } catch (e) {

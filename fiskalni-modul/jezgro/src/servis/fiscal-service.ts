@@ -6,6 +6,7 @@ import { vazecaStopa } from '../mapiranje/poreske-oznake.js';
 import {
   dokumentIzZapisa,
   nazivAvansa,
+  nazivAvansaZaOznaku,
   naziviLanca,
   placanjaZaRefundaciju,
   poOznaciIzRacuna,
@@ -44,6 +45,7 @@ import {
   istiSadrzaj,
   kljucProdaje,
   krajSlanja,
+  mozdaPotpisan,
   nerazresen,
   nikadPoslat,
   normalizujPorudzbinu,
@@ -147,6 +149,8 @@ interface ProveraSvih {
   identitet: boolean;
   /** PFR nije prihvatio sertifikat ili PAK pri GET-u. */
   odbijen: boolean;
+  /** Neki GET nije stigao u roku pod bravom. */
+  istekao: boolean;
 }
 
 /** `ne`: raniji dokumenti iste prodaje sigurno ne postoje kod PU. */
@@ -270,8 +274,20 @@ const NAKNADNE_PROVERE = [
   { dogadjaj: 'naknadna_15m', posleMs: 15 * 60_000, ponoviMs: 15 * 60_000 },
   { dogadjaj: 'naknadna_24h', posleMs: 24 * 60 * 60_000, ponoviMs: 60 * 60_000 },
 ] as const;
-/** Posle ovoliko se od provere koja ne dobija odgovor odustaje, uz alarm. */
+/**
+ * Posle ovoliko od kraja slanja provera koja ne dobija odgovor diže alarm. Staje samo ako potpis nije moguć;
+ * inače, i kad je operater potvrdio „ne postoji kod PU“, nastavlja se jednom dnevno.
+ */
 const NAJDUZE_NAKNADNE_MS = 7 * 24 * 60 * 60_000;
+const SPORA_NAKNADNA_MS = 24 * 60 * 60_000;
+/** GET koji nije stigao u roku pod bravom: uvek prolazno. */
+const ROK_ISTEKAO: IshodProvere = { klasa: 'NEJASNO', poruka: 'rok za proveru pod bravom je istekao' };
+/** Oznaka faze naknadne provere koja je zatvorena bez odgovora PFR-a. */
+const BEZ_ODGOVORA = 'bez odgovora';
+const razlogStornaPosleOdluke = (pfrBroj: string): RazlogZaPregled => ({
+  kod: 'potreban_storno',
+  detalj: `Operater je potvrdio da račun ne postoji kod PU, a nađen je (${pfrBroj}); potreban storno.`,
+});
 const PORUKA_ZAUZETO =
   'Za ovu porudžbinu već postoji dokument drugog sadržaja; za drugi paket ili ratu navedite `deo` (uz nov ključ), a pogrešan račun prvo stornirajte.';
 const RAZLOG_OGRANICENJA: RazlogZaPregled = {
@@ -330,14 +346,21 @@ export class FiscalService {
           // Nov zahtev, ili je pad ostavio ključ bez zapisa (tada ništa nije poslato). Rezervacija prodaje i
           // upis zapisa su pod istom bravom kao kasni nalazi te prodaje; slanje je van nje.
           let nov: ZapisRacuna | undefined;
-          const tudji = await this.podBravomProdaje(zahtev.porudzbina, async () => {
-            const p = await this.zauzmiProdaju(zahtev, n, id, prodaja);
-            if ('tudji' in p) return p.tudji;
-            id = p.id;
-            postojeci = p.zapis;
-            if (!postojeci) nov = await this.noviZapis(id, zahtev, n, hes);
-            return undefined;
-          });
+          let tudji: ZapisRacuna | undefined;
+          try {
+            tudji = await this.podBravomProdaje(zahtev.porudzbina, async () => {
+              const p = await this.zauzmiProdaju(zahtev, n, id, prodaja);
+              if ('tudji' in p) return p.tudji;
+              id = p.id;
+              postojeci = p.zapis;
+              if (!postojeci) nov = await this.noviZapis(id, zahtev, n, hes);
+              return undefined;
+            });
+          } catch (e) {
+            // Zapis je upisan, a brava nije izdržala: označava se i ne šalje bez nove provere.
+            if (nov && jeFiskalnaGreska(e, 'BRAVA_IZGUBLJENA')) await this.oznaciIzgubljenuBravu(nov);
+            throw e;
+          }
           if (tudji) return this.tudjiZapis(tudji, zahtev, prodaja);
           if (nov) return await this.pripremiIPosalji(nov, zahtev, n);
           if (!postojeci) throw new FiskalnaGreska('U_OBRADI', 'Zahtev se upravo obrađuje.', { kljuc });
@@ -345,11 +368,11 @@ export class FiscalService {
         if (postojeci.stanje === 'ZA_PREGLED') {
           // Ništa nije poslato PFR-u: posle ispravke podešavanja sme ponovo kroz pripremu.
           const z = await this.upisi(prelaz(postojeci, 'RECEIVED', this.o.sat.sad(), 'ponovna_priprema', { razlozi: [] }));
-          return await this.pripremiIPosalji(z, zahtev, n);
+          return await this.prvoSlanjePonovo(z, zahtev, n);
         }
         // RECEIVED bez ijednog slanja: prekinut posao, nastavlja se po sačuvanom (uključujući zabranu slanja).
         if (postojeci.stanje === 'RECEIVED' && postojeci.pokusaji === 0) {
-          return await this.pripremiIPosalji(postojeci, postojeci.zahtev ?? zahtev, await this.nacrtIzZapisa(postojeci));
+          return await this.prvoSlanjePonovo(postojeci, postojeci.zahtev ?? zahtev, await this.nacrtIzZapisa(postojeci));
         }
         return postojeci;
       } catch (e) {
@@ -361,6 +384,41 @@ export class FiscalService {
         throw e;
       }
     });
+  }
+
+  /** Ako ni oznaka ne može da se upiše, ništa se ne gubi: svako nastavljanje ionako proverava prodaju ponovo. */
+  private async oznaciIzgubljenuBravu(z: ZapisRacuna): Promise<void> {
+    try {
+      await this.azuriraj(z, 'brava_izgubljena', {
+        razlozi: dodajRazlog(z.razlozi, { kod: 'brava_izgubljena', detalj: 'Veza sa bazom je pukla pod bravom; prodaja se proverava ponovo pre slanja.' }),
+      });
+    } catch (e) {
+      this.o.log.warn('fiskal: oznaka izgubljene brave nije upisana', { zapis: z.id, greska: e instanceof Error ? e.message : 'nepoznata' });
+    }
+  }
+
+  /**
+   * Prvo slanje zapisa koji nije poslat u istom potezu kad je upisan (pad, izgubljena brava, ispravljeno
+   * podešavanje): pod novom bravom se ponovo proverava da prodaju u međuvremenu nije dobio drugi zapis.
+   */
+  private async prvoSlanjePonovo(z: ZapisRacuna, zahtev: ZahtevZaRacun, n: Nacrt): Promise<ZapisRacuna> {
+    const ishod = await this.podBravomProdaje(z.porudzbina, async (): Promise<{ gotov: ZapisRacuna } | { salji: ZapisRacuna }> => {
+      const raniji = await this.ranijiSprecavaSlanje(z);
+      const u = (await this.procitaj(z.id)) ?? z;
+      if (u.stanje !== 'RECEIVED') return { gotov: u };
+      if (raniji === 'neproveren') {
+        throw new FiskalnaGreska('PRODAJA_NA_PROVERI', 'Raniji dokument za ovu porudžbinu još nije proveren kod PU; ponovite kasnije.', this.detaljiNosioca(u));
+      }
+      const zauzeo =
+        (await this.drugiNosioci(u)).some((y) => (nerazresen(y) && y.pokusaji > 0) || y.razlozi.some((r) => r.kod === 'duplikat_kod_pu')) ||
+        (await this.vazeciDuplikati(u)).length > 0;
+      if (zauzeo) {
+        return { gotov: await this.upisi(prelaz(u, 'OTKAZAN', this.o.sat.sad(), 'zamenjen', {}, 'prodaju drži drugi zapis')) };
+      }
+      if (!u.razlozi.some((r) => r.kod === 'brava_izgubljena')) return { salji: u };
+      return { salji: await this.azuriraj(u, 'brava_proverena', { razlozi: u.razlozi.filter((r) => r.kod !== 'brava_izgubljena') }) };
+    });
+    return 'gotov' in ishod ? ishod.gotov : this.pripremiIPosalji(ishod.salji, zahtev, n);
   }
 
   /** Prodaju drži zapis pod drugim ključem: vraća se on, ili greška kad bi to zavaralo pozivaoca. */
@@ -449,7 +507,6 @@ export class FiscalService {
     if (!osnova) return { id: zapisId };
     let mesto = 0;
     let generacija = 0;
-    const rok = this.rokPodBravom();
     for (;;) {
       const r = await this.o.skladiste.rezervisiKljuc(`${osnova}#${mesto}.${generacija}`, osnova, zapisId);
       if (r.nov || r.zapisId === zapisId) return { id: zapisId };
@@ -473,9 +530,12 @@ export class FiscalService {
           );
         }
         // Pre nove generacije GET po svim RequestId-evima (osim kad je operater već presudio).
-        if (oslobodjen(y) && !y.odluka && trebaNaknadnuProveru(y)) {
+        // Završena naknadna provera se ne ponavlja: prolazna smetnja ne sme da zaustavi proverenu prodaju.
+        const naknadna = oslobodjen(y) && !y.odluka && trebaNaknadnuProveru(y) ? await this.stanjeNaknadne(y) : 'zavrsena';
+        if (naknadna !== 'zavrsena') {
           const { mesto: m, prov } = await this.mestoZapisa(y);
-          const p = await this.proveriSve(y, m, prov, rok);
+          // Rok je po generaciji: spore provere starijih ne troše vreme sledećoj.
+          const p = await this.proveriSve(y, m, prov, this.rokPodBravom());
           if (p.klasa === 'NADJEN') {
             let u = y;
             for (const rez of p.nadjeni) u = await this.kasniRacun(u, rez);
@@ -485,7 +545,7 @@ export class FiscalService {
             if (nosilac) return { tudji: nosilac };
             throw new FiskalnaGreska('PRODAJA_NA_PROVERI', 'Raniji dokument za ovu porudžbinu je kod PU i još se upisuje; ponovite kasnije.', this.detaljiNosioca(u));
           } else if (p.klasa !== 'NE_POSTOJI') {
-            const prepreka = this.trajnaPrepreka(y, p);
+            const prepreka = this.trajnaPrepreka(y, p, naknadna === 'pala');
             if (prepreka) {
               const u = await this.upozoriOperatera(y, prepreka);
               throw new FiskalnaGreska(
@@ -596,14 +656,15 @@ export class FiscalService {
    */
   private async ranijiSprecavaSlanje(z: ZapisRacuna): Promise<RanijiNalaz> {
     let nalaz: RanijiNalaz = 'ne';
-    const rok = this.rokPodBravom();
     for (const a of await this.zapisiProdaje(z)) {
       if (!oslobodjen(a) || a.odluka || !trebaNaknadnuProveru(a)) continue;
+      const naknadna = await this.stanjeNaknadne(a);
+      if (naknadna === 'zavrsena') continue;
       const { mesto, prov } = await this.mestoZapisa(a);
-      const p = await this.proveriSve(a, mesto, prov, rok);
+      const p = await this.proveriSve(a, mesto, prov, this.rokPodBravom());
       if (p.klasa === 'NE_POSTOJI') continue;
       if (!p.nadjeni.length) {
-        const prepreka = this.trajnaPrepreka(a, p);
+        const prepreka = this.trajnaPrepreka(a, p, naknadna === 'pala');
         if (prepreka) await this.upozoriOperatera(a, prepreka);
         nalaz = 'neproveren';
         continue;
@@ -931,6 +992,7 @@ export class FiscalService {
 
   /** Račun kod PU za zapis koji taj pokušaj više ne čeka (kasni odgovor ili kasni nalaz GET-a). */
   private async kasniRacun(z: ZapisRacuna, rez: RezultatPFR, izmene: Partial<ZapisRacuna> = {}): Promise<ZapisRacuna> {
+    const potvrdjen = z.odluka?.dokazNePostoji !== undefined;
     switch (z.stanje) {
       case 'RECONCILING':
       case 'SUBMITTING':
@@ -967,18 +1029,21 @@ export class FiscalService {
           if (!tok.some((t) => t.dogadjaj === 'kasni_racun_ceka' && t.detalj === rez.pfrBroj)) {
             await this.o.skladiste.dodajTok({ zapisId: z.id, vreme: this.o.sat.sad(), dogadjaj: 'kasni_racun_ceka', detalj: rez.pfrBroj });
             this.alarm('duplikat_kod_pu', z);
+            if (potvrdjen) this.alarm('potreban_storno', z);
             await this.objaviGresku(z);
           }
           return z;
         }
         const sta = z.stanje === 'OTKAZAN' ? 'Otkazan' : 'Odbijen';
-        const razlozi = dodajRazlog(
+        let razlozi = dodajRazlog(
           z.razlozi.filter((r) => r.kod !== 'odbijen' && r.kod !== 'sertifikat_odbijen'),
           { kod: 'duplikat_kod_pu', detalj: `${sta} dokument je ipak izdat (${rez.pfrBroj}); proveriti storno.` },
         );
+        if (potvrdjen) razlozi = dodajRazlog(razlozi, razlogStornaPosleOdluke(rez.pfrBroj));
         const u = z.stanje === 'REJECTED' ? await this.upisi(prelaz(z, 'RECONCILING', this.o.sat.sad(), 'za_proveru')) : z;
         const r = await this.izdato({ ...u, razlozi }, rez, 'izdat_posle_razresenja', izmene);
         this.alarm('duplikat_kod_pu', r);
+        if (potvrdjen) this.alarm('potreban_storno', r);
         await this.objaviGresku(r);
         return r;
       }
@@ -1026,7 +1091,10 @@ export class FiscalService {
       duplikatOd: z.duplikatOd ?? z.id,
       stanje: 'FISCALIZED',
       rezultat: this.saNasomOsnovicom(z, cist),
-      razlozi: [{ kod: 'duplikat_kod_pu', detalj: `Drugi račun za isti dokument (zapis ${z.id}); potreban storno.` }],
+      razlozi: [
+        { kod: 'duplikat_kod_pu', detalj: `Drugi račun za isti dokument (zapis ${z.id}); potreban storno.` },
+        ...(z.odluka?.dokazNePostoji !== undefined ? [razlogStornaPosleOdluke(rez.pfrBroj)] : []),
+      ],
       kreiran: sad,
       azuriran: sad,
       verzija: 1,
@@ -1044,6 +1112,7 @@ export class FiscalService {
     }
     this.o.log.error('fiskal: DUPLIKAT kod PU', { zapis: z.id, duplikat: id });
     this.alarm('duplikat_kod_pu', d);
+    if (z.odluka?.dokazNePostoji !== undefined) this.alarm('potreban_storno', d);
     await this.objaviGresku(d);
   }
 
@@ -1056,7 +1125,9 @@ export class FiscalService {
   private async izdato(z: ZapisRacuna, rez: RezultatPFR, dogadjaj: string, izmene: Partial<ZapisRacuna> = {}, tok: ZapisToka[] = []): Promise<ZapisRacuna> {
     const { brojUMinimaxu, esirBroj, ...cist } = rez as RezultatSaEsir & { brojUMinimaxu?: string };
     const rezultat = this.saNasomOsnovicom(z, cist);
-    const resava = ['ishod_nepoznat', 'tudji_racun', 'ogranicenje_ponavljanja', 'identitet_pfr_promenjen', 'raniji_neproveren'];
+    const resava = [
+      'ishod_nepoznat', 'tudji_racun', 'ogranicenje_ponavljanja', 'identitet_pfr_promenjen', 'raniji_neproveren', 'provera_bez_odgovora', 'brava_izgubljena',
+    ];
     let razlozi = z.razlozi.filter((r) => !resava.includes(r.kod));
     if (z.ukupno !== undefined) {
       const raz = proveriDoPare(rezultat.ukupno, z.ukupno, 'Iznos iz PFR-a');
@@ -1111,10 +1182,10 @@ export class FiscalService {
   }
 
   /** Izmena bez promene stanja (npr. pripremljen račun); i ona ide u dnevnik. */
-  protected async azuriraj(z: ZapisRacuna, dogadjaj: string, izmene: Partial<ZapisRacuna>, uz: ZapisToka[] = []): Promise<ZapisRacuna> {
+  protected async azuriraj(z: ZapisRacuna, dogadjaj: string, izmene: Partial<ZapisRacuna>, uz: ZapisToka[] = [], detalj?: string): Promise<ZapisRacuna> {
     const sad = this.o.sat.sad();
     const novi: ZapisRacuna = { ...z, ...izmene, id: z.id, kljuc: z.kljuc, stanje: z.stanje, azuriran: sad, verzija: z.verzija + 1 };
-    await this.o.skladiste.sacuvaj(novi, [...uz, { zapisId: z.id, vreme: sad, dogadjaj }]);
+    await this.o.skladiste.sacuvaj(novi, [...uz, { zapisId: z.id, vreme: sad, dogadjaj, ...(detalj !== undefined ? { detalj } : {}) }]);
     return novi;
   }
 
@@ -1177,6 +1248,7 @@ export class FiscalService {
     let tudji: string | undefined;
     let identitet = false;
     let odbijen = false;
+    let istekao = false;
     const sada = await this.identitet(prov, mesto);
     const dodaj = (lista: RezultatPFR[], r: RezultatPFR) => {
       if (!lista.some((x) => x.pfrBroj === r.pfrBroj)) lista.push(r);
@@ -1198,6 +1270,7 @@ export class FiscalService {
       } catch (e) {
         i = { klasa: 'NEJASNO', poruka: e instanceof Error ? e.message : 'greška provere' };
       }
+      if (i === ROK_ISTEKAO) istekao = true;
       if (i.klasa === 'NEJASNO') {
         if (i.odbijen) odbijen = true;
         else nejasno = i.poruka;
@@ -1227,7 +1300,7 @@ export class FiscalService {
         : odbijen
           ? 'PFR ne prihvata sertifikat ili PAK pri proveri'
           : (nejasno ?? ''));
-    return { klasa, nadjeni, neodgovarajuci, poruka, identitet, odbijen, ...(nejasno !== undefined ? { nejasno } : {}) };
+    return { klasa, nadjeni, neodgovarajuci, poruka, identitet, odbijen, istekao, ...(nejasno !== undefined ? { nejasno } : {}) };
   }
 
   /** Krajnji trenutak (stvarni sat, ne `Clock`) za GET-ove dok se drži brava. */
@@ -1237,14 +1310,13 @@ export class FiscalService {
 
   /** GET sa rokom: napušten poziv samo čita, pa se njegov kasniji ishod odbacuje. */
   private async proveriDoRoka(prov: FiscalProvider, mesto: FiskalnoMesto, requestId: string, rok: number | undefined): Promise<IshodProvere> {
-    const istekao: IshodProvere = { klasa: 'NEJASNO', poruka: 'rok za proveru pod bravom je istekao' };
     if (rok === undefined) return prov.proveri(mesto, requestId);
     const ostalo = rok - Date.now();
-    if (ostalo <= 0) return istekao;
+    if (ostalo <= 0) return ROK_ISTEKAO;
     const poziv = prov.proveri(mesto, requestId);
     let tajmer: ReturnType<typeof setTimeout> | undefined;
     try {
-      return await Promise.race([poziv, new Promise<IshodProvere>((r) => (tajmer = setTimeout(() => r(istekao), ostalo)))]);
+      return await Promise.race([poziv, new Promise<IshodProvere>((r) => (tajmer = setTimeout(() => r(ROK_ISTEKAO), ostalo)))]);
     } finally {
       clearTimeout(tajmer);
       poziv.catch(() => undefined);
@@ -1257,20 +1329,29 @@ export class FiscalService {
   }
 
   /** Nalaz koji se sam neće razrešiti (presuđuje operater), ili `undefined` (prolazno, ponoviti). */
-  private trajnaPrepreka(z: ZapisRacuna, p: ProveraSvih): RazlogZaPregled | undefined {
+  private trajnaPrepreka(z: ZapisRacuna, p: ProveraSvih, naknadnaPala: boolean): RazlogZaPregled | undefined {
     if (p.klasa === 'TUDJI') return { kod: 'tudji_racun', detalj: `Račun nađen kod PU nije prihvaćen (${p.poruka}).` };
     if (p.identitet) return { kod: 'identitet_pfr_promenjen', detalj: `${p.poruka}; provera nije moguća dok se ne vrate ili operater ne presudi.` };
     if (p.odbijen) return { kod: 'sertifikat_odbijen', detalj: `${p.poruka}; ispravite sertifikat ili PAK, ili operater presudi.` };
-    if (p.nejasno !== undefined && this.starijeOdPraga(z, this.o.sat.sad())) {
+    // Jedan neuspeo GET (ili istekao rok) nije dovoljan: ni naknadna provera u pozadini nije dobila odgovor.
+    if (p.nejasno !== undefined && !p.istekao && naknadnaPala && this.starijeOdPraga(z, this.o.sat.sad())) {
       return { kod: 'provera_bez_odgovora', detalj: `Kod PU se ni posle 24 h ne može proveriti (${p.nejasno}); operater presuđuje.` };
     }
     return undefined;
   }
 
-  /** Zapis koji blokira prodaju: razlog, alarm i `racun.greska`, samo jednom. */
+  /** Ishod poslednje naknadne provere zapisa; `zavrsena` = faza od 24 h prošla je sa jasnim odgovorom i bez tuđeg nalaza. */
+  private async stanjeNaknadne(z: ZapisRacuna): Promise<'zavrsena' | 'pala' | 'nema'> {
+    const tok = await this.o.skladiste.tok(z.id);
+    const p = tok.filter((t) => t.dogadjaj === 'naknadna_15m' || t.dogadjaj === 'naknadna_24h' || t.dogadjaj === 'naknadna_nejasna').at(-1);
+    if (p && (p.dogadjaj === 'naknadna_nejasna' || p.detalj === BEZ_ODGOVORA)) return 'pala';
+    return p?.dogadjaj === 'naknadna_24h' && !tok.some((t) => t.dogadjaj === 'naknadna_tudji') ? 'zavrsena' : 'nema';
+  }
+
+  /** Zapis koji blokira prodaju: razlog, alarm i `racun.greska`, jednom po kodu razloga. */
   private async upozoriOperatera(z: ZapisRacuna, razlog: RazlogZaPregled): Promise<ZapisRacuna> {
-    if ((await this.o.skladiste.tok(z.id)).some((t) => t.dogadjaj === 'prodaja_blokirana')) return z;
-    const r = await this.azuriraj(z, 'prodaja_blokirana', { razlozi: dodajRazlog(z.razlozi, razlog) });
+    if ((await this.o.skladiste.tok(z.id)).some((t) => t.dogadjaj === 'prodaja_blokirana' && t.detalj === razlog.kod)) return z;
+    const r = await this.azuriraj(z, 'prodaja_blokirana', { razlozi: dodajRazlog(z.razlozi, razlog) }, [], razlog.kod);
     this.alarm('prodaja_blokirana', r);
     await this.objaviGresku(r);
     return r;
@@ -1285,7 +1366,7 @@ export class FiscalService {
   }
 
   /**
-   * Niz `totalCounter` istog potpisnika među izdatim računima poslednjih dana: rupa starija od 24 h znači da PU
+   * Niz `totalCounter` istog `requestedBy` među izdatim računima poslednjih dana: rupa starija od 24 h znači da PU
    * ima račun koji mi nemamo, ili je isti sertifikat korišćen van ovog servisa. Zato svaki ESIR mora imati
    * zaseban sertifikat (bezbednosni element): sa deljenim su rupe očekivane i alarm ne govori ništa.
    * Svaka rupa (potpisnik i opseg) prijavljuje se jednom.
@@ -1324,7 +1405,8 @@ export class FiscalService {
     const racuni: BrojacRacuna[] = [];
     for (const z of await this.o.skladiste.uStanju(['FISCALIZED'])) {
       const r = z.rezultat;
-      const potpisnik = r?.signedBy ?? r?.requestedBy;
+      // Brojač vodi bezbednosni element koji traži potpis (`requestedBy`); `signedBy` je kod V-PFR-a isti za sve.
+      const potpisnik = r?.requestedBy ?? r?.signedBy;
       if (!this.nas(z) || z.provajder !== 'emost' || !potpisnik || r?.totalCounter === undefined || r.sdcDateTime < od) continue;
       racuni.push({ zapisId: z.id, potpisnik, totalCounter: r.totalCounter, vreme: r.sdcDateTime });
     }
@@ -1510,7 +1592,7 @@ export class FiscalService {
           return this.zaPregled(z, [{ kod: 'ogranicenje_ponavljanja', detalj: 'Zahtev je prekinut i prestar; proverite pre ponovnog izdavanja.' }]);
         }
         nastavljeno++;
-        return this.pripremiIPosalji(z, z.zahtev, await this.nacrtIzZapisa(z));
+        return this.prvoSlanjePonovo(z, z.zahtev, await this.nacrtIzZapisa(z));
       });
     }
     return { naProveru, nastavljeno };
@@ -1593,10 +1675,15 @@ export class FiscalService {
         const z = await this.procitaj(z0.id);
         if (!z) return z;
         const tok = await this.o.skladiste.tok(z.id);
+        // Operater je potvrdio „ne postoji kod PU“ bez dokaza iz PFR-a: takav se proverava bez kraja.
+        const potvrdjen = z.odluka?.dokazNePostoji !== undefined;
+        const predugo = sad.getTime() - (krajSlanja(z) ?? z.kreiran.getTime()) >= NAJDUZE_NAKNADNE_MS;
         const dospele = NAKNADNE_PROVERE.filter((f) => starost >= f.posleMs && !tok.some((t) => t.dogadjaj === f.dogadjaj));
-        const faza = dospele.at(-1);
-        const nejasna = tok.filter((t) => t.dogadjaj === 'naknadna_nejasna').at(-1);
-        if (!faza || (nejasna && sad.getTime() - nejasna.vreme.getTime() < faza.ponoviMs)) return z;
+        const faza = dospele.at(-1) ?? (potvrdjen && starost >= NAKNADNE_PROVERE[1].posleMs ? NAKNADNE_PROVERE[1] : undefined);
+        if (!faza) return z;
+        const poslednja = tok.filter((t) => t.dogadjaj === 'naknadna_nejasna' || t.dogadjaj === 'naknadna_dnevna').at(-1);
+        const sporo = faza === NAKNADNE_PROVERE[1] && (predugo || poslednja?.dogadjaj === 'naknadna_dnevna');
+        if (poslednja && sad.getTime() - poslednja.vreme.getTime() < (sporo ? SPORA_NAKNADNA_MS : faza.ponoviMs)) return z;
         const belezi = (dogadjaj: string, detalj?: string) =>
           this.o.skladiste.dodajTok({ zapisId: z.id, vreme: sad, dogadjaj, ...(detalj !== undefined ? { detalj } : {}) });
 
@@ -1605,10 +1692,9 @@ export class FiscalService {
           const { mesto, prov } = await this.mestoZapisa(z);
           p = await this.proveriSve(z, mesto, prov);
         } catch (e) {
-          if (starost < NAJDUZE_NAKNADNE_MS) throw e;
-          // Ni posle roka ne može da se proveri (npr. mesto više ne postoji): kandidat se zatvara uz alarm.
-          this.alarm('naknadna_neproverena', z);
-          for (const f of dospele) await belezi(f.dogadjaj, 'bez odgovora');
+          if (!predugo) throw e;
+          // Ni posle roka ne može da se proveri (npr. mesto više ne postoji).
+          await this.neproverena(z, tok, potvrdjen, dospele, e instanceof Error ? e.message : 'greška provere', belezi);
           return z;
         }
         if (faza === NAKNADNE_PROVERE[1]) posleDana = true;
@@ -1633,15 +1719,16 @@ export class FiscalService {
           await this.objaviGresku(u);
         }
         const bezOdgovora = p.nejasno !== undefined || p.identitet || p.odbijen;
-        if (bezOdgovora && starost >= NAJDUZE_NAKNADNE_MS) {
-          this.alarm('naknadna_neproverena', u);
-          for (const f of dospele) await belezi(f.dogadjaj, 'bez odgovora');
+        if (bezOdgovora && predugo) {
+          await this.neproverena(u, tok, potvrdjen, dospele, p.poruka, belezi);
         } else if (bezOdgovora || ceka) {
           ishod.nejasno++;
           this.o.log.warn('fiskal: naknadna provera nije dala odgovor', { zapis: z.id });
           await belezi('naknadna_nejasna', p.poruka);
         } else {
-          for (const f of dospele) await belezi(f.dogadjaj);
+          // Potvrđen „ne postoji“ ne dobija fazu od 24 h (ona zatvara posao), nego dnevni trag.
+          for (const f of dospele) if (!potvrdjen || f !== NAKNADNE_PROVERE[1]) await belezi(f.dogadjaj);
+          if (potvrdjen && faza === NAKNADNE_PROVERE[1]) await belezi('naknadna_dnevna');
           ishod.provereno++;
         }
         return u;
@@ -1652,35 +1739,120 @@ export class FiscalService {
   }
 
   /**
-   * Operater potvrđuje da je račun nađen kod PU (drugi UID, vrsta ili transakcija) ipak račun ovog
-   * zapisa. Odluka i promena stanja se upisuju zajedno.
+   * Provera u pozadini ni posle roka nema odgovor: alarm jednom. Ako je potpis moguć, ne odustaje se (jednom
+   * dnevno); inače se posao zatvara.
    */
-  async prihvati(kljuc: string, o: { operater: string; razlog: string; pfrBroj: string; nalog?: string }): Promise<ZapisRacuna> {
-    return this.presudi(kljuc, 'prihvaceno', o, async (z, odluka, odbij) => {
-      if (z.stanje !== 'RECONCILING' || !z.razlozi.some((r) => r.kod === 'tudji_racun')) {
-        throw odbij('Prihvata se samo nalaz koji čeka odluku (`tudji_racun`).');
-      }
-      const { mesto, prov } = await this.mestoZapisa(z);
-      const p = await this.proveriSve(z, mesto, prov, this.rokPodBravom());
-      const rez = [...p.nadjeni, ...p.neodgovarajuci].find((r) => r.pfrBroj === o.pfrBroj);
-      if (!rez) throw new FiskalnaGreska('NEPOZNAT_RACUN', `Račun ${o.pfrBroj} nije nađen kod PU za ovaj zapis.`, { kljuc });
-      for (const v of p.nadjeni) if (v.pfrBroj !== rez.pfrBroj) await this.zabeleziDuplikat(z, v);
-      return this.izdato(z, rez, 'prihvacen', { odluka }, [this.tokOdluke(z, 'operater_prihvatio', odluka, o.pfrBroj)]);
-    });
+  private async neproverena(
+    z: ZapisRacuna,
+    tok: ZapisToka[],
+    potvrdjen: boolean,
+    dospele: readonly (typeof NAKNADNE_PROVERE)[number][],
+    poruka: string,
+    belezi: (dogadjaj: string, detalj?: string) => Promise<void>,
+  ): Promise<void> {
+    if (!tok.some((t) => t.dogadjaj === 'naknadna_neproverena')) {
+      this.alarm('naknadna_neproverena', z);
+      await belezi('naknadna_neproverena');
+    }
+    if (potvrdjen || mozdaPotpisan(z)) await belezi('naknadna_nejasna', poruka);
+    else for (const f of dospele) await belezi(f.dogadjaj, BEZ_ODGOVORA);
   }
 
   /**
-   * Operater potvrđuje da zapis nema svoj račun kod PU, iako provera to ne može da potvrdi (nađen je
-   * tuđ, stari sertifikat više nije dostupan, PFR ga odbija, ili GET ni 24 h posle slanja ne daje odgovor).
-   * Posle toga prodaja sme pod nov ključ. Ako provera ipak nađe naš račun, on se upisuje umesto odbacivanja.
+   * Operater potvrđuje da je račun kod PU ipak račun ovog zapisa: nalaz sa drugim UID-om, vrstom ili
+   * transakcijom (`tudji_racun`), ili, kad je ishod slanja nepoznat, broj sa portala PU. Ako provera taj broj
+   * ne vraća, uz `saPortala` se upisuje ono što je operater pročitao (bez žurnala i QR koda). Odluka i promena
+   * stanja se upisuju zajedno.
    */
-  async odbaci(kljuc: string, o: { operater: string; razlog: string; nalog?: string }): Promise<ZapisRacuna> {
+  async prihvati(
+    kljuc: string,
+    o: { operater: string; razlog: string; pfrBroj: string; nalog?: string; saPortala?: { vreme: Date } },
+  ): Promise<ZapisRacuna> {
+    return this.presudi(kljuc, 'prihvaceno', o, async (z, odluka, odbij) => {
+      const otvoren = z.stanje === 'RECONCILING';
+      const tudj = otvoren && z.razlozi.some((r) => r.kod === 'tudji_racun');
+      const nepoznatIshod = (otvoren || oslobodjen(z)) && mozdaPotpisan(z);
+      if (!tudj && !nepoznatIshod) throw odbij('Prihvata se samo nalaz koji čeka odluku (`tudji_racun`) ili zapis sa nepoznatim ishodom slanja.');
+      if (otvoren && !tudj && !this.jeMirovanjeProslo(z, odluka.vreme)) throw odbij('Period mirovanja posle slanja još nije istekao.');
+      const { mesto, prov } = await this.mestoZapisa(z);
+      const p = await this.proveriSve(z, mesto, prov, this.rokPodBravom());
+      let rez = [...p.nadjeni, ...p.neodgovarajuci].find((r) => r.pfrBroj === o.pfrBroj);
+      let razlozi = z.razlozi.filter((r) => r.kod !== 'odbijen' && r.kod !== 'sertifikat_odbijen');
+      if (!rez) {
+        if (!o.saPortala || !nepoznatIshod) {
+          throw new FiskalnaGreska('NEPOZNAT_RACUN', `Račun ${o.pfrBroj} nije nađen kod PU za ovaj zapis.`, { kljuc });
+        }
+        if (p.nadjeni.length) throw odbij(`Kod PU je za ovaj zapis nađen ${p.nadjeni.map((r) => r.pfrBroj).join(', ')}; prihvatite taj broj.`);
+        rez = await this.rezultatSaPortala(z, mesto, o.pfrBroj, o.saPortala.vreme, odbij);
+        razlozi = dodajRazlog(razlozi, {
+          kod: 'rezultat_uneo_operater',
+          detalj: 'Broj i vreme računa uneo je operater sa portala PU; žurnal i QR kod nisu dostupni.',
+        });
+      }
+      for (const v of p.nadjeni) if (v.pfrBroj !== rez.pfrBroj) await this.zabeleziDuplikat(z, v);
+      const trag = this.tokOdluke(z, 'operater_prihvatio', odluka, o.pfrBroj);
+      if (!otvoren && (await this.drugiNosioci(z)).length) {
+        // Prodaju već drži noviji zapis: ovaj račun je višak (ili noviji još nije razrešen).
+        const u = await this.kasniRacun({ ...z, razlozi }, rez, { odluka });
+        if (!(await this.o.skladiste.poPfrBroju(rez.pfrBroj))) throw odbij('Noviji zapis iste prodaje još nije razrešen; prvo njega razrešite.');
+        await this.o.skladiste.dodajTok(trag);
+        return u;
+      }
+      const u = z.stanje === 'REJECTED' ? await this.upisi(prelaz(z, 'RECONCILING', odluka.vreme, 'za_proveru')) : z;
+      return this.izdato({ ...u, razlozi }, rez, 'prihvacen', { odluka }, [trag]);
+    });
+  }
+
+  /** Rezultat iz onoga što operater vidi na portalu PU: broj (`requestedBy-signedBy-totalCounter`) i vreme. */
+  private async rezultatSaPortala(
+    z: ZapisRacuna,
+    mesto: FiskalnoMesto,
+    pfrBroj: string,
+    vreme: Date,
+    odbij: (poruka: string) => FiskalnaGreska,
+  ): Promise<RezultatPFR> {
+    const [, requestedBy, signedBy, brojac] = /^([A-Za-z0-9]{8})-([A-Za-z0-9]{8})-([1-9]\d{0,14})$/.exec(pfrBroj) ?? [];
+    if (!requestedBy || !signedBy || !brojac || !z.pripremljen) throw odbij('PFR broj nije u obliku XXXXXXXX-XXXXXXXX-N.');
+    if (mesto.sistem === 'emost' && mesto.jid && requestedBy !== mesto.jid && signedBy !== mesto.jid) {
+      throw odbij('UID u PFR broju se ne poklapa sa prodajnim mestom.');
+    }
+    const t = vreme.getTime();
+    if (!(t >= z.kreiran.getTime() - SPORA_NAKNADNA_MS && t <= this.o.sat.sad().getTime() + PODRAZUMEVANO_MIROVANJE_MS)) {
+      throw odbij('Vreme računa sa portala nije između prijema zahteva i sada.');
+    }
+    if (await this.o.skladiste.poPfrBroju(pfrBroj)) throw odbij(`Račun ${pfrBroj} već pripada drugom zapisu.`);
+    return {
+      pfrBroj,
+      brojac: '',
+      sdcDateTime: vreme,
+      ukupno: z.pripremljen.ukupno,
+      porezi: z.pripremljen.porezi,
+      verificationUrl: '',
+      journal: '',
+      requestedBy,
+      signedBy,
+      totalCounter: Number(brojac),
+    };
+  }
+
+  /**
+   * Operater potvrđuje da zapis nema svoj račun kod PU. Dovoljno je samo za tuđ nalaz. Ako je ishod slanja
+   * nepoznat, a provera ne može da odgovori (bez odgovora, 401/403, promenjen identitet), traži se izričita
+   * potvrda „ne postoji kod PU“ sa dokazom; ona ide u dnevnik, a zapis se proverava i dalje. Posle odluke
+   * prodaja sme pod nov ključ. Ako provera ipak nađe naš račun, on se upisuje umesto odbacivanja.
+   */
+  async odbaci(
+    kljuc: string,
+    o: { operater: string; razlog: string; nalog?: string; potvrdaNePostoji?: { dokaz: string } },
+  ): Promise<ZapisRacuna> {
     return this.presudi(kljuc, 'odbaceno', o, async (z, odluka, odbij) => {
       const otvoren = z.stanje === 'RECONCILING';
       // Već odbačeno (i iz druge instance): prva odluka ostaje.
       if (z.stanje === 'OTKAZAN' && z.odluka?.vrsta === 'odbaceno') return z;
       if (!otvoren && !(oslobodjen(z) && z.pokusaji > 0)) throw odbij(`Dokument je u stanju ${z.stanje}.`);
       if (otvoren && !this.jeMirovanjeProslo(z, odluka.vreme)) throw odbij('Period mirovanja posle slanja još nije istekao.');
+      const dokaz = o.potvrdaNePostoji?.dokaz?.trim();
+      if (o.potvrdaNePostoji && !dokaz) throw odbij('Potvrda „ne postoji kod PU“ traži dokaz.');
       const { mesto, prov } = await this.mestoZapisa(z);
       const p = await this.proveriSve(z, mesto, prov, this.rokPodBravom());
       if (p.klasa === 'NADJEN') {
@@ -1689,13 +1861,24 @@ export class FiscalService {
         for (const rez of p.nadjeni) u = await this.kasniRacun(u, rez);
         return u;
       }
-      if (p.nejasno !== undefined && !this.starijeOdPraga(z, odluka.vreme)) {
-        throw odbij('Provera kod PU nije dala odgovor; odbacivanje je dozvoljeno tek 24 h posle poslednjeg slanja.');
+      const neproverljivo = p.nejasno !== undefined || p.identitet || p.odbijen;
+      if (!neproverljivo && p.klasa !== 'TUDJI') throw odbij('Odbacuje se samo tuđ nalaz ili zapis koji ne može da se proveri kod PU.');
+      if (neproverljivo && !dokaz) {
+        if (mozdaPotpisan(z)) {
+          throw odbij(
+            'Ishod slanja je nepoznat, a provera kod PU nije moguća: prihvatite broj računa sa portala PU ili potvrdite „ne postoji kod PU“ uz dokaz.',
+          );
+        }
+        if (p.nejasno !== undefined && !this.starijeOdPraga(z, odluka.vreme)) {
+          throw odbij('Provera kod PU nije dala odgovor; odbacivanje je dozvoljeno tek 24 h posle poslednjeg slanja.');
+        }
       }
-      if (p.nejasno === undefined && p.klasa !== 'TUDJI' && !p.identitet && !p.odbijen) {
-        throw odbij('Odbacuje se samo tuđ nalaz ili zapis koji ne može da se proveri kod PU.');
+      const uz: ZapisToka[] = [];
+      if (dokaz) {
+        odluka.dokazNePostoji = dokaz;
+        uz.push({ zapisId: z.id, vreme: odluka.vreme, dogadjaj: 'operater_potvrdio_ne_postoji', detalj: `${odluka.operater}: ${dokaz}` });
       }
-      const uz = [this.tokOdluke(z, 'operater_odbacio', odluka, p.poruka)];
+      uz.push(this.tokOdluke(z, 'operater_odbacio', odluka, p.poruka));
       return otvoren
         ? this.upisi(prelaz(z, 'OTKAZAN', odluka.vreme, 'otkazan', { odluka, sledeciPokusaj: undefined }), uz)
         : this.azuriraj(z, 'odbaceno', { odluka }, uz);
@@ -2033,7 +2216,8 @@ export class FiscalService {
           kasir: u.kasir,
           stavke: (Object.keys(spec) as PimOznaka[])
             .filter((k) => (spec[k] ?? 0) > 0)
-            .map((k) => ({ naziv: nazivAvansa(k), kolicina: JEDAN, cena: spec[k] as Para, pimOznaka: k })),
+            // Bez veze u tabeli zapis ionako ide na pregled (`stavka_bez_stope`); naziv je tada po kategoriji.
+            .map((k) => ({ naziv: tabela[k] ? nazivAvansaZaOznaku(tabela[k], tabela) : nazivAvansa(k), kolicina: JEDAN, cena: spec[k] as Para, pimOznaka: k })),
           placanja: u.placanja,
           ocekivaniIznos: u.iznos,
           napomena: u.napomena ?? u.porudzbina,
@@ -2356,6 +2540,8 @@ export class FiscalService {
       const s = kes && vazecaStopa(kes, oz, u.vreme);
       if (!s) throw new FiskalnaGreska('NEISPRAVNO_PODESAVANJE', `Nema važeće stope za oznaku ${oz} (proverite vezu sa PFR-om).`);
       stope[oz] = s.stopa;
+      // Uvezen lanac nema nazive redova: bez veze u tabeli zatvaranje ne bi moglo, pa se odbija već uvoz.
+      nazivAvansaZaOznaku(oz, p.tabele.pim);
     }
     return this.brava.uRedu(this.uMapi(`lanac:${u.porudzbina}`), async () => {
       let rezultat: AvansniLanac | undefined;

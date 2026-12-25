@@ -273,7 +273,9 @@ describe('R3-5 posle 401/403 i zamene sertifikata', () => {
       if (nacin === 'prepisan') prepisi();
       else novaReferenca();
       expect(await greska(s.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_BLOKIRANA');
-      await s.odbaci('k1', { operater: 'ana', razlog: 'nov sertifikat' });
+      // 401/403 posle slanja: potpis je moguć, pa bez potvrde sa dokazom nema odbacivanja.
+      expect(await greska(s.odbaci('k1', { operater: 'ana', razlog: 'nov sertifikat' }))).toBe('NEDOZVOLJENA_RADNJA');
+      await s.odbaci('k1', { operater: 'ana', razlog: 'nov sertifikat', potvrdaNePostoji: { dokaz: 'portal PU: nema računa' } });
       expect((await s.izdaj(zahtev({ kljucIdempotentnosti: 'k3' }))).stanje).toBe('REJECTED');
     }
   });

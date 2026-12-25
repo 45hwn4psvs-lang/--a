@@ -72,8 +72,8 @@ export interface ZamenaIdentiteta {
 
 /**
  * Zamena sertifikata (i JID-a ili adrese PFR-a) na prodajnom mestu. Aplikacija nema to pravo (0005), pa radi preko
- * veze administratora baze. Odbija se (409 `unresolved_receipts`, sa spiskom) dok mesto ima nerazrešene račune
- * ili nezavršenu naknadnu proveru; isto štiti i okidač iz migracija 0012 i 0013.
+ * veze administratora baze. Odbija se (409 `unresolved_receipts`, sa spiskom) dok mesto ima nerazrešene račune;
+ * isto štiti i okidač iz migracija 0012 i 0014. Naknadne provere ne koče zamenu: idu starim sertifikatom.
  */
 export async function zameniSertifikat(admin: pg.Client, o: ZamenaIdentiteta): Promise<void> {
   if (!jeUuid(o.organizacija) || !jeUuid(o.prodajnoMestoId)) throw new Error('organizacija i prodajno mesto moraju biti uuid');
@@ -83,14 +83,12 @@ export async function zameniSertifikat(admin: pg.Client, o: ZamenaIdentiteta): P
     const r = await admin.query<{ public_id: string; state: string; order_ref: string }>(
       `SELECT public_id, state, order_ref FROM receipts
         WHERE organization_id = $1 AND (store = $2 OR fiscal_place_id = $2)
-          AND (state IN ('RECEIVED', 'SUBMITTING', 'NOT_FISCALIZED', 'OUTCOME_UNKNOWN', 'RECONCILING') OR (state = 'ZA_PREGLED' AND attempts > 0)
-            OR EXISTS (SELECT 1 FROM late_check_pending p
-                        WHERE p.organization_id = receipts.organization_id AND p.receipt_id = receipts.id AND p.done_at IS NULL))
+          AND (state IN ('RECEIVED', 'SUBMITTING', 'NOT_FISCALIZED', 'OUTCOME_UNKNOWN', 'RECONCILING') OR (state = 'ZA_PREGLED' AND attempts > 0))
         ORDER BY created_at, id`,
       [o.organizacija, o.prodajnoMestoId],
     );
     if (r.rows.length) {
-      throw new ApiProblem(409, 'unresolved_receipts', `Prodajno mesto ima ${r.rows.length} nerazrešenih ili još neproverenih računa; razrešite ih (cancel, accept ili reject) i sačekajte naknadnu proveru kod PU (24 h posle razrešenja, bez odgovora PFR-a do 7 dana).`, {
+      throw new ApiProblem(409, 'unresolved_receipts', `Prodajno mesto ima ${r.rows.length} nerazrešenih računa; razrešite ih (cancel, accept ili reject).`, {
         receipts: r.rows.map((x) => ({ receipt_id: x.public_id, state: x.state, order_ref: x.order_ref })),
       });
     }

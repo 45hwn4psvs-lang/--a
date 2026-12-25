@@ -77,19 +77,26 @@ describe('R4-1 blokirana prodaja u API-ju', () => {
     expect([prolazno.status, prolazno.telo.error.code]).toEqual([409, 'sale_pending_check']);
 
     sat.napred(25 * SAT);
+    // Blokada tek kad ni naknadna provera workera ne dobije odgovor.
+    expect((await k.post<G>('/v1/receipts', telo, noviKljuc())).telo.error.code).toBe('sale_pending_check');
+    await worker.obradiOrganizaciju(t.org);
     const kljuc = noviKljuc();
     const blok = await k.post<G>('/v1/receipts', telo, kljuc);
     expect([blok.status, blok.telo.error.code, blok.zaglavlja.get('retry-after')]).toEqual([409, 'sale_blocked_needs_operator', null]);
     const id = blok.telo.error.details!.receipt.receipt_id;
-    const odbaci = await k.post<RacunSaKopijomApi>(`/v1/receipts/${id}/reject`, { operator: 'Petar', reason: 'PFR trajno ne odgovara' }, noviKljuc());
+    const odluka = { operator: 'Petar', reason: 'PFR trajno ne odgovara' };
+    const bezPotvrde = await k.post<G>(`/v1/receipts/${id}/reject`, odluka, noviKljuc());
+    expect([bezPotvrde.status, bezPotvrde.telo.error.code]).toEqual([409, 'action_not_allowed']);
+    const potvrda = { not_at_tax_authority: { confirmed: true, evidence: 'portal PU: nema računa za ovaj iznos' } };
+    const odbaci = await k.post<RacunSaKopijomApi>(`/v1/receipts/${id}/reject`, { ...odluka, ...potvrda }, noviKljuc());
     pfr.posalji = posalji;
     expect([odbaci.status, odbaci.telo.operator_decision?.type]).toEqual([200, 'rejected']);
     expect((await k.post('/v1/receipts', telo, kljuc)).status).toBe(201);
   });
 });
 
-describe('R4-1 zamena sertifikata čeka i naknadne provere', () => {
-  it('odbijena dok late_check_pending nije zatvoren (spisak i okidač)', async () => {
+describe('R4-1 zamena sertifikata i naknadne provere (R5-2)', () => {
+  it('otvoren late_check_pending ne koči zamenu (ni komandu ni okidač)', async () => {
     const t = await napraviTenanta(db, 'late-guard');
     const k = new Klijent(api.url, t.testKljuc);
     pfr.ponasanje = 'istek_posle_slanja_nije_stiglo';
@@ -101,16 +108,15 @@ describe('R4-1 zamena sertifikata čeka i naknadne provere', () => {
     }
     expect((await k.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`)).telo.status).toBe('issued');
     const o = { organizacija: t.org, prodajnoMestoId: t.sandboxMesto, tajnaRef: 'novi-sertifikat' };
+    const otvoren = await db.uOrganizaciji(t.org, async (tx) => (await tx.query('SELECT 1 FROM late_check_pending WHERE done_at IS NULL')).rowCount);
+    expect(otvoren).toBe(1);
     await saAdminom(async (c) => {
-      await expect(zameniSertifikat(c, o)).rejects.toMatchObject({ code: 'unresolved_receipts', details: { receipts: [{ receipt_id: r.telo.id }] } });
       await c.query('BEGIN');
       await c.query(`SET LOCAL app.organization_id = '${t.org}'`);
-      await expect(c.query('UPDATE sales_points SET secret_ref = $2 WHERE id = $1', [t.sandboxMesto, 'novi-sertifikat'])).rejects.toMatchObject({ code: 'ES003' });
+      await c.query('UPDATE sales_points SET secret_ref = $2 WHERE id = $1', [t.sandboxMesto, 'novi-sertifikat']);
       await c.query('ROLLBACK');
+      await zameniSertifikat(c, o);
     });
-    sat.napred(25 * SAT);
-    await worker.obradiOrganizaciju(t.org);
-    await saAdminom((c) => zameniSertifikat(c, o));
   });
 });
 

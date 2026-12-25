@@ -218,13 +218,20 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdo
     flags: !esirBroj && z.pokusaji > 0 ? ['esir_number_missing'] : [],
     storno_reason: z.razlogStorna ?? null,
     operator_decision: z.odluka
-      ? { type: z.odluka.vrsta === 'prihvaceno' ? 'accepted' : 'rejected', operator: z.odluka.operater, reason: z.odluka.razlog, decided_at: iso(z.odluka.vreme) }
+      ? {
+          type: z.odluka.vrsta === 'prihvaceno' ? 'accepted' : 'rejected',
+          operator: z.odluka.operater,
+          reason: z.odluka.razlog,
+          decided_at: iso(z.odluka.vreme),
+          evidence: z.odluka.dokazNePostoji ?? null,
+        }
       : null,
     invoice_number: rez?.pfrBroj ?? null,
-    counter: rez?.brojac ?? null,
+    counter: rez?.brojac || null,
     issued_at: rez ? iso(rez.sdcDateTime) : null,
-    verification_url: rez?.verificationUrl ?? null,
-    journal: rez?.journal ?? null,
+    // Prazno kad je broj sa portala PU uneo operater.
+    verification_url: rez?.verificationUrl || null,
+    journal: rez?.journal || null,
     tax_items: (rez?.porezi ?? []).map((p) => ({ label: p.oznaka, rate_percent: (p.stopa / 100).toFixed(2), tax_amount: pare(p.porez) })),
     original_receipt_id: z.originalId ? javni(z.originalId) : null,
     reference_invoice_number: z.referenca?.pfrBroj ?? null,

@@ -8,7 +8,7 @@ export type Rezervacija = { nov: true } | { nov: false; zapisId: string; hesTela
 /** Samo ono što traži provera niza `totalCounter` (bez celog zapisa). */
 export interface BrojacRacuna {
   zapisId: string;
-  /** `signedBy`, a bez njega `requestedBy`. */
+  /** Čiji je brojač: `requestedBy`, a bez njega `signedBy`. */
   potpisnik: string;
   totalCounter: number;
   /** PFR vreme računa. */

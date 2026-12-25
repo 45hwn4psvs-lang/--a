@@ -13,8 +13,20 @@ export interface RezultatMigracija {
   preskocene: string[];
 }
 
+/** Prvi red migracije koja ne sme u transakciju (`CREATE INDEX CONCURRENTLY`). */
+const BEZ_TRANSAKCIJE = /^--[ \t]*no-transaction\b/;
+
+/** Naredbe migracije bez transakcije: svaka se šalje zasebno (više u jednom upitu je implicitna transakcija). */
+const naredbe = (sql: string): string[] =>
+  sql
+    .replace(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 /**
- * Primenjuje migracije redom, svaku u svojoj transakciji, pod advisory lock-om (dva pokretanja ne smeju istovremeno).
+ * Primenjuje migracije redom, svaku u svojoj transakciji (osim označenih sa `-- no-transaction`, čije naredbe
+ * moraju biti ponovljive: posle pada se sve izvršavaju opet), pod advisory lock-om (dva pokretanja ne smeju istovremeno).
  * Tabela schema_migrations je infrastrukturna i jedina nema organization_id (ne sadrži podatke tenanta).
  * Promenjena već primenjena migracija je greška (kontrolni zbir).
  */
@@ -23,7 +35,10 @@ export async function pokreniMigracije(connectionString: string, folder: string 
   await klijent.connect();
   const rezultat: RezultatMigracija = { primenjene: [], preskocene: [] };
   try {
-    await klijent.query('SELECT pg_advisory_lock(727401)');
+    // Bez blokirajućeg `pg_advisory_lock`: proces koji čeka u upitu drži snimak, pa bi ga CONCURRENTLY čekao u krug.
+    while (!(await klijent.query<{ ok: boolean }>('SELECT pg_try_advisory_lock(727401) AS ok')).rows[0]?.ok) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
     await klijent.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
     const imena = (await readdir(folder)).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
@@ -37,13 +52,18 @@ export async function pokreniMigracije(connectionString: string, folder: string 
         rezultat.preskocene.push(ime);
         continue;
       }
+      const transakcija = !BEZ_TRANSAKCIJE.test(sql);
       try {
-        await klijent.query('BEGIN');
-        await klijent.query(sql);
+        if (transakcija) {
+          await klijent.query('BEGIN');
+          await klijent.query(sql);
+        } else {
+          for (const n of naredbe(sql)) await klijent.query(n);
+        }
         await klijent.query('INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)', [ime, zbir]);
-        await klijent.query('COMMIT');
+        if (transakcija) await klijent.query('COMMIT');
       } catch (e) {
-        await klijent.query('ROLLBACK');
+        if (transakcija) await klijent.query('ROLLBACK');
         throw new Error(`migracija ${ime} nije uspela: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
       }
       rezultat.primenjene.push(ime);

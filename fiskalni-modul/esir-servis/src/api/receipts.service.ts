@@ -112,8 +112,15 @@ export class ReceiptsService {
       izvrsi: async () => {
         const z =
           o.tip === 'accept'
-            ? await fiscal.service.prihvati(z0.kljuc, { ...odluka, pfrBroj: o.invoice_number })
-            : await fiscal.service.odbaci(z0.kljuc, odluka);
+            ? await fiscal.service.prihvati(z0.kljuc, {
+                ...odluka,
+                pfrBroj: o.invoice_number,
+                ...(o.issued_at ? { saPortala: { vreme: new Date(o.issued_at) } } : {}),
+              })
+            : await fiscal.service.odbaci(z0.kljuc, {
+                ...odluka,
+                ...(o.not_at_tax_authority ? { potvrdaNePostoji: { dokaz: o.not_at_tax_authority.evidence } } : {}),
+              });
         this.log.warn('api: odluka operatera', { zapis: z.id, radnja: o.tip, api_key: auth.apiKeyId });
         const odgovor = await this.prikazi(fiscal, auth, z);
         if (o.tip === 'reject' && z.odluka?.vrsta !== 'odbaceno') {

@@ -103,7 +103,13 @@ export type RazlogZaPregledKod =
   /** Zamena čeka jer se raniji dokument iste prodaje ne može proveriti kod PU. */
   | 'raniji_neproveren'
   /** GET po računu ni 24 h posle slanja ne daje odgovor. */
-  | 'provera_bez_odgovora';
+  | 'provera_bez_odgovora'
+  /** Račun nađen kod PU pošto je operater potvrdio da ne postoji. */
+  | 'potreban_storno'
+  /** Broj i vreme računa uneo je operater sa portala PU (bez žurnala i QR koda). */
+  | 'rezultat_uneo_operater'
+  /** Brava je izgubljena posle upisa zapisa; prodaja se proverava ponovo pre prvog slanja. */
+  | 'brava_izgubljena';
 
 export interface RazlogZaPregled {
   kod: RazlogZaPregledKod;

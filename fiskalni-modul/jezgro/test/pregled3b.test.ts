@@ -137,12 +137,12 @@ describe('odluke operatera (nalaz 8)', () => {
       return sacuvaj(z, tok);
     };
     const ishodi = await Promise.all([
-      greska(o.servis.odbaci('k1', { operater: 'ana', razlog: 'nema ga kod PU', nalog: 'kljuc-1' })),
-      greska(drugaInstanca(o).odbaci('k1', { operater: 'mira', razlog: 'isto' })),
+      greska(o.servis.odbaci('k1', { operater: 'ana', razlog: 'nema ga kod PU', nalog: 'kljuc-1', potvrdaNePostoji: { dokaz: 'portal PU' } })),
+      greska(drugaInstanca(o).odbaci('k1', { operater: 'mira', razlog: 'isto', potvrdaNePostoji: { dokaz: 'portal PU' } })),
     ]);
     // Druga instanca čeka bravu i zatiče odluku: ne upisuje ništa.
     expect(ishodi).toEqual(['bez greške', 'bez greške']);
-    expect(upisi).toEqual([['OTKAZAN', 'operater_odbacio', 'otkazan']]);
+    expect(upisi).toEqual([['OTKAZAN', 'operater_potvrdio_ne_postoji', 'operater_odbacio', 'otkazan']]);
     expect((await o.servis.zapis('k1'))!.odluka).toMatchObject({ operater: 'ana', nalog: 'kljuc-1' });
   });
 });

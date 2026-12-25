@@ -40,8 +40,10 @@ export class FakePfr implements HttpPort {
   /** Ponašanje samo za određene dokumente (npr. „konačni ne prolazi“). */
   ponasanjeZa: ((telo: { invoiceType: string; transactionType: string }) => Ponasanje | undefined) | undefined;
   kasnjenjeMs = 0;
-  /** UID koji PFR upisuje kao `requestedBy` i `signedBy` na računu. */
+  /** UID koji PFR upisuje kao `requestedBy` na računu (naš sertifikat; po njemu ide `totalCounter`). */
   uidNaRacunu = STATUS_PFR.uid;
+  /** `signedBy`: kod V-PFR-a UID V-PFR-a, isti za sve tražioce. */
+  uidPotpisnika = 'Dt1Ov2o0';
   private brojac = 0;
 
   get brojPostova(): number {
@@ -87,7 +89,7 @@ export class FakePfr implements HttpPort {
       verificationUrl: `https://suf.example.invalid/v/?vl=${n}`,
       journal: `==== ФИСКАЛНИ РАЧУН ====\r\n${telo.invoiceType} ${n}\r\n==== КРАЈ ====\r\n`,
       messages: 'Успешно',
-      signedBy: this.uidNaRacunu,
+      signedBy: this.uidPotpisnika,
       totalCounter: n,
       transactionTypeCounter: n,
       totalAmount: ukupno / 100,

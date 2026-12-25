@@ -23,6 +23,11 @@ export interface OdlukaOperatera {
   vreme: Date;
   /** Prijavljeni nalog (npr. id API ključa), uz ime koje je operater upisao. */
   nalog?: string;
+  /**
+   * Operater je uz dokaz potvrdio da račun ne postoji kod PU, iako provera to nije mogla da potvrdi.
+   * Takav zapis se proverava i dalje (dnevno, bez roka), a kasni nalaz traži storno.
+   */
+  dokazNePostoji?: string;
 }
 
 /** Jedno slanje PFR-u. Upisuje se pre POST-a, a `kraj` i `klasa` po završetku. */

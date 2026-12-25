@@ -689,13 +689,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -1050,13 +1058,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -1497,13 +1513,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -1858,13 +1882,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -2305,13 +2337,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -2666,13 +2706,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -2964,7 +3012,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3366,13 +3414,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -3727,13 +3783,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -4174,13 +4238,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -4535,13 +4607,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -4982,13 +5062,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -5343,13 +5431,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -5641,7 +5737,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6070,13 +6166,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -6431,13 +6535,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -6878,13 +6990,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -7239,13 +7359,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -7686,13 +7814,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -8047,13 +8183,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -8345,7 +8489,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8466,7 +8610,7 @@
     },
     "/v1/receipts/{id}/accept": {
       "post": {
-        "description": "Za zapis sa razlogom tudji_racun. Operater, razlog i API ključ ostaju u dnevniku računa.",
+        "description": "Za zapis sa razlogom tudji_racun, ili sa nepoznatim ishodom slanja (broj sa portala PU). Ako PFR provera taj broj ne vraća, navodi se i issued_at; takav račun nema žurnal ni QR (razlog rezultat_uneo_operater). Operater, razlog i API ključ ostaju u dnevniku računa.",
         "operationId": "ReceiptsController_prihvati",
         "parameters": [
           {
@@ -8510,7 +8654,13 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100,
-                    "description": "PFR broj računa nađenog kod PU (iz `reasons`)."
+                    "description": "PFR broj računa nađenog kod PU (iz `reasons`, ili sa portala PU)."
+                  },
+                  "issued_at": {
+                    "description": "PFR vreme računa sa portala PU; navodi se kad je ishod slanja nepoznat, a provera kroz PFR ne vraća račun.",
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                   }
                 },
                 "required": [
@@ -8782,13 +8932,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -9143,13 +9301,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -9477,7 +9643,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9598,7 +9764,7 @@
     },
     "/v1/receipts/{id}/reject": {
       "post": {
-        "description": "Ako provera ipak nađe naš račun, on se upisuje i odgovor je 409. Operater, razlog i API ključ ostaju u dnevniku računa.",
+        "description": "Sam razlog je dovoljan samo za tuđ nalaz. Kad je ishod slanja nepoznat (istek veze, 401/403), a provera kod PU nije moguća (PFR ne odgovara, odbija sertifikat, ili je identitet promenjen), odgovor je 409 bez not_at_tax_authority: prvo potražiti račun na portalu PU pa accept, a tek ako ga nema potvrditi uz dokaz. Takav račun se i dalje proverava dnevno; ako se ipak nađe, upisuje se uz razlog potreban_storno i alarm. Ako provera odmah nađe naš račun, on se upisuje i odgovor je 409. Operater, razlog, dokaz i API ključ ostaju u dnevniku računa.",
         "operationId": "ReceiptsController_odbaci",
         "parameters": [
           {
@@ -9637,6 +9803,27 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "not_at_tax_authority": {
+                    "description": "Izričita potvrda „ne postoji kod PU“; obavezna kad je ishod slanja nepoznat, a provera kroz PFR nije moguća.",
+                    "type": "object",
+                    "properties": {
+                      "confirmed": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 1000,
+                        "description": "Kako je provereno (npr. pretraga portala PU: period, iznos, ko i kada)."
+                      }
+                    },
+                    "required": [
+                      "confirmed",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -9907,13 +10094,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -10268,13 +10463,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -10602,7 +10805,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11004,13 +11207,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -11365,13 +11576,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -11663,7 +11882,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12017,13 +12236,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -12378,13 +12605,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -13124,13 +13359,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -13485,13 +13728,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -14079,13 +14330,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -14440,13 +14699,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -15034,13 +15301,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -15395,13 +15670,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -15840,7 +16123,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16391,13 +16674,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -16752,13 +17043,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -17346,13 +17645,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -17707,13 +18014,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -18301,13 +18616,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -18662,13 +18985,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -19107,7 +19438,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19841,13 +20172,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -20244,13 +20583,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -20816,13 +21163,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -21219,13 +21574,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -21791,13 +22154,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -22194,13 +22565,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -22462,7 +22841,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22967,13 +23346,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -23328,13 +23715,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -23922,13 +24317,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -24283,13 +24686,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -24877,13 +25288,21 @@
                             },
                             "decided_at": {
                               "type": "string"
+                            },
+                            "evidence": {
+                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at"
+                            "decided_at",
+                            "evidence"
                           ],
                           "additionalProperties": false
                         },
@@ -25238,13 +25657,21 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
+                                    },
+                                    "evidence": {
+                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at"
+                                    "decided_at",
+                                    "evidence"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -25683,7 +26110,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {

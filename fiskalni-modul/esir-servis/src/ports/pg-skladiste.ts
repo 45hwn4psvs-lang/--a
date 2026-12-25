@@ -244,12 +244,12 @@ export class PgSkladiste implements Skladiste {
   async brojaciOd(od: Date): Promise<BrojacRacuna[]> {
     const r = await this.u((tx) =>
       tx.query<{ id: string; potpisnik: string; brojac: string; issued_at: Date }>(
-        `SELECT id, COALESCE(payload->'rezultat'->>'signedBy', payload->'rezultat'->>'requestedBy') AS potpisnik,
+        `SELECT id, COALESCE(payload->'rezultat'->>'requestedBy', payload->'rezultat'->>'signedBy') AS potpisnik,
                 payload->'rezultat'->>'totalCounter' AS brojac, issued_at
            FROM receipts
           WHERE organization_id = $1 AND state = 'FISCALIZED' AND issued_at >= $2 AND provider = 'emost'
             AND payload->'rezultat'->>'totalCounter' IS NOT NULL
-            AND COALESCE(payload->'rezultat'->>'signedBy', payload->'rezultat'->>'requestedBy') IS NOT NULL
+            AND COALESCE(payload->'rezultat'->>'requestedBy', payload->'rezultat'->>'signedBy') IS NOT NULL
             AND ${uOkruzenju(3)}`,
         [this.organizationId, od, this.okruzenje ?? null],
       ),
