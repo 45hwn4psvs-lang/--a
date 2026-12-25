@@ -1,0 +1,38 @@
+======== ОВО НИЈЕ ФИСКАЛНИ РАЧУН =======
+RS112934291
+koprivica + associates d.o.o.
+koprivica + associates d.o.o.
+Makedonska 28
+NOT APPLICABLE
+Касир:                          WEB KASA
+ИД купца:                   10:123456789
+ЕСИР број:                       0/1.0.0
+Реф. број:          AD7J2TPR-Dt1Ov2o0-58
+Реф. време:         25.12.2026. 12:57:34
+-----------КОПИЈА РЕФУНДАЦИЈА-----------
+Артикли
+========================================
+Назив   Цена         Кол.         Укупно
+Tapeta Procuratie 114/8016 kom (Ж)      
+    14.500,00          1      -14.500,00
+----------------------------------------
+Укупна рефундација:            14.500,00
+Готовина:                      14.500,00
+========================================
+        ОВО НИЈЕ ФИСКАЛНИ РАЧУН         
+========================================
+Ознака       Име      Стопа        Порез
+Ж             VAT   19,00%      2.315,13
+----------------------------------------
+Укупан износ пореза:            2.315,13
+========================================
+ПФР време:          25.12.2026. 12:57:35
+ПФР број рачуна:    AD7J2TPR-Dt1Ov2o0-59
+Бројач рачуна:                    3/59КР
+========================================
+https://sandbox.suf.purs.gov.rs/v/?vl=A0FEN0oyVFBSRHQxT3YybzA7AAAAAwAAAECGpAgAAAAAAAABoq0QS0UCAQwxMDoxMjM0NTY3ODld95oM3YwGoEnsNtqgagOAY%2B2aYXb4jJTURYgH5Hx1WHozxerC7nJpZ7OenpVjaf9f%2BjKqFGAeLrlrHYHTUtXJbhS4s%2FNnuid0J9a8496ebKqFsDkUDd3HwYLGBdKJjitKEPFGxsDXS5MKQ%2BIXg1yidCqisrrbECP5m59iGyxLKbf44oBEQ9u3h2sAbhcwg8v3v0rs3VqL5VjAWdNJeedXytI%2FsRLWIUWLNIJCy%2FYfbAcdJtE9Btf1m3u0mTQ7Bf7NQBp9QhPN%2BeEDtrAoqo5pXK25I%2F0mJKilKt%2Buwqjk5Xme%2F7ETZTIWD3NX%2FnWoP5CF3C0%2Fwb04TuoGrxPVJmQqWCwpz5CZtOcdbb9Ba%2BLC6OdMlapT8gMrUAxkiruE7CvForRSuR4JLO3dlSpVIvpDO6%2FBkfUthnxMkPEoVVzhZScFDpqCAJtZ5VtQ8VGWhG%2FTsFnuc0PLwa5w363YdWz%2FmQDiiOQ9RlVRj1My6ynaOkX2BhSAdAod3whKWtYx%2FzthZQfb8zR8rEH%2FawgJ4mHtP4GuXJfItfu5HdQRcxPd71jUVgqbIrO0bjNvwdpb1d54uzU1qci1x8OxWoCs4dSoQLj%2BZjiJrpwbzPC27z0BwiVPn%2Bpimh5J8YQbzvwGIXjrR%2BFWnoiFcweatByIZft3bFReSELsdyTed7sP31i09ydvCL3JB0Qhr9l%2FofodAEE%3D
+======== ОВО НИЈЕ ФИСКАЛНИ РАЧУН =======
+
+Потпис купца:
+
+________________________________

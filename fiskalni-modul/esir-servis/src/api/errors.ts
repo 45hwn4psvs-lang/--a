@@ -2,6 +2,7 @@ import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from '
 import { jeFiskalnaGreska, type KodGreske } from '@e-most/fiskalno-jezgro';
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { BazaZauzeta } from '../db/db.js';
 import { ocistiTekst } from '../ports/redakcija.js';
 
 /** Greška koju servis svesno vraća klijentu: stabilan `code`, bezbedna poruka, opciono `details`. */
@@ -70,6 +71,7 @@ export class SveGreskeFilter implements ExceptionFilter {
     };
 
     if (e instanceof ApiProblem) return salji(e.status, e.code, e.message, e.details, e.zaglavlja);
+    if (e instanceof BazaZauzeta) return salji(503, 'service_busy', 'Servis je trenutno preopterećen; ponovite uskoro.', undefined, { 'Retry-After': '1' });
     if (e instanceof ZodError) {
       return salji(422, 'validation_failed', 'Zahtev nije ispravan.', e.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
     }

@@ -30,9 +30,23 @@ const PODRAZUMEVANI_CONNECT_TIMEOUT_MS = 10_000;
 const LOCK_NOT_AVAILABLE = '55P03';
 const zauzeto = (): FiskalnaGreska => new FiskalnaGreska('U_OBRADI', 'Ista prodaja se upravo obrađuje; ponovite uskoro.');
 
+/** Nema slobodne konekcije u roku: servis je preopterećen (503), a ne sukob oko iste prodaje (409). */
+export class BazaZauzeta extends Error {
+  constructor() {
+    super('nema slobodne konekcije ka bazi');
+    this.name = 'BazaZauzeta';
+  }
+}
+
+const povezi = (pool: pg.Pool): Promise<pg.PoolClient> =>
+  pool.connect().catch((e: unknown) => {
+    if (e instanceof Error && e.message.includes('timeout')) throw new BazaZauzeta();
+    throw e;
+  });
+
 /**
  * Pristup bazi pod ulogom esir_app. Svaka operacija nad podacima tenanta ide kroz `uOrganizaciji`:
- * jedna transakcija, `SET LOCAL app.organization_id` kao prva naredba, pa RLS vidi samo tog tenanta.
+ * jedna transakcija, `SET LOCAL app.organization_id` odmah uz BEGIN, pa RLS vidi samo tog tenanta.
  * SET LOCAL važi do kraja transakcije, pa konekcija koja se vrati u pool ne nosi kontekst.
  */
 export class Db {
@@ -107,26 +121,24 @@ export class Db {
   }
 
   private async saBravom<T>(predmet: string, cekanjeMs: number, posao: () => Promise<T>): Promise<T> {
-    const c = await this.brave.connect().catch((e: unknown) => {
-      if (e instanceof Error && e.message.includes('timeout')) throw zauzeto();
-      throw e;
-    });
+    const c = await povezi(this.brave);
     const prekid = (): void => undefined;
     c.on('error', prekid);
     let ispravna = true;
+    let potvrdjeno = false;
     try {
-      await c.query('BEGIN');
-      // Posao može da čeka PFR; transakcija koja samo drži bravu ne sme zbog toga da bude prekinuta.
-      await c.query('SET LOCAL idle_in_transaction_session_timeout = 0');
-      await c.query(`SET LOCAL lock_timeout = ${Math.trunc(cekanjeMs)}`);
+      // Jedan odlazak do baze. Posao može da čeka PFR; transakcija koja samo drži bravu ne sme zbog toga da bude prekinuta.
+      await c.query(`BEGIN; SET LOCAL idle_in_transaction_session_timeout = 0; SET LOCAL lock_timeout = ${Math.trunc(cekanjeMs)}`);
       try {
-        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [predmet]);
+        await c.query({ name: 'brava', text: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', values: [predmet] });
       } catch (e) {
         if ((e as { code?: string }).code === LOCK_NOT_AVAILABLE) throw zauzeto();
         throw e;
       }
       const rezultat = await posao();
-      if (!(await this.drziBravu(c))) {
+      // Brava traje koliko i transakcija: uspešan COMMIT dokazuje da je veza, pa i brava, izdržala ceo posao.
+      potvrdjeno = true;
+      if (!(await this.potvrdi(c))) {
         ispravna = false;
         // Predmet se ne loguje (nosi broj porudžbine).
         this.log.error('fiskal: alarm: brava je izgubljena dok je posao trajao', { alarm: 'brava_izgubljena' });
@@ -134,22 +146,16 @@ export class Db {
       }
       return rezultat;
     } finally {
-      try {
-        await c.query('COMMIT');
-      } catch {
-        ispravna = false;
-      }
+      if (!potvrdjeno && !(await this.potvrdi(c))) ispravna = false;
       c.removeListener('error', prekid);
       c.release(!ispravna);
     }
   }
 
-  private async drziBravu(c: pg.PoolClient): Promise<boolean> {
+  private async potvrdi(c: pg.PoolClient): Promise<boolean> {
     try {
-      const r = await c.query<{ drzi: boolean }>(
-        `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted) AS drzi`,
-      );
-      return r.rows[0]?.drzi === true;
+      // Prekinuta transakcija na COMMIT odgovara ROLLBACK-om.
+      return (await c.query('COMMIT')).command === 'COMMIT';
     } catch {
       return false;
     }
@@ -157,11 +163,10 @@ export class Db {
 
   async uOrganizaciji<T>(organizationId: string, posao: (tx: Tx) => Promise<T>): Promise<T> {
     if (!jeUuid(organizationId)) throw new Error('organization_id nije uuid');
-    const tx = await this.pool.connect();
+    const tx = await povezi(this.pool);
     try {
-      await tx.query('BEGIN');
-      // Literal je bezbedan jer je uuid proveren gore (SET ne prima parametre).
-      await tx.query(`SET LOCAL app.organization_id = '${organizationId.toLowerCase()}'`);
+      // Literal je bezbedan jer je uuid proveren gore (SET ne prima parametre); obe naredbe u jednom odlasku.
+      await tx.query(`BEGIN; SET LOCAL app.organization_id = '${organizationId.toLowerCase()}'`);
       const rezultat = await posao(tx);
       await tx.query('COMMIT');
       return rezultat;
@@ -179,8 +184,15 @@ export class Db {
 
   /** Samo za SECURITY DEFINER funkcije (prijava ključa, pregled posla) i zdravlje: bez konteksta tenanta. */
   async bezOrganizacije<T extends pg.QueryResultRow>(sql: string, parametri: unknown[] = []): Promise<T[]> {
-    const r = await this.pool.query<T>(sql, parametri);
-    return r.rows;
+    const c = await povezi(this.pool);
+    let neispravna = true;
+    try {
+      const r = await c.query<T>(sql, parametri);
+      neispravna = false;
+      return r.rows;
+    } finally {
+      c.release(neispravna);
+    }
   }
 
   /**

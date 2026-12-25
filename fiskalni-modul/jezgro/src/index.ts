@@ -27,6 +27,7 @@ export type {
 } from './domen/tipovi.js';
 export { VrstaPlacanja, PIM_OZNAKE, statusIzStanja } from './domen/tipovi.js';
 export type { Para } from './domen/novac.js';
+export { izBigInt } from './domen/novac.js';
 export { para, NULA, parseDinari, uDecimalni, uTekst, saberi, oduzmi } from './domen/novac.js';
 export type { Kolicina } from './domen/kolicina.js';
 export { kolicina, JEDAN_KOMAD, parseKolicina, uDecimalnuKolicinu } from './domen/kolicina.js';
@@ -43,6 +44,7 @@ export type { Tabele, PripremljenRacun, PripremljenaStavka, Referenca, PlacenoAv
 export {
   FiscalService,
   type OpcijeServisa,
+  type PosaoObilaska,
   type Podesavanje,
   type OpcijeIzdavanja,
   type OpcijeRefundacije,
@@ -58,7 +60,7 @@ export {
 } from './servis/fiscal-service.js';
 export type { StavkaRefundacije } from './servis/refundacija.js';
 export { stanjeLanca, starostDana, zbiroviAvansa, type PresekLanca, type ZbiroviAvansa } from './servis/avansni-lanac.js';
-export { odgovaraFilteru, zbirRacuna, type FilterRacuna, type Stranica, type RezultatPretrage, type ZbirRacuna, type Potpis } from './servis/pretraga.js';
+export { odgovaraFilteru, normalizujZaPretragu, zbirRacuna, type FilterRacuna, type Stranica, type RezultatPretrage, type ZbirRacuna, type Potpis } from './servis/pretraga.js';
 export { razduziZalihe, type Magacin } from './servis/zalihe.js';
 
 // Provajderi i PFR

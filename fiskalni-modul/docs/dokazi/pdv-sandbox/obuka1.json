@@ -1,0 +1,1 @@
+{"invoiceType":"Training","transactionType":"Sale","cashier":"Test kasir","payment":[{"amount":120.00,"paymentType":"Cash"}],"items":[{"name":"Test artikal","quantity":1,"unitPrice":120.00,"labels":["Ж"],"totalAmount":120.00}]}

@@ -1,0 +1,312 @@
+{
+  "generatedAt": "2026-12-25T11:57:55.994Z",
+  "run": "70a74f57",
+  "esirNumber": "0/1.0.0",
+  "taxLabels": {
+    "S20": "Ж",
+    "S10": "F",
+    "E": "A",
+    "OE": "E",
+    "Z": "N"
+  },
+  "samples": {
+    "U-01": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-54",
+      "counter": "8/54ПП",
+      "type": "Normal sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-01-80.png",
+        "U-01.txt"
+      ]
+    },
+    "U-02": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-55",
+      "counter": "9/55ПП",
+      "type": "Normal sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-02-80.png",
+        "U-02.txt"
+      ]
+    },
+    "U-03": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-58",
+      "counter": "3/58ПР",
+      "type": "Normal refund",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-54",
+      "esirInJournal": true,
+      "files": [
+        "U-03-80.png",
+        "U-03.txt"
+      ]
+    },
+    "U-04": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-56",
+      "counter": "5/56КП",
+      "type": "Copy sale",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-54",
+      "esirInJournal": true,
+      "files": [
+        "U-04-80.png",
+        "U-04.txt"
+      ]
+    },
+    "U-05": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-57",
+      "counter": "6/57КП",
+      "type": "Copy sale",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-55",
+      "esirInJournal": true,
+      "files": [
+        "U-05-80.png",
+        "U-05.txt"
+      ]
+    },
+    "U-06": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-59",
+      "counter": "3/59КР",
+      "type": "Copy refund",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-58",
+      "esirInJournal": true,
+      "files": [
+        "U-06-80.png",
+        "U-06.txt"
+      ]
+    },
+    "U-07": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-60",
+      "counter": "5/60РП",
+      "type": "Proforma sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-07-80.png",
+        "U-07.txt"
+      ]
+    },
+    "U-08": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-61",
+      "counter": "6/61РП",
+      "type": "Proforma sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-08-80.png",
+        "U-08.txt"
+      ]
+    },
+    "U-09": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-64",
+      "counter": "3/64РР",
+      "type": "Proforma refund",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-60",
+      "esirInJournal": true,
+      "files": [
+        "U-09-80.png",
+        "U-09.txt"
+      ]
+    },
+    "U-10": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-62",
+      "counter": "23/62ОП",
+      "type": "Training sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-10-80.png",
+        "U-10.txt"
+      ]
+    },
+    "U-11": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-63",
+      "counter": "24/63ОП",
+      "type": "Training sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-11-80.png",
+        "U-11.txt"
+      ]
+    },
+    "U-12": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-65",
+      "counter": "3/65ОР",
+      "type": "Training refund",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-62",
+      "esirInJournal": true,
+      "files": [
+        "U-12-80.png",
+        "U-12.txt"
+      ]
+    },
+    "U-13": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-66",
+      "counter": "7/66АП",
+      "type": "Advance sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-13-80.png",
+        "U-13.txt"
+      ]
+    },
+    "U-14": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-67",
+      "counter": "8/67АП",
+      "type": "Advance sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-14-80.png",
+        "U-14.txt"
+      ]
+    },
+    "U-15": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-68",
+      "counter": "9/68АП",
+      "type": "Advance sale",
+      "referenceInvoiceNumber": null,
+      "esirInJournal": true,
+      "files": [
+        "U-15-80.png",
+        "U-15.txt"
+      ]
+    },
+    "U-16": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-69",
+      "counter": "3/69АР",
+      "type": "Advance refund",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-66",
+      "esirInJournal": true,
+      "files": [
+        "U-16-80.png",
+        "U-16.txt"
+      ],
+      "warnings": [
+        "Avans Refundacija se ne izdaje kupcu (R-068)."
+      ]
+    },
+    "U-17": {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-70",
+      "counter": "10/70ПП",
+      "type": "Normal sale",
+      "referenceInvoiceNumber": "AD7J2TPR-Dt1Ov2o0-69",
+      "esirInJournal": true,
+      "files": [
+        "U-17-80.png",
+        "U-17.txt"
+      ]
+    },
+    "U-18": {
+      "status": "N/P"
+    }
+  },
+  "issued": [
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-54",
+      "counter": "8/54ПП",
+      "type": "Normal Sale",
+      "orderRef": "UZ-70a74f57-U-01"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-55",
+      "counter": "9/55ПП",
+      "type": "Normal Sale",
+      "orderRef": "UZ-70a74f57-U-02"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-56",
+      "counter": "5/56КП",
+      "type": "Copy Sale",
+      "orderRef": "UZ-70a74f57-U-01"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-57",
+      "counter": "6/57КП",
+      "type": "Copy Sale",
+      "orderRef": "UZ-70a74f57-U-02"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-58",
+      "counter": "3/58ПР",
+      "type": "Normal Refund",
+      "orderRef": "UZ-70a74f57-U-01"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-59",
+      "counter": "3/59КР",
+      "type": "Copy Refund",
+      "orderRef": "UZ-70a74f57-U-01"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-60",
+      "counter": "5/60РП",
+      "type": "Proforma Sale",
+      "orderRef": "UZ-70a74f57-U-07"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-61",
+      "counter": "6/61РП",
+      "type": "Proforma Sale",
+      "orderRef": "UZ-70a74f57-U-08"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-62",
+      "counter": "23/62ОП",
+      "type": "Training Sale",
+      "orderRef": "UZ-70a74f57-U-10"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-63",
+      "counter": "24/63ОП",
+      "type": "Training Sale",
+      "orderRef": "UZ-70a74f57-U-11"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-64",
+      "counter": "3/64РР",
+      "type": "Proforma Refund",
+      "orderRef": "UZ-70a74f57-U-07"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-65",
+      "counter": "3/65ОР",
+      "type": "Training Refund",
+      "orderRef": "UZ-70a74f57-U-10"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-66",
+      "counter": "7/66АП",
+      "type": "Advance Sale",
+      "orderRef": "UZ-70a74f57-U-13"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-67",
+      "counter": "8/67АП",
+      "type": "Advance Sale",
+      "orderRef": "UZ-70a74f57-U-14"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-68",
+      "counter": "9/68АП",
+      "type": "Advance Sale",
+      "orderRef": "UZ-70a74f57-U-15"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-69",
+      "counter": "3/69АР",
+      "type": "Advance Refund",
+      "orderRef": "UZ-70a74f57-U-13"
+    },
+    {
+      "invoiceNumber": "AD7J2TPR-Dt1Ov2o0-70",
+      "counter": "10/70ПП",
+      "type": "Normal Sale",
+      "orderRef": "UZ-70a74f57-U-13"
+    }
+  ],
+  "unresolved": []
+}

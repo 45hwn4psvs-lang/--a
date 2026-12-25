@@ -11,6 +11,7 @@ import {
   type HttpPort,
   type Logger,
   type Podesavanje,
+  type PosaoObilaska,
   type Pravilo,
   type SecretStore,
   type TabelaPimUPU,
@@ -25,6 +26,7 @@ import type { UrlIzSertifikata } from '../ports/pfx-sertifikat.js';
 import { PgOutbox } from '../ports/pg-outbox.js';
 import { PgSkladiste } from '../ports/pg-skladiste.js';
 import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
+import type { PosaoNaAdresi } from '../worker/uporedo.js';
 import { ServisFiskal } from './servis-fiskal.js';
 
 export interface ProdajnoMesto {
@@ -92,9 +94,18 @@ interface RedMesta {
   premises_code: string;
   pib: string;
   taxpayer_name: string;
+  stope: unknown;
 }
 
 const EPOHA = new Date(0);
+
+const adresaPfr = (url: string | undefined): string => {
+  try {
+    return url ? new URL(url).host : '';
+  } catch {
+    return url ?? '';
+  }
+};
 
 /** Najduže trajanje jednog slanja: čuvar pre POST-a može da pozove `status`, svaki sa rokom konektora, plus rezerva. */
 export const rokSlanjaMs = (pfrTimeoutMs: number): number => 2 * pfrTimeoutMs + 10_000;
@@ -121,6 +132,7 @@ export class OrgFiscal {
     private readonly cfg: Config,
     urlIzSertifikata: UrlIzSertifikata,
     potvrdjeni: Set<string>,
+    uporedo?: (poslovi: PosaoNaAdresi[]) => Promise<void>,
   ) {
     this.skladiste = new PgSkladiste(db, organizationId, okruzenje);
     this.outbox = new PgOutbox(db, organizationId, okruzenje);
@@ -162,6 +174,15 @@ export class OrgFiscal {
       emost: new ProviderPoMestu(taxCore, (id) => this.pimKes.get(id)),
       ...(cfg.esirBroj ? { esirBroj: cfg.esirBroj } : {}),
       magacin: () => 'emost',
+      ...(uporedo
+        ? {
+            uporedo: async (poslovi: PosaoObilaska[]) => {
+              const mesta = await this.mesta();
+              const adrese = new Map(mesta.map((m) => [m.mesto.id, adresaPfr(m.mesto.vpfrUrl)]));
+              await uporedo(poslovi.map((p) => ({ adresa: adrese.get(p.mestoId ?? '') ?? '', posao: p.posao })));
+            },
+          }
+        : {}),
     });
   }
 
@@ -179,8 +200,9 @@ export class OrgFiscal {
     const r = await this.db.uOrganizaciji(this.organizationId, (tx) =>
       tx.query<RedMesta>(
         `SELECT sp.id, sp.code, sp.name, sp.environment, sp.pfr_kind, sp.pfr_url, sp.secret_ref, sp.jid,
-                sp.certificate_valid_until, sp.tax_map, p.code AS premises_code, t.pib, t.name AS taxpayer_name
+                sp.certificate_valid_until, sp.tax_map, p.code AS premises_code, t.pib, t.name AS taxpayer_name, s.payload AS stope
            FROM sales_points sp
+           LEFT JOIN tax_rate_snapshots s ON s.organization_id = sp.organization_id AND s.fiscal_place_id = sp.id::text
            JOIN premises p ON p.organization_id = sp.organization_id AND p.id = sp.premises_id
            JOIN taxpayers t ON t.organization_id = p.organization_id AND t.id = p.taxpayer_id
           WHERE sp.environment = $1
@@ -204,6 +226,7 @@ export class OrgFiscal {
       };
       if (x.jid) mesto.jid = x.jid;
       if (x.certificate_valid_until) mesto.sertifikatVaziDo = x.certificate_valid_until;
+      if (x.stope) this.skladiste.unesiStope(x.id, x.stope);
       return { mesto, okruzenje: x.environment, pim: x.tax_map as TabelaPimUPU };
     });
     for (const m of mesta) this.pimKes.set(m.mesto.id, m.pim);
@@ -244,7 +267,7 @@ export class FiscalFactory {
   ) {}
 
   /** Uvek jedno okruženje: liste, ključevi prodaje i lanci sandbox-a i produkcije se ne mešaju. */
-  forOrg(organizationId: string, okruzenje: OkruzenjeMesta): OrgFiscal {
-    return new OrgFiscal(this.db, organizationId, okruzenje, this.http, this.tajne, this.sat, this.log, this.cfg, this.urlIzSertifikata, this.potvrdjeni);
+  forOrg(organizationId: string, okruzenje: OkruzenjeMesta, uporedo?: (poslovi: PosaoNaAdresi[]) => Promise<void>): OrgFiscal {
+    return new OrgFiscal(this.db, organizationId, okruzenje, this.http, this.tajne, this.sat, this.log, this.cfg, this.urlIzSertifikata, this.potvrdjeni, uporedo);
   }
 }

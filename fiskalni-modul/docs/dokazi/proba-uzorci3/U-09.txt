@@ -1,0 +1,34 @@
+======== ОВО НИЈЕ ФИСКАЛНИ РАЧУН =======
+RS112934291
+koprivica + associates d.o.o.
+koprivica + associates d.o.o.
+Makedonska 28
+NOT APPLICABLE
+Касир:                          WEB KASA
+ИД купца:                   10:123456789
+ЕСИР број:                       0/1.0.0
+Реф. број:          AD7J2TPR-Dt1Ov2o0-60
+Реф. време:         25.12.2026. 12:57:38
+---------ПРЕДРАЧУН РЕФУНДАЦИЈА----------
+Артикли
+========================================
+Назив   Цена         Кол.         Укупно
+Tapeta Procuratie 114/8016 kom (Ж)      
+     2.400,00          1       -2.400,00
+----------------------------------------
+Укупна рефундација:             2.400,00
+Платна картица:                 2.400,00
+========================================
+        ОВО НИЈЕ ФИСКАЛНИ РАЧУН         
+========================================
+Ознака       Име      Стопа        Порез
+Ж             VAT   19,00%        383,19
+----------------------------------------
+Укупан износ пореза:              383,19
+========================================
+ПФР време:          25.12.2026. 12:57:45
+ПФР број рачуна:    AD7J2TPR-Dt1Ov2o0-64
+Бројач рачуна:                    3/64РР
+========================================
+https://sandbox.suf.purs.gov.rs/v/?vl=A0FEN0oyVFBSRHQxT3YybzBAAAAAAwAAAAA2bgEAAAAAAAABoq0Qca0BAQwxMDoxMjM0NTY3ODm5OKTMhfxIAZutl%2BnBXEK7FvMyLI%2FQQjvDY%2BquF%2BKbhoCCjt2OEpBB4m9VsHUzkrwvN73HhAjeLDQpBl0tZCjaikvcLiaz5dxv3Iixipf5gojjQVOmFU1BqlX%2FwXRVmzUQcUiCD1p%2BJhOzQjLMGun7EppApkGbdHK%2FZ1Q2ztTtSC8cjKpIxtnFZAZNvwVaKDB18tqjsBWIYh%2FsgeT0k3UDRoUIimD6h2hoykSUjmoCfonzouS8DbfvmnOhj9P%2FLX7QUDH4ucsM6Nyikda2TNKAXMc9XzHsPHfKOoDHAGbiHuEGFvSS33bSpxD743VtjO4Fa6Yvn8jdRFf4IT6gRlIudqIjxT11s0goi5bzMfdyr20kSfjxOVLRLYl6psMUX5%2FwqRkW%2BFny39mpbaZNZuERYVuNFkxbbWRNZZvhgLtm%2FPnWjmynftttZ11AYk7u4S%2BQbpvkuoQgq9MhvJ4cXT%2Fs1aUBsHOleQvDAsEo6t7yuuQnPU5elznOx6SO%2FACaORMIXB2Mrn7c3U2OPp3zWo6yxw%2Blkx78P%2FNTDJI7oQWn6iGMKHkgcoFFQ3sutzcoSroUAohdwm4NHmwAVqfdAvLQlkXobtDzqPEMs%2FRwMxIUxNOv3SH5U7FzORKwGrIoFq4yhsHjsjQ1%2FTpb73xjt4mq7KZQc0RhpbHse0DYjXugYOUsnrSxa3Xgo8vJLXjeRBc%3D
+======== ОВО НИЈЕ ФИСКАЛНИ РАЧУН =======

@@ -91,6 +91,18 @@ export interface OpcijeServisa {
   ponavljanje?: { pocetnoMs: number; najviseMs: number };
   /** ESIR broj pod kojim se šalje; pamti se uz svaki pokušaj. */
   esirBroj?: string;
+  /**
+   * Izvršava poslove obilaska (GET, ponovno slanje, dopuna) koji smeju uporedo: svaki je jedna prodaja, pa redosled
+   * unutar prodaje ostaje. Ograničenja (po organizaciji, po PFR-u) određuje pozivalac; posao čeka na svoj red PRE
+   * nego što išta upiše, da slanje ne kasni za upisom SUBMITTING. Bez ovoga poslovi idu redom.
+   */
+  uporedo?: (poslovi: PosaoObilaska[]) => Promise<void>;
+}
+
+export interface PosaoObilaska {
+  /** Fiskalno mesto prvog zapisa (ograničenje po adresi PFR-a). */
+  mestoId: string | undefined;
+  posao: () => Promise<void>;
 }
 
 export interface OpcijeIzdavanja {
@@ -361,7 +373,8 @@ export class FiscalService {
         throw new FiskalnaGreska('KLJUC_DRUGO_TELO', 'Isti ključ je već upotrebljen za drugi zahtev.', { kljuc });
       }
       let id = rez.nov ? noviId : rez.zapisId;
-      let postojeci = await this.procitaj(id);
+      // Upravo dodeljen ključ: pod novim id-om još nema zapisa.
+      let postojeci = rez.nov ? undefined : await this.procitaj(id);
       // Zapis pod ovim id-om mogao je posle pada da preuzme drugi ključ: on se samo vraća, ne obrađuje.
       if (postojeci && postojeci.kljuc !== kljuc) return this.tudjiZapis(postojeci, zahtev, prodaja);
       try {
@@ -961,9 +974,10 @@ export class FiscalService {
         : { klasa: 'ISHOD_NEPOZNAT', poruka: e instanceof Error ? e.message : 'nepoznata greška' };
     }
     // Ishod se ne sme izgubiti zato što je drugi proces u međuvremenu upisao zapis.
+    // Prvi pokušaj nad upravo upisanom verzijom (upis je CAS); tek posle sukoba se čita tekuće stanje.
     for (let i = 1; ; i++) {
       try {
-        return await this.primeniIshod(z, requestId, ishod);
+        return await this.primeniIshod(z, requestId, ishod, i > 1);
       } catch (e) {
         if (i >= 5 || !jeFiskalnaGreska(e, 'KONFLIKT_VERZIJE')) throw e;
       }
@@ -974,10 +988,10 @@ export class FiscalService {
    * „Izdat“ važi za koji god pokušaj da je (račun postoji). Ostali ishodi menjaju stanje samo ako zapis
    * čeka baš taj pokušaj; inače se upisuje samo njegov kraj.
    */
-  private async primeniIshod(poslat: ZapisRacuna, requestId: string, ishod: IshodPoziva): Promise<ZapisRacuna> {
+  private async primeniIshod(poslat: ZapisRacuna, requestId: string, ishod: IshodPoziva, procitajPonovo: boolean): Promise<ZapisRacuna> {
     const sad = this.o.sat.sad();
-    // Dok je poziv trajao, oporavak je mogao da pomeri zapis: ishod se primenjuje na tekuće stanje.
-    const z = (await this.procitaj(poslat.id)) ?? poslat;
+    // Dok je poziv trajao, oporavak je mogao da pomeri zapis: tada upis prve verzije pada, pa se ishod primenjuje na tekuće stanje.
+    const z = (procitajPonovo ? await this.procitaj(poslat.id) : undefined) ?? poslat;
     const proveriPreNovog = ishod.klasa === 'SERTIFIKAT' && ishod.httpStatus !== undefined;
     const klasa = ishod.klasa;
     const pokusajiSlanja = (z.pokusajiSlanja ?? []).map((x) =>
@@ -1567,18 +1581,19 @@ export class FiscalService {
   async obradiNaCekanju(): Promise<IshodObrade> {
     await this.oporaviZaglavljene();
     if (this.o.skladiste.nedovrseni) await this.dopuniNedovrsene(await this.o.skladiste.nedovrseni());
-    const sad = this.o.sat.sad();
-    const cekaju = (await this.o.skladiste.uStanju(['NOT_FISCALIZED'])).filter(
-      (z) => this.nas(z) && (!z.sledeciPokusaj || z.sledeciPokusaj.getTime() <= sad.getTime()) && this.jeMirovanjeProslo(z, sad),
-    );
+    const dospeo = (z: ZapisRacuna): boolean => {
+      const sad = this.o.sat.sad();
+      return (!z.sledeciPokusaj || z.sledeciPokusaj.getTime() <= sad.getTime()) && this.jeMirovanjeProslo(z, sad);
+    };
+    const cekaju = (await this.o.skladiste.uStanju(['NOT_FISCALIZED'])).filter((z) => this.nas(z) && dospeo(z));
     let izdato = 0;
-    for (const z0 of (await this.o.skladiste.uStanju(['RECONCILING'])).filter((z) => this.nas(z) && this.cekaRaniji(z))) {
-      await this.bezPrekida(z0, () => this.proveriRanije(z0.id));
-    }
-    for (const z0 of cekaju) {
+    const zadrzani = (await this.o.skladiste.uStanju(['RECONCILING'])).filter((z) => this.nas(z) && this.cekaRaniji(z));
+    await this.poProdajama(zadrzani, (z0) => this.bezPrekida(z0, () => this.proveriRanije(z0.id)));
+    await this.poProdajama(cekaju, async (z0) => {
       const r = await this.bezPrekida(z0, async () => {
         const z = await this.procitaj(z0.id);
-        if (!z || z.stanje !== 'NOT_FISCALIZED') return z;
+        // Dok se čekao red, drugi proces je mogao da ga obradi i ponovo zakaže.
+        if (!z || z.stanje !== 'NOT_FISCALIZED' || !dospeo(z)) return z;
         const raniji = await this.podBravomProdaje(z.porudzbina, () => this.ranijiSprecavaSlanje(z));
         if (raniji !== 'ne') {
           const u = await this.procitaj(z.id);
@@ -1590,6 +1605,7 @@ export class FiscalService {
           if (p.klasa === 'NADJEN' || p.klasa === 'TUDJI' || p.identitet) {
             return this.primeniNalaz(await this.upisi(prelaz(z, 'RECONCILING', this.o.sat.sad(), 'za_proveru')), p);
           }
+          const sad = this.o.sat.sad();
           if (p.klasa === 'NEJASNO') {
             const cekaj = Math.max(this.odlaganje(z.pokusaji), this.mirovanje);
             const u = await this.azuriraj(z, 'provera_nejasna', { sledeciPokusaj: new Date(sad.getTime() + cekaj) });
@@ -1600,7 +1616,7 @@ export class FiscalService {
         return this.posalji(z, mesto, prov);
       });
       if (r?.stanje === 'FISCALIZED') izdato++;
-    }
+    });
     const jos = (await this.o.skladiste.uStanju(['NOT_FISCALIZED'])).length;
     return { pokusano: cekaju.length, izdato, jos };
   }
@@ -1617,6 +1633,33 @@ export class FiscalService {
     return r;
   }
 
+  /**
+   * Obrađuje zapise po prodajama: zapisi iste porudžbine redom, različite prodaje kako `uporedo` dozvoli. `posao`
+   * mora sam da pročita svež zapis (mogao je da čeka na red).
+   */
+  async poProdajama(zapisi: readonly ZapisRacuna[], posao: (z: ZapisRacuna) => Promise<unknown>): Promise<void> {
+    if (!this.o.uporedo) {
+      for (const z of zapisi) await posao(z);
+      return;
+    }
+    const prodaje = new Map<string, ZapisRacuna[]>();
+    for (const z of zapisi) {
+      const kljuc = z.porudzbina ? `p:${z.porudzbina}` : `z:${z.id}`;
+      const grupa = prodaje.get(kljuc);
+      if (grupa) grupa.push(z);
+      else prodaje.set(kljuc, [z]);
+    }
+    if (prodaje.size === 0) return;
+    await this.o.uporedo(
+      [...prodaje.values()].map((grupa) => ({
+        mestoId: grupa[0]!.fiskalnoMestoId,
+        posao: async () => {
+          for (const z of grupa) await posao(z);
+        },
+      })),
+    );
+  }
+
   /** Posao nad jednim zapisom u obilasku: greška jednog ne zaustavlja ostale. */
   private async bezPrekida(z: ZapisRacuna, posao: () => Promise<ZapisRacuna | undefined>): Promise<ZapisRacuna | undefined> {
     try {
@@ -1631,14 +1674,16 @@ export class FiscalService {
   private async oporaviZaglavljene(): Promise<{ naProveru: number; nastavljeno: number }> {
     let naProveru = 0;
     let nastavljeno = 0;
-    for (const z0 of await this.o.skladiste.uStanju(['SUBMITTING', 'OUTCOME_UNKNOWN', 'RECEIVED'])) {
-      if (!this.nas(z0)) continue;
+    const zaglavljeni = (await this.o.skladiste.uStanju(['SUBMITTING', 'OUTCOME_UNKNOWN', 'RECEIVED'])).filter((z0) => {
+      if (!this.nas(z0)) return false;
       const sad = this.o.sat.sad();
-      const mirovao = sad.getTime() >= z0.azuriran.getTime() + this.mirovanje;
-      if (z0.stanje === 'SUBMITTING' ? !this.jeMirovanjeProslo(z0, sad) : !mirovao) continue;
-      await this.bezPrekida(z0, async () => {
+      return z0.stanje === 'SUBMITTING' ? this.jeMirovanjeProslo(z0, sad) : sad.getTime() >= z0.azuriran.getTime() + this.mirovanje;
+    });
+    await this.poProdajama(zaglavljeni, (z0) =>
+      this.bezPrekida(z0, async () => {
         const z = await this.procitaj(z0.id);
         if (!z || z.stanje !== z0.stanje) return z;
+        const sad = this.o.sat.sad();
         if (z.stanje === 'SUBMITTING') {
           naProveru++;
           return this.zaProveru(await this.upisi(prelaz(z, 'OUTCOME_UNKNOWN', sad, 'oporavak', {}, 'slanje je prekinuto')));
@@ -1655,16 +1700,17 @@ export class FiscalService {
         }
         nastavljeno++;
         return this.prvoSlanjePonovo(z, z.zahtev, await this.nacrtIzZapisa(z));
-      });
-    }
+      }),
+    );
     return { naProveru, nastavljeno };
   }
 
   private async dopuniNedovrsene(zapisi: ZapisRacuna[]): Promise<number> {
     let n = 0;
-    for (const z of [...zapisi].sort((a, b) => a.azuriran.getTime() - b.azuriran.getTime())) {
-      if (this.nas(z) && (await this.dovrsi(z))) n++;
-    }
+    const redom = zapisi.filter((z) => this.nas(z)).sort((a, b) => a.azuriran.getTime() - b.azuriran.getTime());
+    await this.poProdajama(redom, async (z) => {
+      if (await this.dovrsi(z)) n++;
+    });
     return n;
   }
 
@@ -1732,12 +1778,17 @@ export class FiscalService {
       : await this.o.skladiste.uStanju(['FISCALIZED', 'REJECTED', 'OTKAZAN']);
     const ishod: IshodNaknadneProvere = { provereno: 0, nadjeno: 0, nejasno: 0 };
     let posleDana = false;
-    for (const z0 of zapisi) {
-      const starost = sad.getTime() - z0.azuriran.getTime();
-      if (!this.nas(z0) || !trebaNaknadnuProveru(z0) || starost < NAKNADNE_PROVERE[0].posleMs) continue;
-      await this.bezPrekida(z0, async () => {
+    const kandidati = zapisi.filter(
+      (z0) => this.nas(z0) && trebaNaknadnuProveru(z0) && sad.getTime() - z0.azuriran.getTime() >= NAKNADNE_PROVERE[0].posleMs,
+    );
+    const pocetakObilaska = sad;
+    await this.poProdajama(kandidati, (z0) =>
+      this.bezPrekida(z0, async () => {
+        const starost = pocetakObilaska.getTime() - z0.azuriran.getTime();
         const z = await this.procitaj(z0.id);
         if (!z) return z;
+        // Vreme provere je vreme kad je posao došao na red, a ne kad je obilazak počeo.
+        const sad = this.o.sat.sad();
         const tok = await this.o.skladiste.tok(z.id);
         if (tok.some((t) => t.dogadjaj === 'naknadna_zatvorena')) return z;
         const predugo = sad.getTime() - (krajSlanja(z) ?? z.kreiran.getTime()) >= NAJDUZE_NAKNADNE_MS;
@@ -1799,8 +1850,8 @@ export class FiscalService {
           ishod.provereno++;
         }
         return u;
-      });
-    }
+      }),
+    );
     if (posleDana) await this.proveriBrojac();
     return ishod;
   }
@@ -2559,6 +2610,11 @@ export class FiscalService {
 
   /** Lista (CN 2) sa zbirom za ceo izbor, ne samo za stranicu. TODO(e-most): zbir kao agregat u bazi. */
   async lista(filter: FilterRacuna, stranica?: Stranica): Promise<RezultatPretrage & { zbir: ZbirRacuna }> {
+    if (this.o.skladiste.zbir) {
+      const zbir = await this.o.skladiste.zbir(filter);
+      const r = await this.o.skladiste.pretrazi(filter, { ...(stranica ?? { od: 0, broj: 50 }), bezUkupno: true });
+      return { ...r, ukupno: zbir.broj, zbir };
+    }
     const r = await this.o.skladiste.pretrazi(filter, stranica);
     const svi = await this.o.skladiste.pretrazi(filter, { od: 0, broj: Number.MAX_SAFE_INTEGER });
     return { ...r, zbir: zbirRacuna(svi.zapisi) };

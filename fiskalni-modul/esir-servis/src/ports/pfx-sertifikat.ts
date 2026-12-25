@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Socket } from 'node:net';
 import { createSecureContext, TLSSocket } from 'node:tls';
 
@@ -75,8 +76,10 @@ export function vrednostEkstenzije(der: Buffer, trazeni: string): string | undef
   return undefined;
 }
 
-/** Adresa V-PFR-a iz klijentskog sertifikata u .pfx fajlu; `undefined` ako je sertifikat nema. */
-export const vpfrUrlIzSertifikata: UrlIzSertifikata = (pfx, lozinka) => {
+const NAJVISE_SERTIFIKATA = 512;
+const procitani = new Map<string, string | undefined>();
+
+function procitajUrl(pfx: Uint8Array, lozinka: string): string | undefined {
   const secureContext = createSecureContext({ pfx: Buffer.from(pfx), passphrase: lozinka });
   const socket = new TLSSocket(new Socket(), { secureContext });
   try {
@@ -85,4 +88,17 @@ export const vpfrUrlIzSertifikata: UrlIzSertifikata = (pfx, lozinka) => {
   } finally {
     socket.destroy();
   }
+}
+
+/**
+ * Adresa V-PFR-a iz klijentskog sertifikata u .pfx fajlu; `undefined` ako je sertifikat nema. Čita se jednom po
+ * sertifikatu (ključ je heš .pfx-a i lozinke, pa zamena sertifikata čita ponovo); čuvar je zove pri svakom pozivu.
+ */
+export const vpfrUrlIzSertifikata: UrlIzSertifikata = (pfx, lozinka) => {
+  const kljuc = createHash('sha256').update(JSON.stringify(lozinka)).update(pfx).digest('base64');
+  if (procitani.has(kljuc)) return procitani.get(kljuc);
+  const url = procitajUrl(pfx, lozinka);
+  if (procitani.size >= NAJVISE_SERTIFIKATA) procitani.clear();
+  procitani.set(kljuc, url);
+  return url;
 };

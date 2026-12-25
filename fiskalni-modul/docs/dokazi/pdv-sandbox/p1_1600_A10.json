@@ -1,0 +1,1 @@
+{"invoiceType": "Training", "transactionType": "Sale", "cashier": "Test kasir", "payment": [{"amount": 1600.0, "paymentType": "Cash"}], "items": [{"name": "Test 1600", "quantity": 1, "unitPrice": 1600.0, "labels": ["A"], "totalAmount": 1600.0}]}

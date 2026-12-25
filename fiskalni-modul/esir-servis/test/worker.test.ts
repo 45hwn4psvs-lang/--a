@@ -332,8 +332,21 @@ describe('outbox', () => {
   it('organizacije sa poslom se nalaze preko SECURITY DEFINER funkcije, bez prava čitanja tuđih tabela', async () => {
     const drugi = await napraviTenanta(db, 'worker-posao');
     const k = new Klijent(api.url, drugi.testKljuc);
+    pfr.ponasanje = 'istek_posle_slanja_nije_stiglo';
     await k.post('/v1/receipts', prodajaTelo(drugi.sandboxMesto), noviKljuc());
+    pfr.ponasanje = 'ok';
     const orgs = await db.bezOrganizacije<{ esir_orgs_with_work: string }>('SELECT esir_orgs_with_work($1)', [sat.sad()]);
     expect(orgs.map((o) => o.esir_orgs_with_work)).toContain(drugi.org);
+  });
+
+  it('samo neisporučen događaj nije posao worker-a: vodi ga pregled outbox-a', async () => {
+    const drugi = await napraviTenanta(db, 'worker-samo-outbox');
+    const k = new Klijent(api.url, drugi.testKljuc);
+    expect((await k.post('/v1/receipts', prodajaTelo(drugi.sandboxMesto), noviKljuc())).status).toBe(201);
+    const imena = async (sql: string, p: unknown[]) => (await db.bezOrganizacije<Record<string, string>>(sql, p)).flatMap((r) => Object.values(r));
+    expect(await imena('SELECT esir_orgs_with_work($1)', [sat.sad()])).not.toContain(drugi.org);
+    expect(await imena('SELECT esir_outbox_orgs($1, $2)', [sat.sad(), false])).toContain(drugi.org);
+    // Bez stalne isporuke obilazak ga i dalje isporučuje.
+    expect((await worker.obidji()).find((x) => x.organizacija === drugi.org)?.isporuceno).toBeGreaterThan(0);
   });
 });

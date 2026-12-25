@@ -1,10 +1,22 @@
 import { Agent, globalAgent, request as httpsRequest, type AgentOptions, type RequestOptions } from 'node:https';
 import { createSecureContext, rootCertificates, type SecureContext, type TLSSocket } from 'node:tls';
 import { readFile } from 'node:fs/promises';
-import { X509Certificate } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { HttpGreska, type HttpOdgovor, type HttpPort, type HttpZahtev } from '@e-most/fiskalno-jezgro';
 
 const NAJVECI_ODGOVOR = 8 * 1024 * 1024;
+/**
+ * Koliko slobodna veza sme da čeka sledeći zahtev. Kratko: ustajala veza na POST-u znači nepoznat ishod (provera kod
+ * PU), a pod opterećenjem se veze ponovo upotrebe za milisekunde.
+ */
+const MIRNA_VEZA_MS = 4_000;
+/** Najviše identiteta (sertifikata) u kešu; dovoljno za jedan po prodajnom mestu. */
+const NAJVISE_IDENTITETA = 512;
+
+interface Veza {
+  secureContext: SecureContext;
+  agent: Agent;
+}
 
 const MREZNI = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT']);
 const TLS_KODOVI = new Set([
@@ -25,6 +37,8 @@ export interface NodeHttpsOpcije {
   dodatniCa?: string[];
   /** HTTPS_PROXY / NO_PROXY; podrazumevano ono što je Node preuzeo uz NODE_USE_ENV_PROXY=1 (inače direktno). */
   proxyEnv?: ProxyEnv;
+  /** Koliko slobodna keep-alive veza ostaje otvorena. */
+  mirnaVezaMs?: number;
 }
 
 export type ProxyEnv = Record<string, string | undefined>;
@@ -47,22 +61,66 @@ export async function ucitajCa(putanja: string): Promise<string> {
  *  - posle_slanja: TLS je uspostavljen, pa je zahtev možda stigao (prekid, rok, reset).
  * Poruke grešaka ne sadrže zaglavlja, telo ni putanje sertifikata.
  *
- * Proxy: svaki zahtev ima svoj agent (bez keep-alive, pa je svaka veza novo rukovanje) sa `proxyEnv`. Kroz proxy Node
- * predaje socket tek POSLE rukovanja sa PFR-om (CONNECT tunel), pa se to proverava pri dodeli socketa; neuspeh samog
- * tunela ili rukovanja je `pre_slanja`.
+ * Po identitetu (heš .pfx-a i lozinke) se jednom pravi `SecureContext` i zaseban keep-alive agent: veza jednog
+ * sertifikata nikad ne služi drugom, a zamenjen sertifikat daje nov ključ, pa i nov kontekst i nove veze.
+ * Na ponovo upotrebljenoj vezi svaka greška je `posle_slanja`; samo GET se tada ponavlja jednom na novoj vezi, POST nikad.
+ *
+ * Proxy: agent ima `proxyEnv`. Kroz proxy Node predaje socket tek POSLE rukovanja sa PFR-om (CONNECT tunel), pa se to
+ * proverava pri dodeli socketa; neuspeh samog tunela ili rukovanja je `pre_slanja`.
  * Sertifikat i lozinka idu u `SecureContext`, a zaglavlja (PAC) preko `setHeader`, pa ih nema u opcijama zahteva
  * (koje Node ispisuje uz NODE_DEBUG=https).
  */
 export class NodeHttpsPort implements HttpPort {
   private readonly ca: string[] | undefined;
   private readonly proxyEnv: ProxyEnv | undefined;
+  private readonly mirnaVezaMs: number;
+  /** Redosled unosa = redosled poslednje upotrebe (LRU). */
+  private readonly veze = new Map<string, Veza>();
 
   constructor(opcije: NodeHttpsOpcije = {}) {
     this.ca = opcije.dodatniCa?.length ? [...rootCertificates, ...opcije.dodatniCa] : undefined;
     this.proxyEnv = opcije.proxyEnv ?? proxyProcesa();
+    this.mirnaVezaMs = opcije.mirnaVezaMs ?? MIRNA_VEZA_MS;
   }
 
   posalji(z: HttpZahtev): Promise<HttpOdgovor> {
+    return this.pokusaj(z, z.metod === 'GET');
+  }
+
+  /** Zatvara slobodne veze (gašenje, testovi); veze sa zahtevom u toku se ne diraju. */
+  zatvori(): void {
+    for (const v of this.veze.values()) zatvoriSlobodne(v.agent);
+    this.veze.clear();
+  }
+
+  /** Kontekst i agent identiteta; baca ako .pfx ili lozinka nisu ispravni (neuspeh se ne kešira). */
+  private veza(tls: HttpZahtev['tls']): Veza {
+    const kljuc = tls
+      ? createHash('sha256').update(JSON.stringify(tls.lozinka)).update(tls.pfx).digest('base64')
+      : 'bez-sertifikata';
+    const postojeca = this.veze.get(kljuc);
+    if (postojeca) {
+      this.veze.delete(kljuc);
+      this.veze.set(kljuc, postojeca);
+      return postojeca;
+    }
+    const secureContext = createSecureContext({
+      minVersion: 'TLSv1.2',
+      ...(tls ? { pfx: Buffer.from(tls.pfx), passphrase: tls.lozinka } : {}),
+      ...(this.ca ? { ca: this.ca } : {}),
+    });
+    const agent = new Agent({ keepAlive: true, timeout: this.mirnaVezaMs, ...(this.proxyEnv ? { proxyEnv: this.proxyEnv } : {}) } as AgentOptions);
+    const nova = { secureContext, agent };
+    this.veze.set(kljuc, nova);
+    const najstarija = this.veze.size > NAJVISE_IDENTITETA ? this.veze.entries().next().value : undefined;
+    if (najstarija) {
+      this.veze.delete(najstarija[0]);
+      zatvoriSlobodne(najstarija[1].agent);
+    }
+    return nova;
+  }
+
+  private pokusaj(z: HttpZahtev, smeJosJednom: boolean): Promise<HttpOdgovor> {
     return new Promise<HttpOdgovor>((resolve, reject) => {
       let url: URL;
       try {
@@ -78,25 +136,20 @@ export class NodeHttpsPort implements HttpPort {
       const telo = z.telo === undefined ? undefined : Buffer.from(z.telo, 'utf8');
 
       // Pre veze: neispravan .pfx/lozinka mora da padne ovde (kroz tunel bi bacio van ovog Promise-a i oborio proces).
-      let secureContext: SecureContext;
+      let veza: Veza;
       try {
-        secureContext = createSecureContext({
-          minVersion: 'TLSv1.2',
-          ...(z.tls ? { pfx: Buffer.from(z.tls.pfx), passphrase: z.tls.lozinka } : {}),
-          ...(this.ca ? { ca: this.ca } : {}),
-        });
-      } catch {
+        veza = this.veza(z.tls);
+      } catch (e) {
         // Poruka izvorne greške se ne prenosi.
-        reject(new HttpGreska('pre_slanja', 'tls', 'klijentski sertifikat nije moguće učitati'));
+        const proxy = e && typeof e === 'object' && 'code' in e && String((e as { code: unknown }).code).startsWith('ERR_PROXY');
+        reject(
+          proxy
+            ? new HttpGreska('pre_slanja', 'mreza', 'neispravno podešavanje proxy-ja')
+            : new HttpGreska('pre_slanja', 'tls', 'klijentski sertifikat nije moguće učitati'),
+        );
         return;
       }
-      let agent: Agent;
-      try {
-        agent = new Agent({ keepAlive: false, ...(this.proxyEnv ? { proxyEnv: this.proxyEnv } : {}) } as AgentOptions);
-      } catch {
-        reject(new HttpGreska('pre_slanja', 'mreza', 'neispravno podešavanje proxy-ja'));
-        return;
-      }
+      const { agent, secureContext } = veza;
       const opcije: RequestOptions & { secureContext: SecureContext } = {
         method: z.metod,
         hostname: url.hostname,
@@ -111,7 +164,9 @@ export class NodeHttpsPort implements HttpPort {
       let uspostavljen = false;
       let zavrseno = false;
       const rok: { tajmer?: NodeJS.Timeout } = {};
-      const faza = (): 'pre_slanja' | 'posle_slanja' => (uspostavljen ? 'posle_slanja' : 'pre_slanja');
+      let req: ReturnType<typeof httpsRequest>;
+      // Ponovo upotrebljena veza je već uspostavljena: zahtev je možda stigao.
+      const faza = (): 'pre_slanja' | 'posle_slanja' => (uspostavljen || req.reusedSocket ? 'posle_slanja' : 'pre_slanja');
       const gotovo = (posao: () => void): void => {
         if (zavrseno) return;
         zavrseno = true;
@@ -119,13 +174,20 @@ export class NodeHttpsPort implements HttpPort {
         posao();
       };
       const neuspeh = (e: unknown): void => {
+        const kod = e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : '';
+        // Server je zatvorio trajnu vezu baš kad smo je upotrebili: čitanje se bezbedno ponavlja na novoj.
+        if (!zavrseno && smeJosJednom && req.reusedSocket && !uspeoOdgovor && (kod === 'ECONNRESET' || kod === 'EPIPE')) {
+          gotovo(() => void this.pokusaj(z, false).then(resolve, reject));
+          return;
+        }
         gotovo(() => reject(e instanceof HttpGreska ? e : klasifikuj(e, faza())));
       };
+      let uspeoOdgovor = false;
 
-      let req: ReturnType<typeof httpsRequest>;
       try {
         req = httpsRequest(opcije, (res) => {
           uspostavljen = true;
+          uspeoOdgovor = true;
           const delovi: Buffer[] = [];
           let velicina = 0;
           res.on('data', (d: Buffer) => {
@@ -176,6 +238,10 @@ export class NodeHttpsPort implements HttpPort {
       req.end(telo);
     });
   }
+}
+
+function zatvoriSlobodne(agent: Agent): void {
+  for (const lista of Object.values(agent.freeSockets)) for (const socket of lista ?? []) socket.destroy();
 }
 
 function klasifikuj(e: unknown, faza: 'pre_slanja' | 'posle_slanja'): HttpGreska {

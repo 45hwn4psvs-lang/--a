@@ -118,6 +118,12 @@ export class OutboxDispatcher {
     this.zakazi();
   }
 
+  /** Organizacije sa dospelim događajima (kad isporuka nije stalna, pita obilazak worker-a). */
+  async organizacijeSaPorukama(): Promise<string[]> {
+    const r = await this.db.bezOrganizacije<{ esir_outbox_orgs: string }>('SELECT esir_outbox_orgs($1, $2)', [this.sat.sad(), this.sink.zahtevaCilj === true]);
+    return r.map((x) => x.esir_outbox_orgs);
+  }
+
   /** Isporučuje sve što je organizaciji sada dospelo i vraća se kad su ishodi upisani. */
   async isporuciOrganizaciju(org: string): Promise<IshodIsporuke> {
     const o = this.organizacija(org);
@@ -149,8 +155,7 @@ export class OutboxDispatcher {
 
   private async obidji(): Promise<void> {
     try {
-      const r = await this.db.bezOrganizacije<{ esir_outbox_orgs: string }>('SELECT esir_outbox_orgs($1, $2)', [this.sat.sad(), this.sink.zahtevaCilj === true]);
-      for (const x of r) this.organizacija(x.esir_outbox_orgs).imaJos = true;
+      for (const org of await this.organizacijeSaPorukama()) this.organizacija(org).imaJos = true;
       this.zakazi();
     } catch (e) {
       this.log.error('outbox: pregled nije uspeo', { greska: e instanceof Error ? e.name : 'nepoznata' });

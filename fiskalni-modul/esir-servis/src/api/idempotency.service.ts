@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { jeFiskalnaGreska, type Logger } from '@e-most/fiskalno-jezgro';
 import { CONFIG, DB, LOGGER } from '../app/tokens.js';
 import type { Config } from '../config.js';
-import type { Db } from '../db/db.js';
+import { BazaZauzeta, type Db } from '../db/db.js';
 import type { OrgFiscal } from '../fiskal/fiscal-factory.js';
 import type { Autentifikacija } from '../tenancy/api-keys.js';
 import { hesTela } from '../util/canonical-json.js';
@@ -135,17 +135,24 @@ export class IdempotencyService {
       // Poslovna greška pre nego što je išta zapisano: ključ se oslobađa da klijent može da ispravi zahtev.
       // Ako zapis već postoji (jezgro je rezervisalo ključ), red ostaje i ponovljen zahtev ga nastavlja.
       if (e instanceof ApiProblem || jeFiskalnaGreska(e)) {
-        let zapisan: string | undefined;
-        for (const k of plan.kljucevi) zapisan ??= (await fiscal.skladiste.poKljucu(k))?.id;
-        if (zapisan === undefined) {
-          await this.db.uOrganizaciji(auth.organizationId, (tx) =>
-            tx.query(`DELETE FROM idempotency_keys WHERE scope = 'api' AND idem_key = $1 AND receipt_id IS NULL`, [idemKljuc]),
-          );
-        } else if (plan.nastavljiva) {
-          await this.vezi(auth, idemKljuc, zapisan);
-        }
+        await this.oslobodi(auth, fiscal, idemKljuc, plan);
+      } else if (e instanceof BazaZauzeta) {
+        // Baza je i dalje zauzeta: ključ ostaje (preuzima ga ponovljen zahtev), a klijentu ide izvorna greška.
+        await this.oslobodi(auth, fiscal, idemKljuc, plan).catch(() => undefined);
       }
       throw e;
+    }
+  }
+
+  private async oslobodi<T>(auth: Autentifikacija, fiscal: OrgFiscal, idemKljuc: string, plan: Plan<T>): Promise<void> {
+    let zapisan: string | undefined;
+    for (const k of plan.kljucevi) zapisan ??= (await fiscal.skladiste.poKljucu(k))?.id;
+    if (zapisan === undefined) {
+      await this.db.uOrganizaciji(auth.organizationId, (tx) =>
+        tx.query(`DELETE FROM idempotency_keys WHERE scope = 'api' AND idem_key = $1 AND receipt_id IS NULL`, [idemKljuc]),
+      );
+    } else if (plan.nastavljiva) {
+      await this.vezi(auth, idemKljuc, zapisan);
     }
   }
 }

@@ -1,0 +1,51 @@
+======== ОВО НИЈЕ ФИСКАЛНИ РАЧУН =======
+RS112934291
+koprivica + associates d.o.o.
+koprivica + associates d.o.o.
+Makedonska 28
+NOT APPLICABLE
+Касир:                          WEB KASA
+ЕСИР број:                       0/1.0.0
+Реф. број:          AD7J2TPR-Dt1Ov2o0-55
+Реф. време:         25.12.2026. 12:57:29
+-------------КОПИЈА ПРОДАЈА-------------
+Артикли
+========================================
+Назив   Цена         Кол.         Укупно
+Traka bordura m (Ж)                     
+        99,99      0,333           33,30
+Lepak za bordure kg (F)                 
+        33,33      1,500           50,00
+Lepak za tapete 1 kg kom (N)            
+     1.200,00          1        1.200,00
+Valjak za tapete kom (A)                
+        86,66      2,999          259,89
+Katalog uzoraka kom (E)                 
+     1.000,00          1        1.000,00
+----------------------------------------
+Укупан износ:                   2.543,19
+Друго безготовинско плаћање:      100,00
+Готовина:                       1.943,19
+Платна картица:                   100,00
+Чек:                              100,00
+Пренос на рачун:                  100,00
+Ваучер:                           100,00
+Инстант плаћање:                  100,00
+========================================
+        ОВО НИЈЕ ФИСКАЛНИ РАЧУН         
+========================================
+Ознака       Име      Стопа        Порез
+Ж             VAT   19,00%          5,32
+F            ECAL   11,00%          4,96
+N           N-TAX    0,00%          0,00
+A             VAT   10,00%         23,63
+E             STT    6,00%         56,60
+----------------------------------------
+Укупан износ пореза:               90,51
+========================================
+ПФР време:          25.12.2026. 12:57:33
+ПФР број рачуна:    AD7J2TPR-Dt1Ov2o0-57
+Бројач рачуна:                    6/57КП
+========================================
+https://sandbox.suf.purs.gov.rs/v/?vl=A0FEN0oyVFBSRHQxT3YybzA5AAAABgAAAFwPhAEAAAAAAAABoq0QP%2B4CAAAyeayAl%2F%2F75VGle3O2r%2FtBYROHoLHmtZtccCXZiUhFsRB31DmUNwGXA8XnAuCkfoT2KA%2FLQWwQus5Fj0wv8%2BnVVm93ppmSNV%2B9e%2Fr%2FmfL0RLORatactq4ucTT0g8QWX1PCGnehFMN7xIid9jiwik3NDrjJdC0KLYk0nyMLTB1OyH0NrWG3ThPuD5WtuCMT04EtrvmKzDqD2diyzfj0YwHHZ6OaFyAK8teMeATeOb1A2zFTEOGzvXRg1RcYJLC09%2FY79eAi%2BIp6yCer9yrbMdRmVgFnAAlFKjrhLl6dsO%2BiVhsTgzYnKnLhb%2B8%2B9RpEyr2QI6LYl9kJQtVsif04%2BUwOWtcTv5Dyirjque0H2ALxAmUb8zA7jiUkNxcIicgd%2BGrfcmWUuUuBnIEiYwHhapaKw%2FiSnR6BqpM2H8hi8TVJ4E0%2FHfi5NrsiDkjkuHw8Fp1%2BoN0JXt8gAqGF3hDwMb4r6ksWgECAtf45eSwbqu77mhngtPTPyPaSLEpxSund0RaGMMzRW%2BN65ioZb3lX9lkEnh6SKsjGiuxIazQ9ab43K5CduDkW%2FFyRFvWHoQN1WENsjW1kP4SnPQRiPnf5FQ6esrk5DMa6yhkhLkjCY0hzLS51tlWY2YqRd1rJsZfL1SsMjS%2FbzJV501nrGBHxojViI1XMfd7SrjlGZKntk%2F2cS1Q%2BZ5%2BYUzUiKq8JVE%2FtWtg%3D
+======== ОВО НИЈЕ ФИСКАЛНИ РАЧУН =======

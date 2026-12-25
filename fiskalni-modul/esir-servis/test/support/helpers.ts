@@ -23,6 +23,8 @@ export function testConfig(p: Partial<Config> = {}): Config {
     port: 0,
     host: '127.0.0.1',
     poolMax: 20,
+    orgMaxInFlight: 64,
+    worker: { organizacija: 16, ukupno: 32, poOrganizaciji: 8, poAdresi: 8 },
     secretsFile: undefined,
     extraCaFiles: [],
     pfrTimeoutMs: 5000,

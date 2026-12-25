@@ -143,7 +143,7 @@ Worker: org A has 100 unresolved receipts (after 503). Draining them took 396 s,
 
 30 x 201, all FISCALIZED, 2.4 receipts/s. No throttling, error or warning was seen. The sample is too small to say what the sandbox limit is. The path goes through this container's proxy.
 
-## Bottlenecks, ranked, with recommended fixes (none applied)
+## Bottlenecks, ranked, with recommended fixes (as found before the changes; status in "After")
 
 ### 1. The worker does everything one item at a time
 
@@ -200,6 +200,60 @@ Worker: org A has 100 unresolved receipts (after 503). Draining them took 396 s,
 - `receipts_attempt_request_ids_idx` (`migrations/0006_otkazan_and_attempts.sql:14`): 88 MB, 0 scans. Its only query, `pg-skladiste.ts:207`, is not called, and under RLS it cannot use the GIN index.
 - No retention for delivered outbox rows (1 GB per 1M receipts) or old idempotency keys (1.1 GB).
 - 70-80 statements per receipt, and each repository call is its own transaction (`BEGIN`, `SET LOCAL`, query, `COMMIT`). Grouping reads would cut round trips, which matters more when PostgreSQL is on another host.
+
+## After: fixes written, load tests NOT re-run
+
+Work stopped early on the owner's instruction. All numbers above this section are **before** the changes.
+No burst, failure-mix, fairness, large-data or sustained run was made on the new code, so there is no before/after
+latency, throughput, memory or statement count, and none of the targets is confirmed.
+
+### What was measured
+
+| Check | Result |
+|---|---|
+| `jezgro` tests | 268 of 268 pass (18 files) |
+| `esir-servis` tests | 230 of 230 pass (17 files), 20 of them new |
+| Typecheck, build (both), lint (`src test scripts perf`) | pass |
+| Extending the 1M seed to 4M (`SEED_EXTEND=4000000`) | done, 912 s; 100 orgs, largest 1,600,000 |
+| Database size at 4M | 29 GB: receipts 15 GB, receipt_events 4.6 GB, idempotency_keys 4.6 GB, outbox 4.0 GB, receipt_finalization 0.9 GB |
+| Perf cluster data directory | 38 GB; 21 GB free on the disk |
+| Seed insert rate before / after replacing `receipt_finalization_pending_idx` | about 800/s / about 7,000/s (bulk SQL load, not the API) |
+
+The last row is a defect found during the 4M load: `receipt_events_finish` picked the index on `(organization_id)`
+only, so every issued receipt walked all pending and dead entries of its org. Migration 0019 keys it on
+`(organization_id, receipt_id)`.
+
+### Done (code, covered only by the tests above)
+
+| Bottleneck | Change |
+|---|---|
+| 1. Serial worker | Different sales run in parallel, one sale stays in order (`uporedo` in the core, `src/worker/uporedo.ts`). Round-robin over orgs; caps: 32 total, 8 per org, 8 per PFR host, 16 orgs on the database. A tick no longer waits for slow orgs |
+| 2. TLS context per call | One `SecureContext` and keep-alive agent per certificate hash; only a GET is retried on a reused socket, never a POST. Certificate URL cached by hash |
+| 3. No per-org limit | 64 requests in flight per org, then 429 with `Retry-After`; pool acquisition timeout is 503 `service_busy`, not 409 |
+| 4. History in memory | Filter and totals run in SQL; keyset cursor (`posle` / `sledeca`); index `receipts_history_idx` |
+| 5. Worker tick cost | Migration 0020: no outbox branch, `EXISTS` per org; one query per org skips idle environments; `receipts_open_idx` includes `ZA_PREGLED` |
+| Round trips | `BEGIN; SET LOCAL` in one trip, receipt and events in one statement, lock checked by the `COMMIT` result, tax rates and public ids cached, hot statements prepared, two redundant reads removed |
+
+Points for review:
+
+- Text search needs the ICU collation `und-x-icu` in the database.
+- In production all orgs share one V-PFR host, so `ESIR_WORKER_PER_PFR_HOST=8` acts as a global cap on worker PFR calls.
+- Migration 0019 drops `receipts_work_idx` and `receipt_finalization_pending_idx` (`CONCURRENTLY`).
+
+### Not done
+
+- The whole 4M scenario: POST/GET p50/p95/p99, idempotent replay, history list, worker ticks, outbox drain,
+  advance close, index sizes, VACUUM/autovacuum, 10-minute 20/s run, capacity projection, partition/archive advice.
+  Only the data is loaded. `esir_big` has just the finalization index from 0019; the migrator still has to apply
+  the rest of 0019 and 0020. `big.json` now lists the 4M counts (1M copy: `/var/tmp/esir-perf/big-1m.json`).
+- Re-runs of burst c10/c50/c200, failure mix (0 lost / 0 duplicates), fairness and the 1M timings.
+- Before re-running burst and fairness: make the perf clients honour `Retry-After`, or raise `ESIR_ORG_MAX_INFLIGHT`;
+  otherwise the new 429 distorts single-org bursts.
+- API memory (1.6 GB) and event-loop stall: the TLS cache addresses the cause the A/B test showed; not verified.
+- No dedicated tests for keep-alive reuse and the GET retry, the 429 and 503 HTTP responses, or the scheduler caps
+  and shutdown.
+- Sandbox smoke (`npm run sandbox:smoke`).
+- Unused GIN index and retention of outbox and idempotency rows.
 
 ## Limits of these numbers
 

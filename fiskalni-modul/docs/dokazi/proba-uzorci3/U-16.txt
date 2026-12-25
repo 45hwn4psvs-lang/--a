@@ -1,0 +1,34 @@
+============ ФИСКАЛНИ РАЧУН ============
+RS112934291
+koprivica + associates d.o.o.
+koprivica + associates d.o.o.
+Makedonska 28
+NOT APPLICABLE
+Касир:                          WEB KASA
+ИД купца:                   10:123456789
+ЕСИР број:                       0/1.0.0
+Реф. број:          AD7J2TPR-Dt1Ov2o0-66
+Реф. време:         25.12.2026. 12:57:48
+-----------АВАНС РЕФУНДАЦИЈА------------
+Артикли
+========================================
+Назив   Цена         Кол.         Укупно
+10: Аванс (Ж)                           
+    10.000,00          1      -10.000,00
+----------------------------------------
+Укупна рефундација:            10.000,00
+Пренос на рачун:               10.000,00
+========================================
+Ознака       Име      Стопа        Порез
+Ж             VAT   19,00%      1.596,64
+----------------------------------------
+Укупан износ пореза:            1.596,64
+========================================
+ПФР време:          25.12.2026. 12:57:53
+ПФР број рачуна:    AD7J2TPR-Dt1Ov2o0-69
+Бројач рачуна:                    3/69АР
+========================================
+https://sandbox.suf.purs.gov.rs/v/?vl=A0FEN0oyVFBSRHQxT3YybzBFAAAAAwAAAADh9QUAAAAAAAABoq0QkD4EAQwxMDoxMjM0NTY3ODmsAjkM6PTnBL93NlSZhx1PWcQmZCB%2BH2uy3L2LNZNNewN8%2F%2BzI9n4birJ8Ho4XRfPYN6lg1AwFDlmkYJYqWAmxAR%2BtRmLZS%2F5BZQOMPg%2By%2FuR0g2HnyRRN63dMqPniP0vROJ1VNXG2XX7grcmdkfzSteHwpMzv5pngPS9qDS5cIlQaq5FXEZQaMY%2Bcz3p31%2Bk4aYSTaxCP2PLLVJK3PL7Djzata7c%2FIKOdeAjJtQdqdVRxRYn6ZKnDETuqM2GiEtnvk13%2BIw5GyAkEh%2ByQoR%2F4PetQEv14yFHEOEVu7T%2BChosEJ3MWW1x7svVIvU8bzKy3%2BCBOqpvx1ltR8V3NVHpumi%2FLPf8Uco0btal1THXadPYFPThV7AoxvgxW6MUTXQUYHxkR%2FhbUvYFFfqsER8KSf2isWyaetxXhVca9M%2BQ6LaykpphkIep55vAsLDvWRHdJUM9TpWhmOwfSyEhLfKNNbJWe4%2Fhe7W7K0KDr6ms2ok1OwNMpW1WixCKwgYok68nA0gGsv%2BpSx5lSS4OlXUu2c5lw1K9gLG%2Bj%2FOBIIpqnxgpXMsW5CxcuZ%2FtTzJnoKpgSDfczLN%2BBTQ%2BSTKd%2Bw5h8ysfBv8%2BzFR1rp0dXSAYJW%2BU0cwDJZLnstX%2BJTOZZ3rXMh05LKrLovDrE4LKLuraP%2FlhIIDGu1b3oKCv%2BL3M3i0ExZmrDajckwXi86%2Bsn0JY%3D
+======== КРАЈ ФИСКАЛНОГ РАЧУНА =========
+
+Аванс рачун: AD7J2TPR-Dt1Ov2o0-66

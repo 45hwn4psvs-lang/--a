@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { ResenjePU } from '@e-most/fiskalno-jezgro';
 import type { PodesavanjeOutboxa } from './worker/outbox-dispatcher.js';
+import type { PodesavanjeWorkera } from './worker/uporedo.js';
 
 const CELO = (def: number) => z.coerce.number().int().positive().default(def);
 
@@ -10,6 +11,13 @@ const sema = z.object({
   PORT: CELO(3000),
   HOST: z.string().default('0.0.0.0'),
   ESIR_DB_POOL_MAX: CELO(20),
+  /** Najviše istovremenih API zahteva jedne organizacije po procesu; preko toga `429`. */
+  ESIR_ORG_MAX_INFLIGHT: CELO(64),
+  /** Worker: koliko organizacija se obrađuje istovremeno; poslovi ka PFR-u ukupno, po organizaciji i po adresi PFR-a. */
+  ESIR_WORKER_ORGS: CELO(16),
+  ESIR_WORKER_CONCURRENCY: CELO(32),
+  ESIR_WORKER_PER_ORG: CELO(8),
+  ESIR_WORKER_PER_PFR_HOST: CELO(8),
   /**
    * Putanja do fajla sa tajnama (npr. /root/.esir-sandbox/sandbox.env). Sadržaj se nikad ne učitava u env.
    * Zaseban sertifikat po ESIR-u: isti ne sme da koristi nijedan drugi sistem (provera niza `totalCounter`).
@@ -53,6 +61,8 @@ export interface Config {
   port: number;
   host: string;
   poolMax: number;
+  orgMaxInFlight: number;
+  worker: PodesavanjeWorkera;
   secretsFile: string | undefined;
   extraCaFiles: string[];
   pfrTimeoutMs: number;
@@ -106,6 +116,8 @@ export function ucitajConfig(env: Record<string, string | undefined> = process.e
     port: e.PORT,
     host: e.HOST,
     poolMax: e.ESIR_DB_POOL_MAX,
+    orgMaxInFlight: e.ESIR_ORG_MAX_INFLIGHT,
+    worker: { organizacija: e.ESIR_WORKER_ORGS, ukupno: e.ESIR_WORKER_CONCURRENCY, poOrganizaciji: e.ESIR_WORKER_PER_ORG, poAdresi: e.ESIR_WORKER_PER_PFR_HOST },
     secretsFile: e.ESIR_SANDBOX_ENV,
     extraCaFiles: (e.ESIR_EXTRA_CA_FILES ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     pfrTimeoutMs: e.ESIR_PFR_TIMEOUT_MS,

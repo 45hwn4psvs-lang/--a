@@ -29,7 +29,8 @@ export const vremeZapisa = (z: ZapisRacuna): Date => z.rezultat?.sdcDateTime ?? 
 
 const u = <T>(lista: T[] | undefined, v: T | undefined): boolean => !lista?.length || (v !== undefined && lista.includes(v));
 
-function normalizuj(t: string): string {
+/** Za pretragu teksta: bez kvačica, đ → dj, mala slova. Skladište koje filtrira u bazi primenjuje isto. */
+export function normalizujZaPretragu(t: string): string {
   return t.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'dj').replace(/Đ/g, 'Dj').toLowerCase();
 }
 
@@ -52,7 +53,7 @@ export function odgovaraFilteru(z: ZapisRacuna, f: FilterRacuna): boolean {
   if (f.iznosOd !== undefined && (iznos === undefined || iznos < f.iznosOd)) return false;
   if (f.iznosDo !== undefined && (iznos === undefined || iznos > f.iznosDo)) return false;
   if (f.tekst?.trim()) {
-    const q = normalizuj(f.tekst.trim());
+    const q = normalizujZaPretragu(f.tekst.trim());
     const polja = [
       z.rezultat?.pfrBroj,
       z.porudzbina,
@@ -62,19 +63,26 @@ export function odgovaraFilteru(z: ZapisRacuna, f: FilterRacuna): boolean {
       iznos !== undefined ? (iznos / 100).toFixed(2) : undefined,
       iznos !== undefined ? (iznos / 100).toFixed(2).replace('.', ',') : undefined,
     ];
-    if (!polja.some((p) => p !== undefined && normalizuj(p).includes(q))) return false;
+    if (!polja.some((p) => p !== undefined && normalizujZaPretragu(p).includes(q))) return false;
   }
   return true;
 }
 
 export interface Stranica {
+  /** Preskoči ovoliko (posle `posle`, ako je zadat). Za duboke stranice koristiti `posle`, ne `od`. */
   od: number;
   broj: number;
+  /** Kursor iz `sledeca` prethodne strane (neproziran, važi za isto skladište): straničenje po ključu. */
+  posle?: string;
+  /** Ne broji sve pogođene zapise (`ukupno` je tada 0). */
+  bezUkupno?: boolean;
 }
 
 export interface RezultatPretrage {
   zapisi: ZapisRacuna[];
   ukupno: number;
+  /** Postoji kad ima još zapisa posle ove strane. */
+  sledeca?: string;
 }
 
 /** Zbir za izabrano (iznad tabele): samo izdati računi; kopije, predračuni i obuka se ne broje u promet. */

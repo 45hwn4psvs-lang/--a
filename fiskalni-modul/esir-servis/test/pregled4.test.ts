@@ -3,7 +3,7 @@ import { jeFiskalnaGreska, type ZapisToka } from '@e-most/fiskalno-jezgro';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RacunSaKopijomApi } from '../src/api/schemas.js';
-import { Db } from '../src/db/db.js';
+import { BazaZauzeta, Db } from '../src/db/db.js';
 import { PgSkladiste } from '../src/ports/pg-skladiste.js';
 import { zameniSertifikat } from '../src/tenancy/provisioning.js';
 import type { WorkerService } from '../src/worker/worker.service.js';
@@ -171,7 +171,8 @@ describe('R4-4 advisory brava', () => {
     await expect(d.podBravom('r4-cekanje', async () => 1)).rejects.toSatisfy((e) => jeFiskalnaGreska(e, 'U_OBRADI'));
     // Obe konekcije zauzete: treći ne čeka neograničeno ni na vezu.
     const drugi = d.podBravom('r4-drugo', () => drzi);
-    await expect(d.podBravom('r4-trece', async () => 1)).rejects.toSatisfy((e) => jeFiskalnaGreska(e, 'U_OBRADI'));
+    // To je preopterećenje (503), a ne sukob oko iste prodaje (409).
+    await expect(d.podBravom('r4-trece', async () => 1)).rejects.toBeInstanceOf(BazaZauzeta);
     pusti();
     await Promise.all([prvi, drugi]);
     await d.zatvori();

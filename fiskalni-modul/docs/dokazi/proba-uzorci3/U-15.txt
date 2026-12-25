@@ -1,0 +1,33 @@
+============ ФИСКАЛНИ РАЧУН ============
+RS112934291
+koprivica + associates d.o.o.
+koprivica + associates d.o.o.
+Makedonska 28
+NOT APPLICABLE
+Касир:                          WEB KASA
+ИД купца:                   10:123456789
+ЕСИР број:                       0/1.0.0
+ЕСИР време:         24.12.2026. 10:57:23
+-------------АВАНС ПРОДАЈА--------------
+Артикли
+========================================
+Назив   Цена         Кол.         Укупно
+10: Аванс (Ж)                           
+     5.000,00          1        5.000,00
+----------------------------------------
+Укупан износ:                   5.000,00
+Пренос на рачун:                5.000,00
+========================================
+Ознака       Име      Стопа        Порез
+Ж             VAT   19,00%        798,32
+----------------------------------------
+Укупан износ пореза:              798,32
+========================================
+ПФР време:          25.12.2026. 12:57:52
+ПФР број рачуна:    AD7J2TPR-Dt1Ov2o0-68
+Бројач рачуна:                    9/68АП
+========================================
+https://sandbox.suf.purs.gov.rs/v/?vl=A0FEN0oyVFBSRHQxT3YybzBEAAAACQAAAIDw%2BgIAAAAAAAABoq0QihUEAAwxMDoxMjM0NTY3ODnFco%2BQVYRDCTEMDeef6GsymJQOls%2BK7evYNdGWygYwIGVpkqOTvNJy6vNuiLcgQic8D3hVLpVGschntD8SrxpBtISDEuzpS5gmRN4eDa0ydRbHbTr7t1TzcsCK%2FGBjYy8jK02am80PMPzWy6vMZYBnl%2BsigHidsXvuW3aNDtEBqfoUDmoWYjExPmVU4eHyXJzruEKFbv%2BKdkqQsGHMTHS4KROyUy8E8493C%2FbqnWaFyruRHQMGyxz%2BsFqGk90MPiqtlkKpEDyNUbLXcFB4niiwpW34xvTO7Dio0pig71dJ8GH1BFRm9u2pKVK5ikopteU85AEpzXfqcUROnTo9xE6gMON9MVUthropNnwWXqDg2CfrQBtLFKZaV2Diqg32whTN9XSuAYtdGa2HEAUUojGhaj1Mzf6dmHkU2fGJOnhnlzDGkGPzwrM9OE8IaCdSigqcx8yazWUybrjZ7SgixibAujZM88%2FAmEa8SUlTGQGHkv8zzLKkQbN8lsU%2F4vXGzQ9yqFQnxm4wdfSYbBdAPS%2FQDImbigZnCeoAw%2FK8Q5uB5hfQxgkRFRVx1pcMYhN5vhfsugR8OPzVi%2Bkh8qfJx9urXApAOzHE1EJHFmaKLfVjGTticaKyiYWEqwWY3%2B1Vhc50kMqQZtOGxsp7Mwvp6EMG7%2FGiH%2BoPo%2B1RSTo9iooKH%2Fn1vxUlw4MlCflI04Qc%2Bvk%3D
+======== КРАЈ ФИСКАЛНОГ РАЧУНА =========
+
+Аванс за: Tapeta Procuratie 114/8016, 2 ком

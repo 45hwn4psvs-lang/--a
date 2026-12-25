@@ -1,0 +1,38 @@
+============ ФИСКАЛНИ РАЧУН ============
+RS112934291
+koprivica + associates d.o.o.
+koprivica + associates d.o.o.
+Makedonska 28
+NOT APPLICABLE
+Касир:                          WEB KASA
+ИД купца:                   10:123456789
+Опционо поље купца:         30:099999999
+ЕСИР број:                       0/1.0.0
+Реф. број:          AD7J2TPR-Dt1Ov2o0-69
+Реф. време:         25.12.2026. 12:57:53
+-------------ПРОМЕТ ПРОДАЈА-------------
+Артикли
+========================================
+Назив   Цена         Кол.         Укупно
+Tapeta Procuratie 114/8016 kom (Ж)      
+    14.500,00          2       29.000,00
+----------------------------------------
+Укупан износ:                  29.000,00
+Плаћено авансом:               10.000,00
+ПДВ на аванс:                   1.596,64
+Пренос на рачун:               19.000,00
+Преостало за плаћање:               0,00
+========================================
+Ознака       Име      Стопа        Порез
+Ж             VAT   19,00%      4.630,25
+----------------------------------------
+Укупан износ пореза:            4.630,25
+========================================
+ПФР време:          25.12.2026. 12:57:54
+ПФР број рачуна:    AD7J2TPR-Dt1Ov2o0-70
+Бројач рачуна:                   10/70ПП
+========================================
+https://sandbox.suf.purs.gov.rs/v/?vl=A0FEN0oyVFBSRHQxT3YybzBGAAAACgAAAIAMSREAAAAAAAABoq0QlHQAAAwxMDoxMjM0NTY3ODnSNCdBoxeOgtv52d18npRRcGcKfHNjH9ibhXTZf%2F4zFdxCX2PV65OAuy2n03kRJeKr2ZZWOwgzDZAl13H%2F4PHp1zVbJ2gn8GmYKUuJnkLRHdDg8s3L9J7K69PTpDcoiUCa1KN%2FACiEyB0pXVadzBOWVWTO7oBPn6CyHJ5VIWNH3KGzXrP0YAyRhTYAInl33BhYKZ9HQ3PvHu0JzNR7wpOB9TbMde7KDcvQXh5Y5%2Bk4%2BTB%2FD89D%2BKpxtTHr8ieiLldF%2FfCyGtd1ioAOv3DbcO8jrB2EAvNhVIghQ5V6GOPJS8LlZtZQTSRQrYsSNx9BZYYJW2IfyzRnvDLt9fIJTKI%2B1mrdrcLXGOAV%2BbA%2FU0cwGeKE1Z4tU%2FDHCfosKQT1Y31XKIX%2FIvSIra3KzjdzrP1trUMwratry5TY75JROgmnQYeiAdxAcO8Z04F2GiOmHIjIoyXNARLqE4Ch3sP7iOwLgqaFHhnDWmFV1oa8gNGT04WDUmxfEGlhSbhE2Vr36kp9Urnhj7mTJVIrnwD1U9wsug5zNTejYQO9ecLYvheY5NYAIzK3WU8gj0Gn%2BhgOaXU8YzeLSipfc6BVJYkZv0PIVlloeutmFQhVyOKf8IQn0R5WQA74mPtQkPYxxhUJ6nE5M152Q79FNpe1tCg6RusQcriTnbSUNpbJFdBPQXMzdzos4554jzwVRAlXmuLIuCw%3D
+======== КРАЈ ФИСКАЛНОГ РАЧУНА =========
+
+Последњи аванс рачун: AD7J2TPR-Dt1Ov2o0-66 од 25. 12. 2026.

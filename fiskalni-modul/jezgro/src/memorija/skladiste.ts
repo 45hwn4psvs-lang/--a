@@ -86,10 +86,24 @@ export class MemorijskoSkladiste implements Skladiste {
   }
 
   async pretrazi(filter: FilterRacuna, stranica: Stranica = { od: 0, broj: 50 }): Promise<RezultatPretrage> {
-    const svi = [...this.zapisi.values()]
-      .filter((z) => odgovaraFilteru(z, filter))
-      .sort((a, b) => vremeZapisa(b).getTime() - vremeZapisa(a).getTime() || b.id.localeCompare(a.id));
-    return { zapisi: svi.slice(stranica.od, stranica.od + stranica.broj).map(kopija), ukupno: svi.length };
+    const redosled = (a: { t: number; id: string }, b: { t: number; id: string }): number => b.t - a.t || b.id.localeCompare(a.id);
+    const kljuc = (z: ZapisRacuna) => ({ t: vremeZapisa(z).getTime(), id: z.id });
+    const svi = [...this.zapisi.values()].filter((z) => odgovaraFilteru(z, filter)).sort((a, b) => redosled(kljuc(a), kljuc(b)));
+    let od = 0;
+    if (stranica.posle !== undefined) {
+      const [t, id = ''] = stranica.posle.split('|');
+      const kursor = { t: Number(t), id };
+      const i = svi.findIndex((z) => redosled(kljuc(z), kursor) > 0);
+      od = i < 0 ? svi.length : i;
+    }
+    od += stranica.od;
+    const strana = svi.slice(od, od + stranica.broj);
+    const poslednji = strana.at(-1);
+    return {
+      zapisi: strana.map(kopija),
+      ukupno: stranica.bezUkupno ? 0 : svi.length,
+      ...(poslednji && od + strana.length < svi.length ? { sledeca: `${vremeZapisa(poslednji).getTime()}|${poslednji.id}` } : {}),
+    };
   }
 
   async dodajTok(t: ZapisToka): Promise<void> {

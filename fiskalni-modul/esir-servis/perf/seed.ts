@@ -2,8 +2,11 @@
  * Puni bazu `esir_big`: 100 organizacija, SEED_TOTAL računa (podrazumevano 1.000.000), jedna organizacija 400.000.
  * Šema su prave migracije. Jedan pravi račun se izda kroz servis (lažni PFR), pa se njegov zapis umnožava
  * grupnim INSERT-om kao esir_owner, pod RLS-om te organizacije (COPY nije dozvoljen uz RLS). Okidači rade.
+ * `SEED_EXTEND=4000000`: dopunjava postojeću bazu do tog broja (svaka organizacija srazmerno); novi računi imaju
+ * sopstveni niz `totalCounter` (drugi potpisnik), pa dopuna ne pravi lažne rupe. Staje ako na disku ostane
+ * manje od SEED_MIN_FREE_GB (podrazumevano 10).
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, statfsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import { appDb, call, pfrCall, pool, provision, sale, stack, type Org } from './lib/harness.js';
@@ -16,31 +19,62 @@ const ORGS = 100;
 const BATCH = 10_000;
 const t0 = Date.now();
 
-await napraviBazu(DB);
-const s = await stack(DB, { name: 'seed' });
-const db = appDb(DB);
-await pfrCall(s.pfr.port, '/__config', { latencyMs: 0, jitterMs: 0 });
-
-// Raspodela: org 0 = 40 %, ostalih 99 deli 60 % po Zipf-u (težina 1/i).
-const tezine = Array.from({ length: ORGS - 1 }, (_, i) => 1 / (i + 1));
-const zbir = tezine.reduce((a, b) => a + b, 0);
-const counts = [BIG, ...tezine.map((w) => Math.floor(((TOTAL - BIG) * w) / zbir))];
-counts[1]! += TOTAL - counts.reduce((a, b) => a + b, 0);
-
-const orgs: (Org & { count: number })[] = [];
-for (let i = 0; i < ORGS; i++) orgs.push({ ...(await provision(db, `Big ${i}`, i === 0 ? 10 : 2)), count: counts[i]! });
-const first = await call(s.base, orgs[0]!.key, 'POST', '/v1/receipts', sale(orgs[0]!.salesPoints[0]!, 'template'));
-if (first.status !== 201) throw new Error(JSON.stringify(first.body));
-await new Promise((r) => setTimeout(r, 7000));
+const EXTEND = Number(process.env.SEED_EXTEND ?? 0);
+const MIN_FREE_GB = Number(process.env.SEED_MIN_FREE_GB ?? 10);
+const freeGB = (): number => {
+  const f = statfsSync(process.env.PERF_PG_BASE ?? '/var/tmp/esir-perf-pg');
+  return (f.bavail * f.bsize) / 2 ** 30;
+};
 const su = url('postgres', DB);
-const [tpl] = await sql<{ payload: Record<string, unknown>; outbox: unknown; size: number }>(
+let orgs: (Org & { count: number })[] = [];
+/** Već postojeći broj računa po organizaciji (0 kod nove baze). */
+let have: number[] = [];
+
+await napraviBazu(DB, EXTEND > 0);
+if (EXTEND > 0) {
+  orgs = (JSON.parse(readFileSync(path.join(RUN_DIR, 'big.json'), 'utf8')) as { orgs: (Org & { count: number })[] }).orgs;
+  have = orgs.map((o) => o.count);
+  const faktor = EXTEND / have.reduce((a, b) => a + b, 0);
+  const novi = have.map((n) => Math.floor(n * faktor));
+  novi[0]! += EXTEND - novi.reduce((a, b) => a + b, 0);
+  orgs = orgs.map((o, i) => ({ ...o, count: novi[i]! }));
+} else {
+  const s = await stack(DB, { name: 'seed' });
+  const db = appDb(DB);
+  await pfrCall(s.pfr.port, '/__config', { latencyMs: 0, jitterMs: 0 });
+
+  // Raspodela: org 0 = 40 %, ostalih 99 deli 60 % po Zipf-u (težina 1/i).
+  const tezine = Array.from({ length: ORGS - 1 }, (_, i) => 1 / (i + 1));
+  const zbir = tezine.reduce((a, b) => a + b, 0);
+  const counts = [BIG, ...tezine.map((w) => Math.floor(((TOTAL - BIG) * w) / zbir))];
+  counts[1]! += TOTAL - counts.reduce((a, b) => a + b, 0);
+
+  for (let i = 0; i < ORGS; i++) orgs.push({ ...(await provision(db, `Big ${i}`, i === 0 ? 10 : 2)), count: counts[i]! });
+  have = orgs.map(() => 0);
+  const first = await call(s.base, orgs[0]!.key, 'POST', '/v1/receipts', sale(orgs[0]!.salesPoints[0]!, 'template'));
+  if (first.status !== 201) throw new Error(JSON.stringify(first.body));
+  await new Promise((r) => setTimeout(r, 7000));
+  await s.stop();
+  await db.zatvori();
+}
+const total = orgs.reduce((a, o) => a + o.count, 0);
+const [tpl] = await sql<{ id: string; payload: Record<string, unknown>; outbox: unknown; size: number }>(
   su,
-  `SELECT r.payload, o.payload outbox, pg_column_size(r.payload) size FROM receipts r JOIN outbox o ON o.organization_id = r.organization_id WHERE r.order_ref = 'PERF-template' AND o.kind = 'racun.fiskalizovan'`,
+  `SELECT r.id, r.payload, o.payload outbox, pg_column_size(r.payload) size FROM receipts r
+     JOIN outbox o ON o.organization_id = r.organization_id AND o.event_key = r.pfr_number || ':racun.fiskalizovan'
+    WHERE r.organization_id = $1 AND r.order_ref = 'PERF-template'`,
+  [orgs[0]!.org],
 );
-const events = await sql<{ event: string; from_state: string | null; to_state: string | null }>(su, 'SELECT event, from_state, to_state FROM receipt_events ORDER BY id');
+const events = await sql<{ event: string; from_state: string | null; to_state: string | null }>(
+  su,
+  'SELECT event, from_state, to_state FROM receipt_events WHERE organization_id = $1 AND receipt_id = $2 ORDER BY id',
+  [orgs[0]!.org, tpl!.id],
+);
 log('template', { payloadBytesStored: tpl!.size, payloadBytesJson: JSON.stringify(tpl!.payload).length, events: events.map((e) => e.event) });
-await s.stop();
-await db.zatvori();
+if (EXTEND > 0) {
+  const rezultat = tpl!.payload.rezultat as Record<string, unknown>;
+  tpl!.payload = { ...tpl!.payload, rezultat: { ...rezultat, requestedBy: 'SEED4M00', signedBy: 'SEED4M00' } };
+}
 
 await sql(su, `ALTER SYSTEM SET fsync = off`);
 await sql(su, `SELECT pg_reload_conf()`);
@@ -109,13 +143,19 @@ const conns = await Promise.all(
 );
 const jobs: { ix: number; from: number; to: number }[] = [];
 orgs.forEach((o, ix) => {
-  for (let from = 1; from <= o.count; from += BATCH) jobs.push({ ix, from, to: Math.min(o.count, from + BATCH - 1) });
+  for (let from = have[ix]! + 1; from <= o.count; from += BATCH) jobs.push({ ix, from, to: Math.min(o.count, from + BATCH - 1) });
 });
+let stopped = false;
 let done = 0;
 let next = 0;
 await pool(4, 4, async (w) => {
   const c = conns[w]!;
-  while (next < jobs.length) {
+  while (next < jobs.length && !stopped) {
+    if (freeGB() < MIN_FREE_GB) {
+      stopped = true;
+      log(`STOP: less than ${MIN_FREE_GB} GB free`);
+      break;
+    }
     const j = jobs[next++]!;
     const o = orgs[j.ix]!;
     const id = (n: number) => '7' + String(j.ix).padStart(4, '0') + String(n).padStart(12, '0');
@@ -128,7 +168,7 @@ await pool(4, 4, async (w) => {
     await c.query(REST[3]!, [id(j.from), id(j.to), JSON.stringify(tpl!.outbox)]);
     await c.query('COMMIT');
     done += j.to - j.from + 1;
-    if (next % 20 === 0) log(`seeded ${done}/${TOTAL} at ${Math.round((Date.now() - t0) / 1000)}s`);
+    if (next % 20 === 0) log(`seeded ${done}/${total - have.reduce((a, b) => a + b, 0)} at ${Math.round((Date.now() - t0) / 1000)}s, free ${freeGB().toFixed(1)} GB`);
   }
 });
 await Promise.all(conns.map((c) => c.end()));
@@ -142,7 +182,7 @@ await sql(su, 'CHECKPOINT');
 const sizes = await sql(su, `SELECT relname, n_live_tup::float8 rows, pg_size_pretty(pg_total_relation_size(relid)) total FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC`);
 const [dbsize] = await sql(su, `SELECT pg_size_pretty(pg_database_size(current_database())) size`);
 writeFileSync(path.join(RUN_DIR, 'big.json'), JSON.stringify({ orgs }));
-const out = { machine: machine(), total: TOTAL, bigOrg: BIG, orgs: ORGS, smallest: counts.at(-1), seedSec: Math.round((Date.now() - t0) / 1000), dbSize: dbsize, tables: sizes };
-save('seed', out);
+const out = { machine: machine(), total: done + have.reduce((a, b) => a + b, 0), stoppedForDisk: stopped, bigOrg: orgs[0]!.count, orgs: orgs.length, smallest: orgs.at(-1)!.count, seedSec: Math.round((Date.now() - t0) / 1000), dbSize: dbsize, tables: sizes };
+save(EXTEND > 0 ? 'seed-extend' : 'seed', out);
 log(out);
 process.exit(0);

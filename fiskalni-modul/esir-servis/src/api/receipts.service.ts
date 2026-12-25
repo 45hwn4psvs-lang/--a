@@ -173,8 +173,7 @@ export class ReceiptsService {
 
   private async nadji(fiscal: OrgFiscal, id: string): Promise<ZapisRacuna> {
     if (!jeUuid(id)) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
-    const interni = await fiscal.skladiste.idZaJavni(id);
-    const z = interni ? await fiscal.skladiste.procitaj(interni) : undefined;
+    const z = await fiscal.skladiste.poJavnom(id);
     if (!z || !(await this.uOkruzenju(fiscal, z))) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
     return z;
   }
