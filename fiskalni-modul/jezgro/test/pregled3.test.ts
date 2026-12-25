@@ -261,22 +261,28 @@ describe('R3-5 posle 401/403 i zamene sertifikata', () => {
     sve403(o, () => 200);
     expect((await s.izdaj(zahtev())).stanje).toBe('REJECTED');
     novaReferenca();
+    o.sat.pomeri(3 * 60_000);
     expect((await s.izdaj(zahtev({ kljucIdempotentnosti: 'k2' }))).stanje).toBe('REJECTED');
     expect(o.pozivi()).toHaveLength(2);
   });
 
-  it('stari sertifikat više nije čitljiv ili ga PU odbija: izlaz je `odbaci`', async () => {
+  it('stari sertifikat više nije čitljiv ili ga PU odbija: blokirano, uz jedan alarm i bez operaterske prečice', async () => {
     for (const nacin of ['prepisan', 'odbijen'] as const) {
       const { o, s, novaReferenca, prepisi } = await saTajnama();
       sve403(o, () => (nacin === 'odbijen' ? 403 : 200));
       await s.izdaj(zahtev());
       if (nacin === 'prepisan') prepisi();
       else novaReferenca();
-      expect(await greska(s.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_BLOKIRANA');
-      // 401/403 posle slanja: potpis je moguć, pa bez potvrde sa dokazom nema odbacivanja.
+      o.sat.pomeri(25 * 60 * 60_000);
+      // 403 pri GET-u je kao svaki nejasan odgovor: blokada tek kad ni naknadna provera ne uspe.
+      if (nacin === 'odbijen') {
+        expect(await greska(s.izdaj(zahtev({ kljucIdempotentnosti: 'k2a' })))).toBe('PRODAJA_NA_PROVERI');
+        await s.naknadnaProvera();
+      }
+      for (const k of ['k2', 'k3']) expect(await greska(s.izdaj(zahtev({ kljucIdempotentnosti: k })))).toBe('PRODAJA_BLOKIRANA');
+      expect(o.log.zapisi.filter((x) => x.polja?.['alarm'] === 'potrebna_rucna_intervencija')).toHaveLength(1);
       expect(await greska(s.odbaci('k1', { operater: 'ana', razlog: 'nov sertifikat' }))).toBe('NEDOZVOLJENA_RADNJA');
-      await s.odbaci('k1', { operater: 'ana', razlog: 'nov sertifikat', potvrdaNePostoji: { dokaz: 'portal PU: nema računa' } });
-      expect((await s.izdaj(zahtev({ kljucIdempotentnosti: 'k3' }))).stanje).toBe('REJECTED');
+      expect(o.pozivi()).toHaveLength(1);
     }
   });
 });

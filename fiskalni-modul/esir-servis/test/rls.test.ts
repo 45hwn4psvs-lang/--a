@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { Db } from '../src/db/db.js';
+import { postaviWebhook } from '../src/worker/webhook-endpoint.js';
 import { PgSkladiste } from '../src/ports/pg-skladiste.js';
 import type { RacunSaKopijomApi } from '../src/api/schemas.js';
 import { FakePfr } from './support/fake-pfr.js';
@@ -33,6 +34,7 @@ const TABELE = [
   'tax_rate_snapshots',
   'receipt_finalization',
   'late_check_pending',
+  'webhook_endpoints',
 ] as const;
 
 let db: Db;
@@ -58,6 +60,10 @@ beforeAll(async () => {
   expect(racunA.status).toBe('issued');
   expect(racunB.status).toBe('issued');
   // Avansni lanac nema API, pa se upisuje kroz port jezgra za obe organizacije.
+  const admin = new pg.Client({ connectionString: OWNER_URL() });
+  await admin.connect();
+  for (const t of [a, b]) await postaviWebhook(admin, { organizacija: t.org, url: 'https://primalac.example.invalid/h', tajnaRef: `rls-${t.org}` });
+  await admin.end();
   for (const t of [a, b]) {
     await new PgSkladiste(db, t.org).sacuvajLanac({
       id: `lanac:${t.org}`,

@@ -5,6 +5,7 @@ import { Db } from '../src/db/db.js';
 import { FiscalFactory } from '../src/fiskal/fiscal-factory.js';
 import { PgSkladiste } from '../src/ports/pg-skladiste.js';
 import { PgOutbox } from '../src/ports/pg-outbox.js';
+import type { OutboxDispatcher } from '../src/worker/outbox-dispatcher.js';
 import type { RacunSaKopijomApi } from '../src/api/schemas.js';
 import { WorkerService } from '../src/worker/worker.service.js';
 import { FakePfr } from './support/fake-pfr.js';
@@ -321,7 +322,7 @@ describe('oporavak i outbox', () => {
 
   it('worker obilazi i oporavlja odmah po startu', async () => {
     const bezOrganizacije = vi.fn(async () => []);
-    const w = new WorkerService({ bezOrganizacije } as unknown as Db, fabrika(dbA), testConfig(), sat, tihiLog, { dostavi: async () => undefined }, true);
+    const w = new WorkerService({ bezOrganizacije } as unknown as Db, fabrika(dbA), testConfig(), sat, tihiLog, {} as unknown as OutboxDispatcher, true);
     w.onModuleInit();
     await vi.waitFor(() => expect(bezOrganizacije).toHaveBeenCalledTimes(1));
     w.onApplicationShutdown();

@@ -677,7 +677,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -689,21 +688,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -1046,7 +1037,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -1058,21 +1048,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -1501,7 +1483,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -1513,21 +1494,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -1870,7 +1843,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -1882,21 +1854,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -2325,7 +2289,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -2337,21 +2300,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -2694,7 +2649,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -2706,21 +2660,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -3012,7 +2958,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3048,7 +2994,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3402,7 +3348,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -3414,21 +3359,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -3771,7 +3708,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -3783,21 +3719,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -4226,7 +4154,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -4238,21 +4165,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -4595,7 +4514,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -4607,21 +4525,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -5050,7 +4960,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -5062,21 +4971,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -5419,7 +5320,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -5431,21 +5331,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -5737,7 +5629,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5773,7 +5665,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6154,7 +6046,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -6166,21 +6057,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -6523,7 +6406,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -6535,21 +6417,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -6978,7 +6852,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -6990,21 +6863,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -7347,7 +7212,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -7359,21 +7223,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -7802,7 +7658,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -7814,21 +7669,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -8171,7 +8018,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -8183,21 +8029,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -8489,7 +8327,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8525,7 +8363,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -8610,20 +8448,10 @@
     },
     "/v1/receipts/{id}/accept": {
       "post": {
-        "description": "Za zapis sa razlogom tudji_racun, ili sa nepoznatim ishodom slanja (broj sa portala PU). Ako PFR provera taj broj ne vraća, navodi se i issued_at; takav račun nema žurnal ni QR (razlog rezultat_uneo_operater). Operater, razlog i API ključ ostaju u dnevniku računa.",
+        "deprecated": true,
+        "description": "Nepoznat ishod razrešava samo provera kod PFR-a po RequestId-u (automatski, uključujući naknadnu proveru). Broj računa sa portala PU se ne unosi. Ako provera trajno ne radi (alarm potrebna_rucna_intervencija), postupa se po runbook-u.",
         "operationId": "ReceiptsController_prihvati",
         "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "description": "Jedinstven ključ zahteva (1–255 vidljivih ASCII znakova).",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -8632,908 +8460,7 @@
             "schema": {}
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "operator": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100,
-                    "description": "Ko donosi odluku."
-                  },
-                  "reason": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "invoice_number": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100,
-                    "description": "PFR broj računa nađenog kod PU (iz `reasons`, ili sa portala PU)."
-                  },
-                  "issued_at": {
-                    "description": "PFR vreme računa sa portala PU; navodi se kad je ishod slanja nepoznat, a provera kroz PFR ne vraća račun.",
-                    "type": "string",
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-                  }
-                },
-                "required": [
-                  "operator",
-                  "reason",
-                  "invoice_number"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
         "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "Identifikator računa (UUID koji dodeljuje server)."
-                    },
-                    "object": {
-                      "type": "string",
-                      "const": "receipt"
-                    },
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "normal",
-                        "training",
-                        "proforma",
-                        "advance",
-                        "copy",
-                        "refund"
-                      ]
-                    },
-                    "fiscal_type": {
-                      "type": "string",
-                      "enum": [
-                        "Normal",
-                        "Training",
-                        "Proforma",
-                        "Advance",
-                        "Copy"
-                      ],
-                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
-                    },
-                    "transaction": {
-                      "type": "string",
-                      "enum": [
-                        "sale",
-                        "refund"
-                      ]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "issued",
-                        "processing",
-                        "outcome_unknown",
-                        "rejected",
-                        "needs_review",
-                        "otkazan"
-                      ]
-                    },
-                    "state": {
-                      "type": "string",
-                      "enum": [
-                        "created",
-                        "sent",
-                        "fiscalized",
-                        "failed",
-                        "unknown"
-                      ],
-                      "description": "Spoljno stanje (ADR 0001 (d))."
-                    },
-                    "environment": {
-                      "type": "string",
-                      "enum": [
-                        "sandbox",
-                        "production"
-                      ]
-                    },
-                    "sales_point_id": {
-                      "type": "string"
-                    },
-                    "order_ref": {
-                      "type": "string"
-                    },
-                    "cashier": {
-                      "type": "string"
-                    },
-                    "total": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "sku": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "gtin": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "quantity": {
-                            "type": "string"
-                          },
-                          "unit_price": {
-                            "type": "string"
-                          },
-                          "total": {
-                            "type": "string"
-                          },
-                          "tax_labels": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "sku",
-                          "gtin",
-                          "quantity",
-                          "unit_price",
-                          "total",
-                          "tax_labels"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "payments": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "method": {
-                            "type": "string"
-                          },
-                          "amount": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "method",
-                          "amount"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "change": {
-                      "description": "Ukupan kusur.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "advance": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "paid": {
-                              "type": "string"
-                            },
-                            "vat": {
-                              "type": "string"
-                            },
-                            "remaining": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "paid",
-                            "vat",
-                            "remaining"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
-                    },
-                    "buyer": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "cost_center_id": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "cost_center_id"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "esir_number": {
-                      "description": "ESIR broj pod kojim je poslat PFR-u.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "flags": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "esir_number_missing"
-                        ]
-                      }
-                    },
-                    "storno_reason": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "operator_decision": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "accepted",
-                                "rejected"
-                              ]
-                            },
-                            "operator": {
-                              "type": "string"
-                            },
-                            "reason": {
-                              "type": "string"
-                            },
-                            "decided_at": {
-                              "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "operator",
-                            "reason",
-                            "decided_at",
-                            "evidence"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "invoice_number": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "counter": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "issued_at": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "verification_url": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "journal": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "tax_items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "label": {
-                            "type": "string"
-                          },
-                          "rate_percent": {
-                            "type": "string"
-                          },
-                          "tax_amount": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "label",
-                          "rate_percent",
-                          "tax_amount"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "original_receipt_id": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "reference_invoice_number": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "reasons": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string"
-                          },
-                          "detail": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "code",
-                          "detail"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "created_at": {
-                      "type": "string"
-                    },
-                    "updated_at": {
-                      "type": "string"
-                    },
-                    "copy": {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "description": "Identifikator računa (UUID koji dodeljuje server)."
-                            },
-                            "object": {
-                              "type": "string",
-                              "const": "receipt"
-                            },
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "normal",
-                                "training",
-                                "proforma",
-                                "advance",
-                                "copy",
-                                "refund"
-                              ]
-                            },
-                            "fiscal_type": {
-                              "type": "string",
-                              "enum": [
-                                "Normal",
-                                "Training",
-                                "Proforma",
-                                "Advance",
-                                "Copy"
-                              ],
-                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
-                            },
-                            "transaction": {
-                              "type": "string",
-                              "enum": [
-                                "sale",
-                                "refund"
-                              ]
-                            },
-                            "status": {
-                              "type": "string",
-                              "enum": [
-                                "issued",
-                                "processing",
-                                "outcome_unknown",
-                                "rejected",
-                                "needs_review",
-                                "otkazan"
-                              ]
-                            },
-                            "state": {
-                              "type": "string",
-                              "enum": [
-                                "created",
-                                "sent",
-                                "fiscalized",
-                                "failed",
-                                "unknown"
-                              ],
-                              "description": "Spoljno stanje (ADR 0001 (d))."
-                            },
-                            "environment": {
-                              "type": "string",
-                              "enum": [
-                                "sandbox",
-                                "production"
-                              ]
-                            },
-                            "sales_point_id": {
-                              "type": "string"
-                            },
-                            "order_ref": {
-                              "type": "string"
-                            },
-                            "cashier": {
-                              "type": "string"
-                            },
-                            "total": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "items": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "sku": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "gtin": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "quantity": {
-                                    "type": "string"
-                                  },
-                                  "unit_price": {
-                                    "type": "string"
-                                  },
-                                  "total": {
-                                    "type": "string"
-                                  },
-                                  "tax_labels": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "string"
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "name",
-                                  "sku",
-                                  "gtin",
-                                  "quantity",
-                                  "unit_price",
-                                  "total",
-                                  "tax_labels"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "payments": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "method": {
-                                    "type": "string"
-                                  },
-                                  "amount": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "method",
-                                  "amount"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "change": {
-                              "description": "Ukupan kusur.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "advance": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "paid": {
-                                      "type": "string"
-                                    },
-                                    "vat": {
-                                      "type": "string"
-                                    },
-                                    "remaining": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "paid",
-                                    "vat",
-                                    "remaining"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "Konačni račun posle avansa: „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“ (štampa ih ESIR)."
-                            },
-                            "buyer": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "id": {
-                                      "type": "string"
-                                    },
-                                    "cost_center_id": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "id",
-                                    "cost_center_id"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "esir_number": {
-                              "description": "ESIR broj pod kojim je poslat PFR-u.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "flags": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "enum": [
-                                  "esir_number_missing"
-                                ]
-                              }
-                            },
-                            "storno_reason": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "operator_decision": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "type": {
-                                      "type": "string",
-                                      "enum": [
-                                        "accepted",
-                                        "rejected"
-                                      ]
-                                    },
-                                    "operator": {
-                                      "type": "string"
-                                    },
-                                    "reason": {
-                                      "type": "string"
-                                    },
-                                    "decided_at": {
-                                      "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "type",
-                                    "operator",
-                                    "reason",
-                                    "decided_at",
-                                    "evidence"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "invoice_number": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "counter": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "issued_at": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "verification_url": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "journal": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "tax_items": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "label": {
-                                    "type": "string"
-                                  },
-                                  "rate_percent": {
-                                    "type": "string"
-                                  },
-                                  "tax_amount": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "label",
-                                  "rate_percent",
-                                  "tax_amount"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "original_receipt_id": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "reference_invoice_number": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "reasons": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "code": {
-                                    "type": "string"
-                                  },
-                                  "detail": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "code",
-                                  "detail"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "created_at": {
-                              "type": "string"
-                            },
-                            "updated_at": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "object",
-                            "type",
-                            "fiscal_type",
-                            "transaction",
-                            "status",
-                            "state",
-                            "environment",
-                            "sales_point_id",
-                            "order_ref",
-                            "cashier",
-                            "total",
-                            "items",
-                            "payments",
-                            "change",
-                            "advance",
-                            "buyer",
-                            "esir_number",
-                            "flags",
-                            "storno_reason",
-                            "operator_decision",
-                            "invoice_number",
-                            "counter",
-                            "issued_at",
-                            "verification_url",
-                            "journal",
-                            "tax_items",
-                            "original_receipt_id",
-                            "reference_invoice_number",
-                            "reasons",
-                            "created_at",
-                            "updated_at"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Kopija refundacije (kod gotovine se izdaje uz refundaciju)."
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "object",
-                    "type",
-                    "fiscal_type",
-                    "transaction",
-                    "status",
-                    "state",
-                    "environment",
-                    "sales_point_id",
-                    "order_ref",
-                    "cashier",
-                    "total",
-                    "items",
-                    "payments",
-                    "change",
-                    "advance",
-                    "buyer",
-                    "esir_number",
-                    "flags",
-                    "storno_reason",
-                    "operator_decision",
-                    "invoice_number",
-                    "counter",
-                    "issued_at",
-                    "verification_url",
-                    "journal",
-                    "tax_items",
-                    "original_receipt_id",
-                    "reference_invoice_number",
-                    "reasons",
-                    "created_at",
-                    "updated_at",
-                    "copy"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Neispravan zahtev (npr. nedostaje Idempotency-Key, pokvaren JSON).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        },
-                        "details": {}
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
           "401": {
             "description": "Nedostaje ili je neispravan API ključ.",
             "content": {
@@ -9570,116 +8497,8 @@
               }
             }
           },
-          "403": {
-            "description": "Radnja nije dozvoljena za ovu vrstu ključa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        },
-                        "details": {}
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nije pronađeno (račun, prodajno mesto ili original; uključuje i resurse drugog okruženja).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        },
-                        "details": {}
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        },
-                        "details": {}
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -9756,7 +8575,7 @@
             "bearer": []
           }
         ],
-        "summary": "Operater prihvata račun nađen kod PU (live_: operatorski ključ)",
+        "summary": "Nije podržano: ručno prihvatanje računa (uvek 422 manual_resolution_not_supported)",
         "tags": [
           "receipts"
         ]
@@ -9764,7 +8583,7 @@
     },
     "/v1/receipts/{id}/reject": {
       "post": {
-        "description": "Sam razlog je dovoljan samo za tuđ nalaz. Kad je ishod slanja nepoznat (istek veze, 401/403), a provera kod PU nije moguća (PFR ne odgovara, odbija sertifikat, ili je identitet promenjen), odgovor je 409 bez not_at_tax_authority: prvo potražiti račun na portalu PU pa accept, a tek ako ga nema potvrditi uz dokaz. Takav račun se i dalje proverava dnevno; ako se ipak nađe, upisuje se uz razlog potreban_storno i alarm. Ako provera odmah nađe naš račun, on se upisuje i odgovor je 409. Operater, razlog, dokaz i API ključ ostaju u dnevniku računa.",
+        "description": "Samo za zapis u proveri čiji nijedan pokušaj nije mogao da bude potpisan (nije poslat ili ga je PFR odbio), ili posle dva odgovora „ne postoji“ razmaknuta za period mirovanja. Inače 409 action_not_allowed: nepoznat ishod razrešava samo provera kod PFR-a, a ako ona trajno ne radi, postupa se po runbook-u. Potvrda „ne postoji kod PU“ se ne prima (422 manual_resolution_not_supported). Ako provera nađe naš račun, on se upisuje i odgovor je 409. Ako se račun nađe posle odluke, upisuje se uz alarm (potreban_storno samo kad prodaja ima i drugi račun, inače odluka_opovrgnuta_proveriti). Operater, razlog i API ključ ostaju u dnevniku računa.",
         "operationId": "ReceiptsController_odbaci",
         "parameters": [
           {
@@ -9803,27 +8622,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
-                  },
-                  "not_at_tax_authority": {
-                    "description": "Izričita potvrda „ne postoji kod PU“; obavezna kad je ishod slanja nepoznat, a provera kroz PFR nije moguća.",
-                    "type": "object",
-                    "properties": {
-                      "confirmed": {
-                        "type": "boolean",
-                        "const": true
-                      },
-                      "evidence": {
-                        "type": "string",
-                        "minLength": 10,
-                        "maxLength": 1000,
-                        "description": "Kako je provereno (npr. pretraga portala PU: period, iznos, ko i kada)."
-                      }
-                    },
-                    "required": [
-                      "confirmed",
-                      "evidence"
-                    ],
-                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -10082,7 +8880,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -10094,21 +8891,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -10451,7 +9240,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -10463,21 +9251,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -10805,7 +9585,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10841,7 +9621,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -10918,7 +9698,7 @@
             "bearer": []
           }
         ],
-        "summary": "Operater odbacuje nalaz: zapis nema svoj račun kod PU (live_: operatorski ključ)",
+        "summary": "Operater zatvara zapis koji sigurno nema račun kod PU (live_: operatorski ključ)",
         "tags": [
           "receipts"
         ]
@@ -11195,7 +9975,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -11207,21 +9986,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -11564,7 +10335,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -11576,21 +10346,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -11882,7 +10644,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12224,7 +10986,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -12236,21 +10997,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -12593,7 +11346,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -12605,21 +11357,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -13347,7 +12091,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -13359,21 +12102,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -13716,7 +12451,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -13728,21 +12462,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -14318,7 +13044,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -14330,21 +13055,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -14687,7 +13404,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -14699,21 +13415,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -15289,7 +13997,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -15301,21 +14008,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -15658,7 +14357,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -15670,21 +14368,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -16123,7 +14813,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16159,7 +14849,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -16662,7 +15352,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -16674,21 +15363,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -17031,7 +15712,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -17043,21 +15723,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -17633,7 +16305,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -17645,21 +16316,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -18002,7 +16665,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -18014,21 +16676,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -18604,7 +17258,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -18616,21 +17269,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -18973,7 +17618,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -18985,21 +17629,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -19438,7 +18074,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19474,7 +18110,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -20160,7 +18796,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -20172,21 +18807,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -20571,7 +19198,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -20583,21 +19209,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -21151,7 +19769,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -21163,21 +19780,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -21562,7 +20171,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -21574,21 +20182,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -22142,7 +20742,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -22154,21 +20753,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -22553,7 +21144,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -22565,21 +21155,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -22841,7 +21423,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22877,7 +21459,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {
@@ -23334,7 +21916,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -23346,21 +21927,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -23703,7 +22276,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -23715,21 +22287,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -24305,7 +22869,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -24317,21 +22880,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -24674,7 +23229,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -24686,21 +23240,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -25276,7 +23822,6 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "accepted",
                                 "rejected"
                               ]
                             },
@@ -25288,21 +23833,13 @@
                             },
                             "decided_at": {
                               "type": "string"
-                            },
-                            "evidence": {
-                              "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "type",
                             "operator",
                             "reason",
-                            "decided_at",
-                            "evidence"
+                            "decided_at"
                           ],
                           "additionalProperties": false
                         },
@@ -25645,7 +24182,6 @@
                                     "type": {
                                       "type": "string",
                                       "enum": [
-                                        "accepted",
                                         "rejected"
                                       ]
                                     },
@@ -25657,21 +24193,13 @@
                                     },
                                     "decided_at": {
                                       "type": "string"
-                                    },
-                                    "evidence": {
-                                      "description": "Dokaz uz potvrdu „ne postoji kod PU“.",
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "type",
                                     "operator",
                                     "reason",
-                                    "decided_at",
-                                    "evidence"
+                                    "decided_at"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -26110,7 +24638,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26146,7 +24674,7 @@
             }
           },
           "422": {
-            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported (accept i not_at_tax_authority više ne postoje).",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { ResenjePU } from '@e-most/fiskalno-jezgro';
+import type { PodesavanjeOutboxa } from './worker/outbox-dispatcher.js';
 
 const CELO = (def: number) => z.coerce.number().int().positive().default(def);
 
@@ -23,6 +24,18 @@ const sema = z.object({
   // Kraće mirovanje bi moglo da proglasi „ne postoji“ dok PFR još potpisuje.
   ESIR_RECONCILE_QUIET_MS: CELO(120_000).pipe(z.number().min(120_000)),
   ESIR_IDEMPOTENCY_WAIT_MS: CELO(15_000),
+  /** Isporuka outbox-a: istovremeno u procesu, po adresi, veličina preuzimanja, rezervni obilazak i zakup. */
+  ESIR_OUTBOX_CONCURRENCY: CELO(32),
+  ESIR_OUTBOX_PER_ENDPOINT: CELO(8),
+  ESIR_OUTBOX_BATCH: CELO(100),
+  ESIR_OUTBOX_POLL_MS: CELO(1_000),
+  ESIR_OUTBOX_LEASE_MS: CELO(60_000),
+  ESIR_OUTBOX_BREAKER_FAILURES: CELO(5),
+  ESIR_WEBHOOK_TIMEOUT_MS: CELO(10_000),
+  /** Fajl sa `ESIR_WEBHOOK_<REF>_SECRET`; podrazumevano isti kao ESIR_SANDBOX_ENV. */
+  ESIR_WEBHOOK_SECRETS: z.string().min(1).optional(),
+  /** `1`: dozvoljene su i http adrese (samo lokalni razvoj i merenja). */
+  ESIR_WEBHOOK_ALLOW_HTTP: z.enum(['0', '1']).optional(),
   ESIR_IDEMPOTENCY_STALE_MS: CELO(120_000),
   /** Rešenje PU o odobrenju ESIR-a; dok ga nema, produkcijska prodajna mesta su zaključana (ADR (b)). */
   ESIR_RESENJE_PU_BROJ: z.string().optional(),
@@ -47,6 +60,9 @@ export interface Config {
   reconcileQuietMs: number;
   idempotencyWaitMs: number;
   idempotencyStaleMs: number;
+  outbox: PodesavanjeOutboxa;
+  webhookSecretsFile: string | undefined;
+  webhookAllowHttp: boolean;
   resenjePU: ResenjePU | undefined;
   /** Bez njega live_ ključ ne izdaje, a test_ izdaje uz oznaku `esir_number_missing`. */
   esirBroj: string | undefined;
@@ -77,6 +93,8 @@ export function ucitajConfig(env: Record<string, string | undefined> = process.e
   if (e.ESIR_VERZIJA && e.ESIR_VERZIJA !== serviceVersion && e.ESIR_VERZIJA_IZRICITA !== '1') {
     throw new Error(`ESIR_VERZIJA (${e.ESIR_VERZIJA}) nije verzija ovog softvera (${serviceVersion}); ako je namerno, postavite ESIR_VERZIJA_IZRICITA=1.`);
   }
+  // Zakup mora da nadživi isporuku koja je upravo počela, inače bi je drugi worker ponovio.
+  if (e.ESIR_OUTBOX_LEASE_MS < 2 * e.ESIR_WEBHOOK_TIMEOUT_MS) throw new Error('ESIR_OUTBOX_LEASE_MS mora biti bar dvostruki ESIR_WEBHOOK_TIMEOUT_MS.');
   const esirBroj = e.ESIR_IB ? `${e.ESIR_IB}/${e.ESIR_VERZIJA}` : undefined;
   if (esirBroj && esirBroj.length > 60) throw new Error('ESIR broj (ESIR_IB/ESIR_VERZIJA) ima najviše 60 znakova.');
   if (esirBroj && delova === 3 && (e.ESIR_IB !== e.ESIR_RESENJE_PU_IB || e.ESIR_VERZIJA !== e.ESIR_RESENJE_PU_VERZIJA)) {
@@ -95,6 +113,17 @@ export function ucitajConfig(env: Record<string, string | undefined> = process.e
     reconcileQuietMs: e.ESIR_RECONCILE_QUIET_MS,
     idempotencyWaitMs: e.ESIR_IDEMPOTENCY_WAIT_MS,
     idempotencyStaleMs: e.ESIR_IDEMPOTENCY_STALE_MS,
+    outbox: {
+      konkurentnost: e.ESIR_OUTBOX_CONCURRENCY,
+      poAdresi: e.ESIR_OUTBOX_PER_ENDPOINT,
+      grupa: e.ESIR_OUTBOX_BATCH,
+      pollMs: e.ESIR_OUTBOX_POLL_MS,
+      zakupMs: e.ESIR_OUTBOX_LEASE_MS,
+      rokIsporukeMs: e.ESIR_WEBHOOK_TIMEOUT_MS,
+      pragPrekidaca: e.ESIR_OUTBOX_BREAKER_FAILURES,
+    },
+    webhookSecretsFile: e.ESIR_WEBHOOK_SECRETS ?? e.ESIR_SANDBOX_ENV,
+    webhookAllowHttp: e.ESIR_WEBHOOK_ALLOW_HTTP === '1',
     resenjePU:
       delova === 3
         ? { broj: e.ESIR_RESENJE_PU_BROJ as string, ibEsir: e.ESIR_RESENJE_PU_IB as string, verzija: e.ESIR_RESENJE_PU_VERZIJA as string }

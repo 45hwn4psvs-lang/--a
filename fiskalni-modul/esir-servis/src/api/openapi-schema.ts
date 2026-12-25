@@ -20,10 +20,12 @@ const OPISI: Record<number, string> = {
     'Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: ' +
     'sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), ' +
     'sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), ' +
-    'sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri ni u pozadini; operater ' +
-    'presuđuje na details.receipt: accept sa brojem računa sa portala PU, ili reject uz not_at_tax_authority sa dokazom), ' +
+    'sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje (details.receipt) ne može da se razreši proverom ' +
+    'kod PFR-a; alarm potrebna_rucna_intervencija, postupak po runbook-u), ' +
     'duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.',
-  422: 'Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).',
+  422:
+    'Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review), ili manual_resolution_not_supported ' +
+    '(accept i not_at_tax_authority više ne postoje).',
   500: 'Interna greška.',
 };
 

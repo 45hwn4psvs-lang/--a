@@ -104,10 +104,10 @@ export type RazlogZaPregledKod =
   | 'raniji_neproveren'
   /** GET po računu ni 24 h posle slanja ne daje odgovor. */
   | 'provera_bez_odgovora'
-  /** Račun nađen kod PU pošto je operater potvrdio da ne postoji. */
+  /** Račun nađen kod PU pošto je operater odbacio zapis, a prodaja ima i drugi račun. */
   | 'potreban_storno'
-  /** Broj i vreme računa uneo je operater sa portala PU (bez žurnala i QR koda). */
-  | 'rezultat_uneo_operater'
+  /** Račun nađen kod PU pošto je operater odbacio zapis, i jedini je račun prodaje: ne stornirati bez provere. */
+  | 'odluka_opovrgnuta_proveriti'
   /** Brava je izgubljena posle upisa zapisa; prodaja se proverava ponovo pre prvog slanja. */
   | 'brava_izgubljena';
 

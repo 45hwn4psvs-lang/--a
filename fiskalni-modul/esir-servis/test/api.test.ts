@@ -364,7 +364,8 @@ describe('OpenAPI', () => {
       '/v1/status',
     ]);
     for (const [putanja, rute] of Object.entries(r.telo.paths)) {
-      if (rute.post) expect(rute.post.parameters?.find((p) => p.name === 'Idempotency-Key')?.required, putanja).toBe(true);
+      // accept je uklonjena radnja (uvek 422): ništa ne upisuje.
+      if (rute.post && !putanja.endsWith('/accept')) expect(rute.post.parameters?.find((p) => p.name === 'Idempotency-Key')?.required, putanja).toBe(true);
     }
     const post = r.telo.paths['/v1/receipts']?.post;
     expect(post?.parameters?.find((p) => p.name === 'Idempotency-Key')?.required).toBe(true);

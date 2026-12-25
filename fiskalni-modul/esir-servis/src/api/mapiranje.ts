@@ -219,11 +219,10 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdo
     storno_reason: z.razlogStorna ?? null,
     operator_decision: z.odluka
       ? {
-          type: z.odluka.vrsta === 'prihvaceno' ? 'accepted' : 'rejected',
+          type: 'rejected',
           operator: z.odluka.operater,
           reason: z.odluka.razlog,
           decided_at: iso(z.odluka.vreme),
-          evidence: z.odluka.dokazNePostoji ?? null,
         }
       : null,
     invoice_number: rez?.pfrBroj ?? null,

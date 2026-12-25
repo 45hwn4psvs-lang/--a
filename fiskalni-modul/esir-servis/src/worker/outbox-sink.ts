@@ -1,4 +1,8 @@
-import type { Logger } from '@e-most/fiskalno-jezgro';
+/** Webhook adresa organizacije i referenca na tajnu potpisa (tabela `webhook_endpoints`). */
+export interface CiljIsporuke {
+  url: string;
+  tajnaRef: string;
+}
 
 export interface DogadjajZaIsporuku {
   id: string;
@@ -7,18 +11,15 @@ export interface DogadjajZaIsporuku {
   vrsta: string;
   payload: unknown;
   pokusaj: number;
+  nastalo: Date;
+  /** Iz iste organizacije i iste transakcije kao i događaj; nema ga ako organizacija nema adresu. */
+  cilj?: CiljIsporuke;
 }
 
-/** Kuda worker isporučuje događaje iz tabele outbox. Faza 1: samo beleži; potpisani webhook-ovi (ADR (f)) dolaze kasnije. */
+/** Kuda worker isporučuje događaje iz tabele outbox. Uspeh je povratak bez greške. */
 export interface OutboxSink {
+  /** Bez adrese se ne preuzima: događaji čekaju (ne označavaju se kao isporučeni). */
+  readonly zahtevaCilj?: boolean;
   dostavi(d: DogadjajZaIsporuku): Promise<void>;
-}
-
-export class LogOutboxSink implements OutboxSink {
-  constructor(private readonly log: Logger) {}
-
-  async dostavi(d: DogadjajZaIsporuku): Promise<void> {
-    // Telo događaja (stavke, porudžbina) se ne loguje.
-    this.log.info('outbox: događaj isporučen', { organizacija: d.organizationId, vrsta: d.vrsta, kljuc: d.kljuc });
-  }
+  zatvori?(): void;
 }

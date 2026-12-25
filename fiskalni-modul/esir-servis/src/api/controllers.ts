@@ -18,7 +18,6 @@ import {
   odbaciSema,
   otvaranjeAvansaSema,
   povracajAvansaSema,
-  prihvatiSema,
   racunSaKopijomSema,
   statusSema,
   stornoSema,
@@ -27,10 +26,8 @@ import {
   zatvaranjeAvansaSema,
   zatvaranjeSema,
   zdravljeSema,
-  type OdbaciApi,
   type OtvaranjeAvansaApi,
   type PovracajAvansaApi,
-  type PrihvatiApi,
   type RacunApi,
   type StornoApi,
   type UplataAvansaApi,
@@ -50,6 +47,15 @@ function zahtevajIdemKljuc(kljuc: string | undefined): asserts kljuc is string {
     throw new ApiProblem(400, 'idempotency_key_invalid', 'Idempotency-Key mora imati 1–255 vidljivih ASCII znakova.');
   }
 }
+
+/** Uklonjeni oblici zahteva (accept i potvrda „ne postoji kod PU“): stabilan kod umesto 404 ili validation_failed. */
+const bezRucnogRazresavanja = (): ApiProblem =>
+  new ApiProblem(
+    422,
+    'manual_resolution_not_supported',
+    'Ručno razrešavanje nepoznatog ishoda nije podržano: račun razrešava samo provera kod PFR-a po RequestId-u. ' +
+      'Ako provera trajno ne radi (alarm potrebna_rucna_intervencija), postupite po runbook-u.',
+  );
 
 const IdemZaglavlje = (): MethodDecorator =>
   ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Jedinstven ključ zahteva (1–255 vidljivih ASCII znakova).', schema: { type: 'string', minLength: 1, maxLength: 255 } });
@@ -155,37 +161,28 @@ export class ReceiptsController {
 
   @Post(':id/accept')
   @ApiOperation({
-    summary: 'Operater prihvata račun nađen kod PU (live_: operatorski ključ)',
+    summary: 'Nije podržano: ručno prihvatanje računa (uvek 422 manual_resolution_not_supported)',
     description:
-      'Za zapis sa razlogom tudji_racun, ili sa nepoznatim ishodom slanja (broj sa portala PU). Ako PFR provera taj broj ne vraća, ' +
-      'navodi se i issued_at; takav račun nema žurnal ni QR (razlog rezultat_uneo_operater). Operater, razlog i API ključ ostaju u dnevniku računa.',
+      'Nepoznat ishod razrešava samo provera kod PFR-a po RequestId-u (automatski, uključujući naknadnu proveru). ' +
+      'Broj računa sa portala PU se ne unosi. Ako provera trajno ne radi (alarm potrebna_rucna_intervencija), postupa se po runbook-u.',
+    deprecated: true,
   })
   @ApiParam({ name: 'id', description: 'Identifikator računa.' })
-  @ApiBody({ schema: jsonSema(prihvatiSema, 'input') })
-  @IdemZaglavlje()
-  @ApiOkResponse({ schema: jsonSema(racunSaKopijomSema) })
-  @ApiGreske(400, 401, 403, 404, 409, 422, 500)
-  @HttpCode(200)
-  async prihvati(
-    @Auth() auth: Autentifikacija,
-    @Headers('idempotency-key') kljuc: string | undefined,
-    @Param('id') id: string,
-    @Body(new ZodPipe(prihvatiSema)) telo: PrihvatiApi,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<unknown> {
-    zahtevajIdemKljuc(kljuc);
-    return this.odluka(res, await this.racuni.odluci(auth, kljuc, id, { tip: 'accept', ...telo }));
+  @ApiGreske(401, 422, 500)
+  prihvati(): never {
+    throw bezRucnogRazresavanja();
   }
 
   @Post(':id/reject')
   @ApiOperation({
-    summary: 'Operater odbacuje nalaz: zapis nema svoj račun kod PU (live_: operatorski ključ)',
+    summary: 'Operater zatvara zapis koji sigurno nema račun kod PU (live_: operatorski ključ)',
     description:
-      'Sam razlog je dovoljan samo za tuđ nalaz. Kad je ishod slanja nepoznat (istek veze, 401/403), a provera kod PU nije moguća ' +
-      '(PFR ne odgovara, odbija sertifikat, ili je identitet promenjen), odgovor je 409 bez not_at_tax_authority: prvo potražiti ' +
-      'račun na portalu PU pa accept, a tek ako ga nema potvrditi uz dokaz. Takav račun se i dalje proverava dnevno; ako se ipak ' +
-      'nađe, upisuje se uz razlog potreban_storno i alarm. Ako provera odmah nađe naš račun, on se upisuje i odgovor je 409. ' +
-      'Operater, razlog, dokaz i API ključ ostaju u dnevniku računa.',
+      'Samo za zapis u proveri čiji nijedan pokušaj nije mogao da bude potpisan (nije poslat ili ga je PFR odbio), ili posle ' +
+      'dva odgovora „ne postoji“ razmaknuta za period mirovanja. Inače 409 action_not_allowed: nepoznat ishod razrešava samo ' +
+      'provera kod PFR-a, a ako ona trajno ne radi, postupa se po runbook-u. Potvrda „ne postoji kod PU“ se ne prima ' +
+      '(422 manual_resolution_not_supported). Ako provera nađe naš račun, on se upisuje i odgovor je 409. Ako se račun nađe ' +
+      'posle odluke, upisuje se uz alarm (potreban_storno samo kad prodaja ima i drugi račun, inače odluka_opovrgnuta_proveriti). ' +
+      'Operater, razlog i API ključ ostaju u dnevniku računa.',
   })
   @ApiParam({ name: 'id', description: 'Identifikator računa.' })
   @ApiBody({ schema: jsonSema(odbaciSema, 'input') })
@@ -197,11 +194,13 @@ export class ReceiptsController {
     @Auth() auth: Autentifikacija,
     @Headers('idempotency-key') kljuc: string | undefined,
     @Param('id') id: string,
-    @Body(new ZodPipe(odbaciSema)) telo: OdbaciApi,
+    @Body() telo: unknown,
     @Res({ passthrough: true }) res: Response,
   ): Promise<unknown> {
+    if (typeof telo === 'object' && telo !== null && 'not_at_tax_authority' in telo) throw bezRucnogRazresavanja();
+    const b = odbaciSema.parse(telo);
     zahtevajIdemKljuc(kljuc);
-    return this.odluka(res, await this.racuni.odluci(auth, kljuc, id, { tip: 'reject', ...telo }));
+    return this.odluka(res, await this.racuni.odbaci(auth, kljuc, id, b));
   }
 
   private odluka(res: Response, { odgovor, ponovljen }: Ishod<unknown>): unknown {

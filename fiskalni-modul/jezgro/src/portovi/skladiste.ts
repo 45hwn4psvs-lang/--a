@@ -40,8 +40,8 @@ export interface Skladiste {
   nedovrseni?(): Promise<ZapisRacuna[]>;
   /**
    * Neobavezno: kandidati za naknadnu proveru kod PU (razrešeni, sa više pokušaja ili otkazani posle
-   * slanja) kojima je faza dospela a nema je u dnevniku (`naknadna_15m`, `naknadna_24h`). Sme da vrati
-   * i više; bez njega jezgro čita sve razrešene zapise.
+   * slanja) bez stavke `naknadna_zatvorena` kojima je faza dospela (`naknadna_15m`, `naknadna_24h`, a posle
+   * toga dnevno). Sme da vrati i više; bez njega jezgro čita sve razrešene zapise.
    */
   zaNaknadnuProveru?(sad: Date): Promise<ZapisRacuna[]>;
   /**

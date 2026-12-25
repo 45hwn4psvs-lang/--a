@@ -5,5 +5,6 @@ export const SECRET_STORE = Symbol('ESIR_SECRET_STORE');
 export const CLOCK = Symbol('ESIR_CLOCK');
 export const LOGGER = Symbol('ESIR_LOGGER');
 export const OUTBOX_SINK = Symbol('ESIR_OUTBOX_SINK');
+export const DISPECER = Symbol('ESIR_DISPECER');
 export const URL_IZ_SERTIFIKATA = Symbol('ESIR_URL_IZ_SERTIFIKATA');
 export const POCETNI_OBILAZAK = Symbol('ESIR_POCETNI_OBILAZAK');

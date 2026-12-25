@@ -111,27 +111,10 @@ export type StornoApi = z.infer<typeof stornoSema>;
 
 const operater = z.string().trim().min(1).max(100).describe('Ko donosi odluku.');
 const razlogOdluke = z.string().trim().min(1).max(200);
-export const prihvatiSema = z.strictObject({
-  operator: operater,
-  reason: razlogOdluke,
-  invoice_number: z.string().min(1).max(100).describe('PFR broj računa nađenog kod PU (iz `reasons`, ili sa portala PU).'),
-  issued_at: z.iso
-    .datetime({ offset: true })
-    .optional()
-    .describe('PFR vreme računa sa portala PU; navodi se kad je ishod slanja nepoznat, a provera kroz PFR ne vraća račun.'),
-});
 export const odbaciSema = z.strictObject({
   operator: operater,
   reason: razlogOdluke,
-  not_at_tax_authority: z
-    .strictObject({
-      confirmed: z.literal(true),
-      evidence: z.string().trim().min(10).max(1000).describe('Kako je provereno (npr. pretraga portala PU: period, iznos, ko i kada).'),
-    })
-    .optional()
-    .describe('Izričita potvrda „ne postoji kod PU“; obavezna kad je ishod slanja nepoznat, a provera kroz PFR nije moguća.'),
 });
-export type PrihvatiApi = z.infer<typeof prihvatiSema>;
 export type OdbaciApi = z.infer<typeof odbaciSema>;
 
 // ───────── avansi ─────────
@@ -221,11 +204,10 @@ export const racunSema = z.object({
   storno_reason: z.string().nullable(),
   operator_decision: z
     .object({
-      type: z.enum(['accepted', 'rejected']),
+      type: z.enum(['rejected']),
       operator: z.string(),
       reason: z.string(),
       decided_at: z.string(),
-      evidence: z.string().nullable().describe('Dokaz uz potvrdu „ne postoji kod PU“.'),
     })
     .nullable(),
   invoice_number: z.string().nullable(),

@@ -44,10 +44,12 @@ export class Db {
 
   private readonly lockTimeoutMs: number;
   private readonly log: Logger;
+  private readonly veza: { connectionString: string; application_name?: string };
 
   constructor(opcije: DbOpcije) {
     this.lockTimeoutMs = Math.max(1, Math.trunc(opcije.lockTimeoutMs ?? PODRAZUMEVANI_LOCK_TIMEOUT_MS));
     this.log = opcije.log ?? new JsonLogger();
+    this.veza = { connectionString: opcije.connectionString, ...(opcije.applicationName ? { application_name: `${opcije.applicationName}-listen` } : {}) };
     const connectionTimeoutMillis = opcije.connectTimeoutMs ?? PODRAZUMEVANI_CONNECT_TIMEOUT_MS;
     this.pool = new Pool({
       connectionString: opcije.connectionString,
@@ -179,6 +181,46 @@ export class Db {
   async bezOrganizacije<T extends pg.QueryResultRow>(sql: string, parametri: unknown[] = []): Promise<T[]> {
     const r = await this.pool.query<T>(sql, parametri);
     return r.rows;
+  }
+
+  /**
+   * LISTEN na zasebnoj konekciji; posle prekida se sama povezuje ponovo i zove `naPovezano` (obaveštenja iz
+   * prekida su izgubljena, pa pozivalac tada sam proveri stanje). Vraća funkciju za zatvaranje.
+   */
+  slusaj(kanal: string, naPoruku: (poruka: string) => void, naPovezano: () => void): () => Promise<void> {
+    if (!/^[a-z_]+$/.test(kanal)) throw new Error('neispravno ime kanala');
+    let klijent: pg.Client | undefined;
+    let tajmer: NodeJS.Timeout | undefined;
+    let zatvoreno = false;
+    const povezi = async (): Promise<void> => {
+      const c = new pg.Client({ ...this.veza, keepAlive: true });
+      klijent = c;
+      let prekinut = false;
+      const ponovo = (): void => {
+        if (prekinut || zatvoreno) return;
+        prekinut = true;
+        klijent = undefined;
+        void c.end().catch(() => undefined);
+        tajmer = setTimeout(() => void povezi(), 1_000);
+      };
+      c.on('error', ponovo);
+      c.on('end', ponovo);
+      c.on('notification', (n) => naPoruku(n.payload ?? ''));
+      try {
+        await c.connect();
+        await c.query(`LISTEN ${kanal}`);
+        if (!zatvoreno) naPovezano();
+      } catch {
+        ponovo();
+      }
+    };
+    const prvo = povezi();
+    return async () => {
+      zatvoreno = true;
+      if (tajmer) clearTimeout(tajmer);
+      await prvo;
+      await klijent?.end().catch(() => undefined);
+    };
   }
 
   async zatvori(): Promise<void> {

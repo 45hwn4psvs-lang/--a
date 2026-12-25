@@ -60,7 +60,7 @@ async function saAdminom<T>(posao: (c: pg.Client) => Promise<T>): Promise<T> {
 }
 
 describe('R4-1 blokirana prodaja u API-ju', () => {
-  it('posle 24 h: 409 sale_blocked_needs_operator bez Retry-After; posle reject prodaja prolazi', async () => {
+  it('posle 24 h: 409 sale_blocked_needs_operator bez Retry-After; otvara samo provera kod PFR-a', async () => {
     const t = await napraviTenanta(db, 'blokada');
     const k = new Klijent(api.url, t.testKljuc);
     const telo = prodajaTelo(t.sandboxMesto, { order_ref: noviKljuc() });
@@ -88,9 +88,9 @@ describe('R4-1 blokirana prodaja u API-ju', () => {
     const bezPotvrde = await k.post<G>(`/v1/receipts/${id}/reject`, odluka, noviKljuc());
     expect([bezPotvrde.status, bezPotvrde.telo.error.code]).toEqual([409, 'action_not_allowed']);
     const potvrda = { not_at_tax_authority: { confirmed: true, evidence: 'portal PU: nema računa za ovaj iznos' } };
-    const odbaci = await k.post<RacunSaKopijomApi>(`/v1/receipts/${id}/reject`, { ...odluka, ...potvrda }, noviKljuc());
+    const odbaci = await k.post<G>(`/v1/receipts/${id}/reject`, { ...odluka, ...potvrda }, noviKljuc());
+    expect([odbaci.status, odbaci.telo.error.code]).toEqual([422, 'manual_resolution_not_supported']);
     pfr.posalji = posalji;
-    expect([odbaci.status, odbaci.telo.operator_decision?.type]).toEqual([200, 'rejected']);
     expect((await k.post('/v1/receipts', telo, kljuc)).status).toBe(201);
   });
 });

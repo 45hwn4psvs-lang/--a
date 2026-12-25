@@ -12,7 +12,6 @@ import { placanjaRefundacijeIzTela, prikaziRacun, statusIzStanja, stavkeRefundac
 import type {
   KopijaApi,
   OdbaciApi,
-  PrihvatiApi,
   ProdajaApi,
   RacunApi,
   RacunSaKopijomApi,
@@ -21,8 +20,6 @@ import type {
   StornoApi,
   ZahtevZaRacunApi,
 } from './schemas.js';
-
-export type Odluka = ({ tip: 'accept' } & PrihvatiApi) | ({ tip: 'reject' } & OdbaciApi);
 
 /** Izdavanje i čitanje računa kroz jezgro. Idempotentnost: `IdempotencyService`. */
 @Injectable()
@@ -95,10 +92,10 @@ export class ReceiptsService {
   }
 
   /**
-   * Ručna odluka operatera (`prihvati` / `odbaci` u jezgru); ko i zašto ostaje u dnevniku računa. Uz live_ traži
-   * operatorski ključ (`api_keys.operator`).
+   * Operater zatvara zapis koji sigurno nema račun kod PU (`odbaci` u jezgru); ko i zašto ostaje u dnevniku računa.
+   * Nepoznat ishod razrešava samo provera kod PFR-a. Uz live_ traži operatorski ključ (`api_keys.operator`).
    */
-  async odluci(auth: Autentifikacija, idemKljuc: string, id: string, o: Odluka): Promise<Ishod<RacunSaKopijomApi>> {
+  async odbaci(auth: Autentifikacija, idemKljuc: string, id: string, o: OdbaciApi): Promise<Ishod<RacunSaKopijomApi>> {
     if (auth.okruzenje === 'live' && !(await this.jeOperatorski(auth))) {
       throw new ApiProblem(403, 'operator_key_required', 'Odluke operatera uz live_ okruženje traže operatorski API ključ.');
     }
@@ -110,26 +107,16 @@ export class ReceiptsService {
       kljucevi: [],
       ponovi: (zapisId) => this.ponovi(fiscal, auth, zapisId),
       izvrsi: async () => {
-        const z =
-          o.tip === 'accept'
-            ? await fiscal.service.prihvati(z0.kljuc, {
-                ...odluka,
-                pfrBroj: o.invoice_number,
-                ...(o.issued_at ? { saPortala: { vreme: new Date(o.issued_at) } } : {}),
-              })
-            : await fiscal.service.odbaci(z0.kljuc, {
-                ...odluka,
-                ...(o.not_at_tax_authority ? { potvrdaNePostoji: { dokaz: o.not_at_tax_authority.evidence } } : {}),
-              });
-        this.log.warn('api: odluka operatera', { zapis: z.id, radnja: o.tip, api_key: auth.apiKeyId });
+        const z = await fiscal.service.odbaci(z0.kljuc, odluka);
+        this.log.warn('api: odluka operatera', { zapis: z.id, radnja: 'reject', api_key: auth.apiKeyId });
         const odgovor = await this.prikazi(fiscal, auth, z);
-        if (o.tip === 'reject' && z.odluka?.vrsta !== 'odbaceno') {
+        if (z.odluka?.vrsta !== 'odbaceno') {
           throw new ApiProblem(409, 'action_not_allowed', 'Račun je nađen kod PU i ne može se odbaciti.', { receipt: odgovor });
         }
         return { zapisId: z.id, odgovor, ponovljen: false };
       },
     };
-    return this.idempotencija.izvedi(auth, fiscal, idemKljuc, { radnja: o.tip, id, telo: o }, plan);
+    return this.idempotencija.izvedi(auth, fiscal, idemKljuc, { radnja: 'reject', id, telo: o }, plan);
   }
 
   private async jeOperatorski(auth: Autentifikacija): Promise<boolean> {

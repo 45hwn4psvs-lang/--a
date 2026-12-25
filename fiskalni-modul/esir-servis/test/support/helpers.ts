@@ -30,6 +30,9 @@ export function testConfig(p: Partial<Config> = {}): Config {
     reconcileQuietMs: 120_000,
     idempotencyWaitMs: 10_000,
     idempotencyStaleMs: 120_000,
+    outbox: { konkurentnost: 32, poAdresi: 8, grupa: 100, pollMs: 100, zakupMs: 60_000, rokIsporukeMs: 2_000, pragPrekidaca: 5 },
+    webhookSecretsFile: undefined,
+    webhookAllowHttp: true,
     resenjePU: undefined,
     esirBroj: '000/0.0.0-test',
     serviceVersion: '0.0.0-test',
@@ -125,8 +128,12 @@ export async function pokreniApi(o: OpcijeApi): Promise<PokrenutApi> {
   return { app, url: await app.getUrl(), zatvori: () => app.close() };
 }
 
-export async function pokreniWorker(o: OpcijeApi & Pick<ZameneWorkera, 'sink'> & { log?: Logger }): Promise<{ worker: WorkerService; zatvori(): Promise<void> }> {
+/** Bez `sink` i `webhookTajne` isporuka samo uspeva; uz `webhookTajne` radi pravi webhook primalac. */
+export async function pokreniWorker(
+  o: OpcijeApi & Pick<ZameneWorkera, 'sink' | 'webhookTajne' | 'dispecer'> & { log?: Logger },
+): Promise<{ worker: WorkerService; zatvori(): Promise<void> }> {
   const config = testConfig(o.config);
+  const sink = o.sink ?? (o.webhookTajne ? undefined : { dostavi: async (): Promise<void> => undefined });
   const app = await NestFactory.createApplicationContext(
     WorkerModule.register({
       config,
@@ -135,9 +142,11 @@ export async function pokreniWorker(o: OpcijeApi & Pick<ZameneWorkera, 'sink'> &
       http: o.http,
       tajne: o.tajne ?? tajneZaTest(),
       ...(o.sat ? { sat: o.sat } : {}),
-      ...(o.sink ? { sink: o.sink } : {}),
+      ...(sink ? { sink } : {}),
+      ...(o.webhookTajne ? { webhookTajne: o.webhookTajne } : {}),
       log: o.log ?? tihiLog,
       pocetniObilazak: false,
+      dispecer: o.dispecer ?? false,
     }),
     { logger: false },
   );

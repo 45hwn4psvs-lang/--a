@@ -259,6 +259,7 @@ describe('nalaz 2: kasni račun dok je zamena neizvesna', () => {
       return json(200, ODGOVOR_STATUS);
     });
     const a = await o.servis.izdaj(zahtev());
+    o.sat.pomeri(3 * MINUT); // 401/403: nov ključ tek posle mirovanja
     const b = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })); // GET još kaže „ne postoji“
     potpisan = true;
     o.sat.pomeri(15 * MINUT);
@@ -473,30 +474,23 @@ describe('nalaz 6: nađen račun koji se ne slaže', () => {
 
   const TUDJ_UID = { requestedBy: 'ZZ99ZZ99', signedBy: 'ZZ99ZZ99' };
 
-  it('drugi UID: operater prihvata, odluka ostaje u dnevniku', async () => {
-    const { o, z } = await nadjenSa(TUDJ_UID);
+  it.each([
+    ['drugi UID', TUDJ_UID],
+    ['druga ekstenzija', { invoiceCounter: '7/7ПР', invoiceCounterExtension: 'ПР' }],
+  ])('%s: nema ručnog razrešavanja; prodaja je blokirana uz jedan alarm', async (_, izmena) => {
+    const { o, z } = await nadjenSa(izmena);
     expect(z.stanje).toBe('RECONCILING');
     expect(alarmi(o, 'tudji_racun')).toHaveLength(1);
+    expect(alarmi(o, 'potrebna_rucna_intervencija')).toHaveLength(1);
+    o.sat.pomeri(25 * 60 * MINUT);
+    await o.servis.proveriKodPU('k1');
+    expect(alarmi(o, 'potrebna_rucna_intervencija')).toHaveLength(1);
     expect(await greska(o.servis.otkazi('k1'))).toBe('NEDOZVOLJENA_RADNJA');
-    expect(await greska(o.servis.prihvati('k1', { ...OPERATER, pfrBroj: 'NEKI-DRUGI' }))).toBe('NEPOZNAT_RACUN');
-    expect(await greska(o.servis.prihvati('k1', { operater: ' ', razlog: '', pfrBroj: 'x' }))).toBe('NEDOZVOLJENA_RADNJA');
-    const u = await o.servis.prihvati('k1', { ...OPERATER, pfrBroj: 'AB12CD34-AB12CD34-1043' });
-    expect(u.stanje).toBe('FISCALIZED');
-    expect(u.odluka).toMatchObject({ vrsta: 'prihvaceno', operater: 'ana' });
-    expect((await o.skladiste.tok(u.id)).find((t) => t.dogadjaj === 'operater_prihvatio')?.detalj).toContain('ana');
-    expect(fiskalizovani(o)).toHaveLength(1);
-  });
-
-  it('druga ekstenzija: operater odbacuje, prodaja je slobodna za nov ključ', async () => {
-    const { o } = await nadjenSa({ invoiceCounter: '7/7ПР', invoiceCounterExtension: 'ПР' });
-    const u = await o.servis.odbaci('k1', OPERATER);
-    expect(u.stanje).toBe('OTKAZAN');
-    expect((await o.skladiste.tok(u.id)).find((t) => t.dogadjaj === 'operater_odbacio')?.detalj).toContain('ana');
-    const getovi = o.http.zahtevi.filter((x) => x.url.includes('/invoices/')).length;
-    const b = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' }));
-    expect(b.id).not.toBe(u.id);
-    expect(o.pozivi()).toHaveLength(2);
-    expect(o.http.zahtevi.filter((x) => x.url.includes('/invoices/') && x.metod === 'GET')).toHaveLength(getovi);
+    expect(await greska(o.servis.odbaci('k1', OPERATER))).toBe('NEDOZVOLJENA_RADNJA');
+    expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_BLOKIRANA');
+    expect((await o.servis.zapis('k1'))!.stanje).toBe('RECONCILING');
+    expect(o.pozivi()).toHaveLength(1);
+    expect(fiskalizovani(o)).toHaveLength(0);
   });
 });
 
@@ -514,6 +508,7 @@ describe('nalaz 7: 401/403, a račun ipak potpisan', () => {
     potpisPa403(o, () => json(200, odgovorIzdat()));
     const a = await o.servis.izdaj(zahtev());
     expect(a.stanje).toBe('REJECTED');
+    o.sat.pomeri(3 * MINUT);
     const b = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' }));
     const c = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k3' }));
     expect([b.id, b.stanje, c.id]).toEqual([a.id, 'FISCALIZED', a.id]);

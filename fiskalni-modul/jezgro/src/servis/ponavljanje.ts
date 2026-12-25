@@ -38,11 +38,10 @@ export const sigurnoNijeStiglo = (p: Pick<PokusajSlanja, 'klasa' | 'proveriPreNo
   p.klasa === 'NIJE_POSLATO' || (p.klasa === 'SERTIFIKAT' && !p.proveriPreNovog);
 
 /**
- * PFR je ovaj pokušaj mogao da potpiše: bez odgovora, nejasan odgovor, ili 401/403 posle slanja.
+ * PFR je ovaj pokušaj mogao da potpiše: bez odgovora ili nejasan odgovor. 401/403 je završen i odbijen zahtev.
  * Takav se ne proglašava nepostojećim zato što provera ne radi.
  */
-export const mogucPotpis = (p: Pick<PokusajSlanja, 'klasa' | 'proveriPreNovog'>): boolean =>
-  p.klasa === undefined || p.klasa === 'ISHOD_NEPOZNAT' || (p.klasa === 'SERTIFIKAT' && p.proveriPreNovog === true);
+export const mogucPotpis = (p: Pick<PokusajSlanja, 'klasa'>): boolean => p.klasa === undefined || p.klasa === 'ISHOD_NEPOZNAT';
 
 /** Kod PU možda postoji račun za ovaj zapis (stariji zapis bez liste pokušaja: ne zna se, pa da). */
 export const mozdaPotpisan = (z: ZapisRacuna): boolean => z.pokusaji > 0 && (z.pokusajiSlanja?.length ? z.pokusajiSlanja.some(mogucPotpis) : true);

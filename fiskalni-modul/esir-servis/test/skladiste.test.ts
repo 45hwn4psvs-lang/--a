@@ -175,7 +175,14 @@ describe('Skladiste nad PostgreSQL-om', () => {
     expect(await kandidati(posle(23 * 3_600_000))).toEqual([]);
     expect(await kandidati(posle(24 * 3_600_000))).toEqual(ocekivani);
     for (const id of ocekivani) await skladiste.dodajTok({ zapisId: id, vreme: posle(24 * 3_600_000), dogadjaj: 'naknadna_24h' });
-    expect(await kandidati(posle(48 * 3_600_000))).toEqual([]);
+    // Posao nije zatvoren: posle faze od 24 h dospeva jednom dnevno, do stavke `naknadna_zatvorena`.
+    expect(await kandidati(posle(47 * 3_600_000))).toEqual([]);
+    expect(await kandidati(posle(48 * 3_600_000))).toEqual(ocekivani);
+    for (const id of ocekivani) await skladiste.dodajTok({ zapisId: id, vreme: posle(48 * 3_600_000), dogadjaj: 'naknadna_dnevna' });
+    expect(await kandidati(posle(71 * 3_600_000))).toEqual([]);
+    expect(await kandidati(posle(72 * 3_600_000))).toEqual(ocekivani);
+    for (const id of ocekivani) await skladiste.dodajTok({ zapisId: id, vreme: posle(72 * 3_600_000), dogadjaj: 'naknadna_zatvorena' });
+    expect(await kandidati(posle(200 * 3_600_000))).toEqual([]);
   });
 
   it('PFR broj je jedinstven u organizaciji', async () => {

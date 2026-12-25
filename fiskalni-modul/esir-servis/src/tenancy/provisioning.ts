@@ -88,7 +88,7 @@ export async function zameniSertifikat(admin: pg.Client, o: ZamenaIdentiteta): P
       [o.organizacija, o.prodajnoMestoId],
     );
     if (r.rows.length) {
-      throw new ApiProblem(409, 'unresolved_receipts', `Prodajno mesto ima ${r.rows.length} nerazrešenih računa; razrešite ih (cancel, accept ili reject).`, {
+      throw new ApiProblem(409, 'unresolved_receipts', `Prodajno mesto ima ${r.rows.length} nerazrešenih računa; sačekajte da ih PFR provera razreši (vidi docs/runbook/nepoznat-ishod.md).`, {
         receipts: r.rows.map((x) => ({ receipt_id: x.public_id, state: x.state, order_ref: x.order_ref })),
       });
     }

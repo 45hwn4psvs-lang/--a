@@ -28,7 +28,6 @@ const alarmi = (o: O) => o.log.zapisi.filter((x) => x.polja?.['alarm']).map((x) 
 const dogadjaji = async (o: O, kljuc: string) => o.skladiste.tok((await o.servis.zapis(kljuc))!.id);
 const instanca = (o: O, p: Partial<OpcijeServisa> = {}): FiscalService =>
   new FiscalService({ skladiste: o.skladiste, outbox: o.outbox, sat: o.sat, log: o.log, podesavanje: async () => o.pod, emost: o.emost, magacin: () => 'emost', ...p });
-const POTVRDA = { operater: 'ana', razlog: 'provereno na portalu', potvrdaNePostoji: { dokaz: 'Portal PU, pretraga 12.12. u 15h: nema računa' } };
 const BEZ = { operater: 'ana', razlog: 'PFR ne odgovara' };
 
 /** Lažni V-PFR sa pamćenjem po RequestId-u; `get` kvari proveru, `timeout` = potpisan, a odgovor izgubljen. */
@@ -57,7 +56,7 @@ function pfr(o: O) {
   return { potpisano, s };
 }
 
-/** POST vraća 403 (PFR je odgovorio, ali je potpis moguć). */
+/** POST vraća 403 (PFR je odgovorio i odbio: nije potpisano, ali pre nove generacije ide GET). */
 function odbija(o: O) {
   const s = { post403: true, get: 200 as number | 'sporo' };
   o.http.uvek((z) => {
@@ -71,8 +70,8 @@ function odbija(o: O) {
   return s;
 }
 
-describe('R5-1 nepoznat ishod: odbacivanje samo uz potvrdu „ne postoji kod PU“', () => {
-  it('GET 500 posle 24 h: bez potvrde se ne odbacuje i ne nastaje drugi račun', async () => {
+describe('R5-1 nepoznat ishod razrešava samo GET', () => {
+  it('GET 500 posle 24 h: ne odbacuje se i ne nastaje drugi račun', async () => {
     const o = await okruzenje();
     const { potpisano, s } = pfr(o);
     await o.servis.izdaj(zahtev());
@@ -84,7 +83,7 @@ describe('R5-1 nepoznat ishod: odbacivanje samo uz potvrdu „ne postoji kod PU�
     expect(potpisano.size).toBe(1);
   });
 
-  it('GET 403 odmah posle mirovanja: bez potvrde se ne odbacuje', async () => {
+  it('GET 403 odmah posle mirovanja: ne odbacuje se', async () => {
     const o = await okruzenje();
     const { s } = pfr(o);
     await o.servis.izdaj(zahtev());
@@ -94,52 +93,7 @@ describe('R5-1 nepoznat ishod: odbacivanje samo uz potvrdu „ne postoji kod PU�
     expect((await o.servis.zapis('k1'))!.stanje).toBe('RECONCILING');
   });
 
-  it('uz potvrdu: dokaz ide u dnevnik; provera se nastavlja dnevno i posle 7 dana; kasni nalaz traži storno', async () => {
-    const o = await okruzenje();
-    const { s } = pfr(o);
-    await o.servis.izdaj(zahtev());
-    s.get = '500';
-    o.sat.pomeri(25 * SAT);
-    const z = await o.servis.odbaci('k1', POTVRDA);
-    expect([z.stanje, z.odluka?.dokazNePostoji]).toEqual(['OTKAZAN', POTVRDA.potvrdaNePostoji.dokaz]);
-    expect((await dogadjaji(o, 'k1')).find((t) => t.dogadjaj === 'operater_potvrdio_ne_postoji')?.detalj).toContain('Portal PU');
-
-    s.get = 'nema';
-    for (let dan = 1; dan <= 12; dan++) {
-      o.sat.pomeri(DAN + MIN);
-      await o.servis.naknadnaProvera();
-    }
-    const getovi = () => o.http.zahtevi.filter((x) => x.metod === 'GET' && x.url.includes('/invoices/')).length;
-    const pre = getovi();
-    o.sat.pomeri(SAT);
-    await o.servis.naknadnaProvera(); // ne češće od jednom dnevno
-    expect(getovi()).toBe(pre);
-
-    s.get = 'ok';
-    o.sat.pomeri(DAN);
-    await o.servis.naknadnaProvera();
-    const kraj = (await o.servis.zapis('k1'))!;
-    expect(kraj.stanje).toBe('FISCALIZED');
-    expect(kraj.razlozi.map((r) => r.kod)).toContain('potreban_storno');
-    expect(alarmi(o)).toContain('potreban_storno');
-  });
-
-  it('accept sa brojem sa portala PU kad PFR ne daje odgovor', async () => {
-    const o = await okruzenje();
-    const { s } = pfr(o);
-    await o.servis.izdaj(zahtev());
-    s.get = '500';
-    o.sat.pomeri(5 * MIN);
-    const o1 = { operater: 'ana', razlog: 'nađen na portalu', pfrBroj: 'AB12CD34-Dt1Ov2o0-101' };
-    expect(await greska(o.servis.prihvati('k1', o1))).toBe('NEPOZNAT_RACUN');
-    expect(await greska(o.servis.prihvati('k1', { ...o1, pfrBroj: 'ZZ99ZZ99-Dt1Ov2o0-1', saPortala: { vreme: o.sat.sad() } }))).toBe('NEDOZVOLJENA_RADNJA');
-    const z = await o.servis.prihvati('k1', { ...o1, saPortala: { vreme: o.sat.sad() } });
-    expect([z.stanje, z.rezultat?.pfrBroj, z.rezultat?.totalCounter]).toEqual(['FISCALIZED', o1.pfrBroj, 101]);
-    expect(z.razlozi.map((r) => r.kod)).toContain('rezultat_uneo_operater');
-    expect((await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' }))).kljuc).toBe('k1');
-  });
-
-  it('naknadna provera bez odgovora za mogući potpis ne prestaje posle 7 dana; alarm jednom', async () => {
+  it('naknadna provera bez odgovora za 401/403 posle 7 dana staje uz jedan alarm; nova generacija i dalje traži GET', async () => {
     const o = await okruzenje();
     const s = odbija(o);
     await o.servis.izdaj(zahtev());
@@ -148,10 +102,11 @@ describe('R5-1 nepoznat ishod: odbacivanje samo uz potvrdu „ne postoji kod PU�
       o.sat.pomeri(DAN + MIN);
       await o.servis.naknadnaProvera();
     }
-    expect(alarmi(o).filter((a) => a === 'naknadna_neproverena')).toHaveLength(1);
+    expect(alarmi(o)).toEqual(['potrebna_rucna_intervencija']);
+    s.post403 = false;
+    expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_BLOKIRANA');
     s.get = 200;
-    o.sat.pomeri(DAN + MIN);
-    expect((await o.servis.naknadnaProvera()).provereno).toBe(1);
+    expect((await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k3' }))).stanje).toBe('FISCALIZED');
   });
 });
 
@@ -167,7 +122,7 @@ describe('R5-2 rok od 7 dana teče od kraja slanja, ne od poslednje izmene', () 
     expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_BLOKIRANA'); // upisuje razlog
     o.sat.pomeri(25 * SAT);
     await o.servis.naknadnaProvera();
-    expect(alarmi(o)).toContain('naknadna_neproverena');
+    expect((await dogadjaji(o, 'k1')).map((t) => t.dogadjaj)).toContain('naknadna_neproverena');
   });
 });
 
@@ -183,7 +138,7 @@ describe('R5-3 blokada samo kad i naknadna provera nije uspela', () => {
     s.post403 = false;
     s.get = 503;
     expect((await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' }))).stanje).toBe('FISCALIZED');
-    expect(alarmi(o)).not.toContain('prodaja_blokirana');
+    expect(alarmi(o)).not.toContain('potrebna_rucna_intervencija');
   });
 
   it('bez neuspele naknadne provere prolazna greška ostaje prolazna i posle 24 h', async () => {
@@ -205,10 +160,10 @@ describe('R5-3 blokada samo kad i naknadna provera nije uspela', () => {
     await o.servis.naknadnaProvera();
     s.get = 'sporo';
     expect(await greska(instanca(o, { rokProvereMs: 100 }).izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_NA_PROVERI');
-    expect(alarmi(o)).not.toContain('prodaja_blokirana');
+    expect(alarmi(o)).not.toContain('potrebna_rucna_intervencija');
   });
 
-  it('alarm je po razlogu: nov razlog se prijavljuje, isti ne', async () => {
+  it('alarm za ručnu intervenciju je jedan po zapisu, i kad se razlog promeni', async () => {
     const o = await okruzenje();
     const s = odbija(o);
     await o.servis.izdaj(zahtev());
@@ -218,7 +173,7 @@ describe('R5-3 blokada samo kad i naknadna provera nije uspela', () => {
     for (const k of ['k2', 'k3']) await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: k })));
     s.get = 403;
     for (const k of ['k4', 'k5']) await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: k })));
-    expect(alarmi(o).filter((a) => a === 'prodaja_blokirana')).toHaveLength(2);
+    expect(alarmi(o).filter((a) => a === 'potrebna_rucna_intervencija')).toHaveLength(1);
   });
 
   it('rok je po generaciji: spore provere ranijih generacija ne troše rok sledećoj', async () => {
@@ -231,7 +186,9 @@ describe('R5-3 blokada samo kad i naknadna provera nije uspela', () => {
     });
     const s = instanca(o, { rokProvereMs: 250 });
     await s.izdaj(zahtev());
+    o.sat.pomeri(3 * MIN);
     await s.izdaj(zahtev({ kljucIdempotentnosti: 'k2' }));
+    o.sat.pomeri(3 * MIN);
     kasni = 150;
     expect((await s.izdaj(zahtev({ kljucIdempotentnosti: 'k3' }))).stanje).toBe('REJECTED');
   });
@@ -266,6 +223,7 @@ describe('R5-5 izgubljena brava: zapis se označava i prodaja proverava pod novo
     const s = odbija(o);
     await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k0' }));
     s.post403 = false;
+    o.sat.pomeri(3 * MIN);
     const stara = o.skladiste.zakljucano.bind(o.skladiste);
     let izgubi = true;
     o.skladiste.zakljucano = async <T>(p: string, f: () => Promise<T>): Promise<T> => {

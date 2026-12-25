@@ -1,10 +1,10 @@
 import { Inject, Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import type { Clock, Logger } from '@e-most/fiskalno-jezgro';
-import { CLOCK, CONFIG, DB, LOGGER, OUTBOX_SINK, POCETNI_OBILAZAK } from '../app/tokens.js';
+import { CLOCK, CONFIG, DB, DISPECER, LOGGER, POCETNI_OBILAZAK } from '../app/tokens.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/db.js';
 import { FiscalFactory, type OrgFiscal } from '../fiskal/fiscal-factory.js';
-import type { OutboxSink } from './outbox-sink.js';
+import type { OutboxDispatcher } from './outbox-dispatcher.js';
 import { MESTA_ZA_KLJUC } from '../tenancy/api-keys.js';
 
 export interface IshodObilaska {
@@ -22,7 +22,6 @@ export interface IshodObilaska {
   neuspesno: number;
 }
 
-const GRUPA_OUTBOXA = 50;
 /** Nerazrešen ishod stariji od ovoga je za alarm; isti zapis se ponavlja na svakih toliko. */
 const PRAG_NERAZRESENOG_MS = 30 * 60_000;
 
@@ -32,7 +31,7 @@ const PRAG_NERAZRESENOG_MS = 30 * 60_000;
  *  1. proverava kod PU zapise sa nepoznatim ishodom, ali tek posle perioda mirovanja (V-PFR ne odbacuje duplikate, E-06),
  *  2. ponavlja zapise koji sigurno nisu stigli do PFR-a, posle GET-a i sa novim RequestId-em,
  *  3. posle razrešenja (+15 min, +24 h) ponovo pita PU za sve RequestId-eve i prijavljuje predugo nerazrešene,
- *  4. isporučuje događaje iz outbox tabele.
+ *  4. isporučuje događaje iz outbox tabele (u stalnom radu to radi `OutboxDispatcher`, nezavisno od obilaska).
  * Organizacije sa poslom nalazi preko SECURITY DEFINER funkcije; dalje radi isključivo pod RLS-om te organizacije.
  */
 @Injectable()
@@ -49,7 +48,7 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
     @Inject(CONFIG) private readonly cfg: Config,
     @Inject(CLOCK) private readonly sat: Clock,
     @Inject(LOGGER) private readonly log: Logger,
-    @Inject(OUTBOX_SINK) private readonly sink: OutboxSink,
+    @Inject(DISPECER) private readonly dispecer: OutboxDispatcher,
     @Inject(POCETNI_OBILAZAK) private readonly pocetniObilazak: boolean,
   ) {}
 
@@ -178,33 +177,10 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
     this.log.error('fiskal: alarm', { alarm, zapis, organizacija, ...(minuta !== undefined ? { minuta } : {}) });
   }
 
-  /** Događaji se zaključavaju sa SKIP LOCKED, pa više workera ne isporučuje isti događaj. */
+  /** U stalnom radu samo budi dispečera (brojači ostaju 0); bez njega isporučuje sve dospelo i čeka ishod. */
   private async isporuci(org: string): Promise<{ isporuceno: number; neuspesno: number }> {
-    let isporuceno = 0;
-    let neuspesno = 0;
-    await this.db.uOrganizaciji(org, async (tx) => {
-      const r = await tx.query<{ id: string; kind: string; event_key: string; payload: unknown; attempts: number }>(
-        `SELECT id, kind, event_key, payload, attempts FROM outbox
-          WHERE processed_at IS NULL AND available_at <= $1
-          ORDER BY id LIMIT ${GRUPA_OUTBOXA} FOR UPDATE SKIP LOCKED`,
-        [this.sat.sad()],
-      );
-      for (const d of r.rows) {
-        try {
-          await this.sink.dostavi({ id: d.id, organizationId: org, kljuc: d.event_key, vrsta: d.kind, payload: d.payload, pokusaj: d.attempts + 1 });
-          await tx.query('UPDATE outbox SET processed_at = $2, attempts = attempts + 1, last_error = NULL WHERE id = $1', [d.id, this.sat.sad()]);
-          isporuceno++;
-        } catch (e) {
-          // Rastući razmak: 30 s × 2^(pokušaj−1), najviše sat vremena.
-          const odlaganje = Math.min(3_600_000, 30_000 * 2 ** d.attempts);
-          await tx.query(
-            'UPDATE outbox SET attempts = attempts + 1, available_at = $2, last_error = $3 WHERE id = $1',
-            [d.id, new Date(this.sat.sad().getTime() + odlaganje), (e instanceof Error ? e.name : 'greška').slice(0, 200)],
-          );
-          neuspesno++;
-        }
-      }
-    });
-    return { isporuceno, neuspesno };
+    if (!this.dispecer.pokrenut) return this.dispecer.isporuciOrganizaciju(org);
+    this.dispecer.probudi(org);
+    return { isporuceno: 0, neuspesno: 0 };
   }
 }

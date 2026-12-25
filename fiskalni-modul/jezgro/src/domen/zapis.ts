@@ -15,19 +15,17 @@ export interface IdentitetPfr {
   sertifikatRef?: string;
 }
 
-/** Ručna odluka o nalazu koji jezgro ne sme samo da razreši; ostaje i u dnevniku. */
+/**
+ * Operater je zatvorio zapis koji sigurno nema račun (`odbaci`); ostaje i u dnevniku. Nepoznat ishod operater ne
+ * razrešava: to radi samo provera kod PFR-a po RequestId-u.
+ */
 export interface OdlukaOperatera {
-  vrsta: 'prihvaceno' | 'odbaceno';
+  vrsta: 'odbaceno';
   operater: string;
   razlog: string;
   vreme: Date;
   /** Prijavljeni nalog (npr. id API ključa), uz ime koje je operater upisao. */
   nalog?: string;
-  /**
-   * Operater je uz dokaz potvrdio da račun ne postoji kod PU, iako provera to nije mogla da potvrdi.
-   * Takav zapis se proverava i dalje (dnevno, bez roka), a kasni nalaz traži storno.
-   */
-  dokazNePostoji?: string;
 }
 
 /** Jedno slanje PFR-u. Upisuje se pre POST-a, a `kraj` i `klasa` po završetku. */
@@ -40,7 +38,7 @@ export interface PokusajSlanja {
   rokMs: number;
   kraj?: Date;
   klasa?: KlasaIshoda;
-  /** PFR je odbio sertifikat odgovorom: pre novog ključa za istu prodaju ide GET. */
+  /** PFR je odgovorio 401/403: nije potpisano, ali pre nove generacije prodaje idu mirovanje i GET „ne postoji“. */
   proveriPreNovog?: boolean;
   /** Identitet pod kojim je poslato; nema ga kod starijih zapisa. */
   identitet?: IdentitetPfr;

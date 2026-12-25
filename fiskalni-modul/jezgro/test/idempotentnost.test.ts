@@ -363,6 +363,10 @@ describe('nalaz 8: greška posle slanja nije odbijanje', () => {
     const o = await okruzenje();
     o.http.dodaj(() => json(403, {}), () => json(200, odgovorIzdat()));
     const a = await o.servis.izdaj(zahtev());
+    // Pre mirovanja se ne pita i ne šalje.
+    expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2a' })))).toBe('PRODAJA_NA_PROVERI');
+    expect(o.http.zahtevi.map((z) => z.metod)).toEqual(['POST']);
+    o.sat.pomeri(MIN);
     const b = await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' }));
     expect(b.id).toBe(a.id);
     expect(o.http.zahtevi.map((z) => z.metod)).toEqual(['POST', 'GET']);

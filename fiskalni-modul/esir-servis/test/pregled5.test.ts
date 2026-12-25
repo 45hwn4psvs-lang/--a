@@ -22,7 +22,6 @@ import {
 
 const MIN = 60_000;
 const SAT = 60 * MIN;
-const DAN = 24 * SAT;
 
 let db: Db;
 let pfr: FakePfr;
@@ -103,36 +102,40 @@ describe('R5-1 odluke operatera kroz API i dnevna provera u bazi', () => {
     }
   }
 
-  it('reject traži potvrdu sa dokazom; posle 10 dana provera i dalje radi i nalaz traži storno', async () => {
+  it('nepoznat ishod: ni reject ni accept; jedan alarm, prodaja blokirana dok GET ne proradi', async () => {
     const { t, k, id } = await nepoznat('r5-reject');
-    sat.napred(25 * SAT);
     const telo = { operator: 'Petar', reason: 'PFR ne odgovara' };
-    const potvrda = { confirmed: true, evidence: 'Portal PU 26.12: nema računa za ovaj iznos' };
+    const porudzbina = (await k.get<RacunSaKopijomApi>(`/v1/receipts/${id}`)).telo.order_ref;
+    const isto = () => k.post<G>('/v1/receipts', prodajaTelo(t.sandboxMesto, { order_ref: porudzbina }), noviKljuc());
     await bezGeta(async () => {
-      const bez = await k.post<G>(`/v1/receipts/${id}/reject`, telo, noviKljuc());
-      expect([bez.status, bez.telo.error.code]).toEqual([409, 'action_not_allowed']);
-      const sa = await k.post<RacunSaKopijomApi>(`/v1/receipts/${id}/reject`, { ...telo, not_at_tax_authority: potvrda }, noviKljuc());
-      expect([sa.status, sa.telo.operator_decision?.evidence]).toEqual([200, potvrda.evidence]);
-      for (let dan = 0; dan < 10; dan++) {
-        sat.napred(DAN + MIN);
+      for (let i = 0; i < 4; i++) {
+        sat.napred(9 * SAT);
         await worker.obradiOrganizaciju(t.org);
       }
+      const bez = await k.post<G>(`/v1/receipts/${id}/reject`, telo, noviKljuc());
+      expect([bez.status, bez.telo.error.code]).toEqual([409, 'action_not_allowed']);
+      const potvrda = { confirmed: true, evidence: 'Portal PU 26.12: nema računa za ovaj iznos' };
+      for (const [putanja, b] of [
+        ['reject', { ...telo, not_at_tax_authority: potvrda }],
+        ['accept', { ...telo, invoice_number: 'AB12CD34-AB12CD34-777', issued_at: sat.sad().toISOString() }],
+      ] as const) {
+        const r = await k.post<G>(`/v1/receipts/${id}/${putanja}`, b, noviKljuc());
+        expect([r.status, r.telo.error.code], putanja).toEqual([422, 'manual_resolution_not_supported']);
+      }
+      const blok = await isto();
+      expect([blok.status, blok.telo.error.code, blok.zaglavlja.get('retry-after')]).toEqual([409, 'sale_blocked_needs_operator', null]);
     });
-    sat.napred(DAN + MIN);
+    const dnevnik = await db.uOrganizaciji(t.org, async (tx) =>
+      (await tx.query<{ event: string }>(`SELECT event FROM receipt_events WHERE event = 'potrebna_rucna_intervencija'`)).rows,
+    );
+    expect(dnevnik).toHaveLength(1);
+
+    sat.napred(3 * MIN);
     await worker.obradiOrganizaciju(t.org);
     const z = (await k.get<RacunSaKopijomApi>(`/v1/receipts/${id}`)).telo;
-    expect(z.status).toBe('issued');
-    expect(z.reasons.map((x) => x.code)).toContain('potreban_storno');
-  });
-
-  it('accept sa brojem i vremenom sa portala PU', async () => {
-    const { k, id } = await nepoznat('r5-accept');
-    sat.napred(5 * MIN);
-    await bezGeta(async () => {
-      const telo = { operator: 'Petar', reason: 'Nađen na portalu', invoice_number: 'AB12CD34-AB12CD34-777', issued_at: sat.sad().toISOString() };
-      const r = await k.post<RacunSaKopijomApi>(`/v1/receipts/${id}/accept`, telo, noviKljuc());
-      expect([r.status, r.telo.status, r.telo.invoice_number, r.telo.journal]).toEqual([200, 'issued', 'AB12CD34-AB12CD34-777', null]);
-    });
+    expect([z.status, z.reasons]).toEqual(['issued', []]);
+    expect(z.journal).toBeTruthy();
+    expect(z.verification_url).toBeTruthy();
   });
 });
 

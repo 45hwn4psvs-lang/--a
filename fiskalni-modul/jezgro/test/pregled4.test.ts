@@ -31,10 +31,10 @@ const ODLUKA = { operater: 'ana', razlog: 'stari sertifikat istekao' };
 /** POST vraća 403, a GET po računu trajno ne dobija odgovor. */
 async function odbijenBezProvere() {
   const o = await okruzenje();
-  const stanje = { post403: true };
+  const stanje = { post403: true, get: false };
   o.http.uvek((z) => {
     if (z.metod === 'POST') return stanje.post403 ? json(403, {}) : json(200, odgovorIzdat({ invoiceNumber: 'AB12CD34-AB12CD34-9' }));
-    if (z.url.includes('/invoices/')) return new HttpGreska('pre_slanja', 'tls', 'certificate expired');
+    if (z.url.includes('/invoices/')) return stanje.get ? json(200, 'null') : new HttpGreska('pre_slanja', 'tls', 'certificate expired');
     return json(200, ODGOVOR_STATUS);
   });
   expect((await o.servis.izdaj(zahtev())).stanje).toBe('REJECTED');
@@ -42,9 +42,10 @@ async function odbijenBezProvere() {
 }
 
 describe('R4-1 prodaja blokirana ranijim pokušajem koji ne može da se proveri', () => {
-  it('posle 24 h: trajan kod, jedan alarm i jedan racun.greska na ranijem zapisu, pa `odbaci` otvara prodaju', async () => {
+  it('posle 24 h: trajan kod, jedan alarm i jedan racun.greska na ranijem zapisu; otvara tek GET', async () => {
     const { o, stanje } = await odbijenBezProvere();
-    // Unutar 24 h je to prolazno: ponoviti, a operater još ne sme da odbaci.
+    o.sat.pomeri(SAT);
+    // Unutar 24 h je to prolazno: ponoviti.
     expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_NA_PROVERI');
     expect(await greska(o.servis.odbaci('k1', ODLUKA))).toBe('NEDOZVOLJENA_RADNJA');
     expect(alarmi(o)).toEqual([]);
@@ -56,15 +57,14 @@ describe('R4-1 prodaja blokirana ranijim pokušajem koji ne može da se proveri'
     const pre = greske(o);
     expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k3' })))).toBe('PRODAJA_BLOKIRANA');
     expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k4' })))).toBe('PRODAJA_BLOKIRANA');
-    expect(alarmi(o)).toEqual(['prodaja_blokirana']);
+    expect(alarmi(o)).toEqual(['potrebna_rucna_intervencija']);
     expect(greske(o) - pre).toBe(1);
     expect((await o.servis.zapis('k1'))!.razlozi.map((r) => r.kod)).toContain('provera_bez_odgovora');
-
-    // Razlog je obavezan i kad je odluka dozvoljena.
-    expect(await greska(o.servis.odbaci('k1', { operater: 'ana', razlog: ' ' }))).toBe('NEDOZVOLJENA_RADNJA');
     expect(await greska(o.servis.odbaci('k1', ODLUKA))).toBe('NEDOZVOLJENA_RADNJA');
-    expect((await o.servis.odbaci('k1', { ...ODLUKA, potvrdaNePostoji: { dokaz: 'portal PU: nema računa' } })).odluka?.vrsta).toBe('odbaceno');
+
+    // Provera proradi: „ne postoji“ otvara prodaju bez ikakve ručne radnje.
     stanje.post403 = false;
+    stanje.get = true;
     expect((await o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k5' }))).stanje).toBe('FISCALIZED');
   });
 
@@ -76,8 +76,9 @@ describe('R4-1 prodaja blokirana ranijim pokušajem koji ne može da se proveri'
       return json(200, ODGOVOR_STATUS);
     });
     await o.servis.izdaj(zahtev());
+    o.sat.pomeri(3 * 60_000);
     expect(await greska(o.servis.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_BLOKIRANA');
-    expect(alarmi(o)).toEqual(['prodaja_blokirana']);
+    expect(alarmi(o)).toEqual(['potrebna_rucna_intervencija']);
   });
 });
 
@@ -90,6 +91,7 @@ describe('R4-4 GET pod bravom ima rok', () => {
       return json(200, ODGOVOR_STATUS);
     });
     await o.servis.izdaj(zahtev());
+    o.sat.pomeri(3 * 60_000);
     const s = drugaInstanca(o, { rokProvereMs: 50 });
     expect(await greska(s.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_NA_PROVERI');
   }, 3000);

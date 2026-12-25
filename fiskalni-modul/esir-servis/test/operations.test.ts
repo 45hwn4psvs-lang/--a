@@ -531,23 +531,26 @@ describe('odluke operatera', () => {
     );
   };
 
-  it('accept: upisuje nađen račun, ostavlja trag i idempotentan je', async () => {
+  it('accept više ne postoji: 422 manual_resolution_not_supported, zapis ostaje u proveri', async () => {
     const { id, broj } = await cekaOdluku();
-    const telo = { operator: 'Petar', reason: 'Potvrđeno na portalu PU', invoice_number: broj };
-    expect((await test.post(`/v1/receipts/${id}/accept`, telo)).status).toBe(400);
-    const zivi = await live.post<Greska>(`/v1/receipts/${id}/accept`, telo, noviKljuc());
-    expect([zivi.status, zivi.telo.error.code]).toEqual([403, 'operator_key_required']);
-    const r = (await saPonavljanjem<RacunSaKopijomApi>(test, `/v1/receipts/${id}/accept`, telo, 200)).telo;
-    expect(r).toMatchObject({ status: 'issued', invoice_number: broj, operator_decision: { type: 'accepted', reason: 'Potvrđeno na portalu PU' } });
-    expect(r.operator_decision?.operator).toContain(`[api_key ${t.testKljucId}]`);
-    expect((await dnevnik(id)).some((x) => x.startsWith('operater_prihvatio Petar [api_key '))).toBe(true);
-    const opet = await test.post<Greska>(`/v1/receipts/${id}/accept`, telo, noviKljuc());
-    expect([opet.status, opet.telo.error.code]).toEqual([409, 'action_not_allowed']);
+    for (const telo of [{ operator: 'Petar', reason: 'Potvrđeno na portalu PU', invoice_number: broj }, { invoice_number: broj, issued_at: sat.sad().toISOString() }]) {
+      const r = await test.post<Greska>(`/v1/receipts/${id}/accept`, telo, noviKljuc());
+      expect([r.status, r.telo.error.code]).toEqual([422, 'manual_resolution_not_supported']);
+    }
+    const r = await test.post<Greska>(`/v1/receipts/${id}/reject`, { operator: 'Petar', reason: 'Tuđ račun' }, noviKljuc());
+    expect([r.status, r.telo.error.code]).toEqual([409, 'action_not_allowed']);
+    expect((await test.get<RacunSaKopijomApi>(`/v1/receipts/${id}`)).telo).toMatchObject({ status: 'outcome_unknown', invoice_number: null, operator_decision: null });
   });
 
-  it('reject: zapis se otkazuje, a izdat račun se ne može odbaciti', async () => {
-    const { id } = await cekaOdluku();
-    const telo = { operator: 'Petar', reason: 'Tuđ račun' };
+  it('reject: posle dva „ne postoji“ zapis se otkazuje, a izdat račun se ne može odbaciti', async () => {
+    pfr.ponasanje = 'istek_posle_slanja_nije_stiglo';
+    const prvi = await test.post<RacunSaKopijomApi>('/v1/receipts', prodaja(t.sandboxMesto), noviKljuc());
+    pfr.ponasanje = 'ok';
+    const { id } = prvi.telo;
+    const telo = { operator: 'Petar', reason: 'Nije stigao do PFR-a' };
+    sat.napred(3 * MIN);
+    await worker.obradiOrganizaciju(t.org); // „ne postoji“ (1)
+    sat.napred(3 * MIN);
     const r = (await saPonavljanjem<RacunSaKopijomApi>(test, `/v1/receipts/${id}/reject`, telo, 200)).telo;
     expect(r).toMatchObject({ status: 'otkazan', invoice_number: null, operator_decision: { type: 'rejected' } });
     expect((await dnevnik(id)).some((x) => x.startsWith('operater_odbacio Petar'))).toBe(true);
