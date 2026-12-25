@@ -1,0 +1,43 @@
+{
+  "name": "@e-most/esir-servis",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ESIR servis (faza 1): NestJS API i worker nad fiskalnim jezgrom, PostgreSQL sa RLS-om.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "start:api": "node dist/main-api.js",
+    "start:worker": "node dist/main-worker.js",
+    "db:migrate": "tsx src/db/migrate-cli.ts",
+    "openapi": "tsx scripts/openapi.ts",
+    "pg:test:start": "bash scripts/pg-test-cluster.sh start",
+    "pg:test:stop": "bash scripts/pg-test-cluster.sh stop",
+    "sandbox:smoke": "tsx scripts/sandbox-smoke.ts"
+  },
+  "dependencies": {
+    "@e-most/fiskalno-jezgro": "file:../jezgro",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/swagger": "^12.2.0",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.17.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

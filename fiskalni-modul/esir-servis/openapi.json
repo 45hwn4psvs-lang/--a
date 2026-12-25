@@ -1,0 +1,3212 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/receipts": {
+      "post": {
+        "description": "type: normal, training, proforma, advance (stavke i plaćanja), copy (referenca na original) ili refund (referenca na original, obavezan kupac). Idempotency-Key je obavezan: isti ključ sa istim telom vraća isti račun (200, Idempotent-Replayed: true), isti ključ sa drugim telom 409. Odgovor je 201 za izdat račun, 202 dok je u obradi ili je ishod nepoznat, a 422 kad račun nije izdat (odbijen ili za pregled). test_ ključ vidi samo sandbox prodajna mesta (promet se tamo beleži kao Training), live_ samo produkcijska.",
+        "operationId": "ReceiptsController_kreiraj",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Jedinstven ključ zahteva (1–255 vidljivih ASCII znakova).",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "training",
+                          "proforma",
+                          "advance"
+                        ]
+                      },
+                      "sales_point_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "order_ref": {
+                        "description": "Vaša oznaka porudžbine; podrazumevano Idempotency-Key.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "channel": {
+                        "default": "manual",
+                        "type": "string",
+                        "enum": [
+                          "web",
+                          "pos",
+                          "b2b",
+                          "manual"
+                        ]
+                      },
+                      "location": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "cashier": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                            },
+                            "unit_price": {
+                              "type": "string",
+                              "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                              "description": "Jedinična cena sa PDV-om."
+                            },
+                            "tax_category": {
+                              "type": "string",
+                              "enum": [
+                                "S20",
+                                "S10",
+                                "Z",
+                                "E",
+                                "OE"
+                              ],
+                              "description": "PIM oznaka; prodajno mesto je prevodi u oznaku stope sa PFR-a."
+                            },
+                            "sku": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "gtin": {
+                              "type": "string",
+                              "pattern": "^\\d{8,14}$"
+                            },
+                            "exemption_reason": {
+                              "description": "Obavezno za Z i E.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "quantity",
+                            "unit_price",
+                            "tax_category"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "discount": {
+                        "description": "Popust na nivou računa.",
+                        "type": "string",
+                        "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
+                      },
+                      "payments": {
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "cash",
+                                "card",
+                                "check",
+                                "wire_transfer",
+                                "voucher",
+                                "mobile_money",
+                                "other"
+                              ]
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                              "description": "Primljeno od kupca."
+                            },
+                            "change": {
+                              "description": "Vraćeno kupcu (samo gotovina).",
+                              "type": "string",
+                              "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "method",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "buyer": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 40,
+                            "description": "Format `šifra:broj`, npr. `10:123456789`."
+                          },
+                          "cost_center_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "expected_total": {
+                        "description": "Iznos koji očekujete; ako se ne poklopi do pare, zahtev se odbija.",
+                        "type": "string",
+                        "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "sales_point_id",
+                      "cashier",
+                      "items",
+                      "payments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "copy"
+                      },
+                      "reference": {
+                        "type": "object",
+                        "properties": {
+                          "original_invoice_number": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "ESIR broj originalnog računa (invoice_number)."
+                          }
+                        },
+                        "required": [
+                          "original_invoice_number"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "cashier": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "reference"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "refund"
+                      },
+                      "reference": {
+                        "type": "object",
+                        "properties": {
+                          "original_invoice_number": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "ESIR broj originalnog računa (invoice_number)."
+                          }
+                        },
+                        "required": [
+                          "original_invoice_number"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "buyer": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 40,
+                            "description": "Format `šifra:broj`, npr. `10:123456789`."
+                          },
+                          "cost_center_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Obavezan za refundaciju."
+                      },
+                      "items": {
+                        "description": "Bez stavki: sav ostatak računa. `index` je redni broj stavke na originalu.",
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "index": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                            }
+                          },
+                          "required": [
+                            "index",
+                            "quantity"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "payments": {
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "cash",
+                                "card",
+                                "check",
+                                "wire_transfer",
+                                "voucher",
+                                "mobile_money",
+                                "other"
+                              ]
+                            },
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
+                            }
+                          },
+                          "required": [
+                            "method",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "cashier": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "reference",
+                      "buyer"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ponovljen zahtev: isti račun kao prvi put.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "receipt"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "training",
+                        "proforma",
+                        "advance",
+                        "copy",
+                        "refund"
+                      ]
+                    },
+                    "fiscal_type": {
+                      "type": "string",
+                      "enum": [
+                        "Normal",
+                        "Training",
+                        "Proforma",
+                        "Advance",
+                        "Copy"
+                      ],
+                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                    },
+                    "transaction": {
+                      "type": "string",
+                      "enum": [
+                        "sale",
+                        "refund"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "issued",
+                        "processing",
+                        "outcome_unknown",
+                        "rejected",
+                        "needs_review"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "sent",
+                        "fiscalized",
+                        "failed",
+                        "unknown"
+                      ],
+                      "description": "Spoljno stanje (ADR 0001 (d))."
+                    },
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "production"
+                      ]
+                    },
+                    "sales_point_id": {
+                      "type": "string"
+                    },
+                    "order_ref": {
+                      "type": "string"
+                    },
+                    "cashier": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "unit_price": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "string"
+                          },
+                          "tax_labels": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "quantity",
+                          "unit_price",
+                          "total",
+                          "tax_labels"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counter": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issued_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verification_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "journal": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tax_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "rate_percent": {
+                            "type": "string"
+                          },
+                          "tax_amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "rate_percent",
+                          "tax_amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "original_receipt_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reference_invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "detail"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "copy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                            },
+                            "object": {
+                              "type": "string",
+                              "const": "receipt"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "normal",
+                                "training",
+                                "proforma",
+                                "advance",
+                                "copy",
+                                "refund"
+                              ]
+                            },
+                            "fiscal_type": {
+                              "type": "string",
+                              "enum": [
+                                "Normal",
+                                "Training",
+                                "Proforma",
+                                "Advance",
+                                "Copy"
+                              ],
+                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                            },
+                            "transaction": {
+                              "type": "string",
+                              "enum": [
+                                "sale",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "issued",
+                                "processing",
+                                "outcome_unknown",
+                                "rejected",
+                                "needs_review"
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "created",
+                                "sent",
+                                "fiscalized",
+                                "failed",
+                                "unknown"
+                              ],
+                              "description": "Spoljno stanje (ADR 0001 (d))."
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "sandbox",
+                                "production"
+                              ]
+                            },
+                            "sales_point_id": {
+                              "type": "string"
+                            },
+                            "order_ref": {
+                              "type": "string"
+                            },
+                            "cashier": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unit_price": {
+                                    "type": "string"
+                                  },
+                                  "total": {
+                                    "type": "string"
+                                  },
+                                  "tax_labels": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "quantity",
+                                  "unit_price",
+                                  "total",
+                                  "tax_labels"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "payments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string"
+                                  },
+                                  "amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "counter": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "issued_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "verification_url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "journal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "tax_items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "rate_percent": {
+                                    "type": "string"
+                                  },
+                                  "tax_amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "rate_percent",
+                                  "tax_amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "original_receipt_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reference_invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "detail": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "detail"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "updated_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "object",
+                            "type",
+                            "fiscal_type",
+                            "transaction",
+                            "status",
+                            "state",
+                            "environment",
+                            "sales_point_id",
+                            "order_ref",
+                            "cashier",
+                            "total",
+                            "items",
+                            "payments",
+                            "invoice_number",
+                            "counter",
+                            "issued_at",
+                            "verification_url",
+                            "journal",
+                            "tax_items",
+                            "original_receipt_id",
+                            "reference_invoice_number",
+                            "reasons",
+                            "created_at",
+                            "updated_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Kopija refundacije (kod gotovine se izdaje uz refundaciju)."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "type",
+                    "fiscal_type",
+                    "transaction",
+                    "status",
+                    "state",
+                    "environment",
+                    "sales_point_id",
+                    "order_ref",
+                    "cashier",
+                    "total",
+                    "items",
+                    "payments",
+                    "invoice_number",
+                    "counter",
+                    "issued_at",
+                    "verification_url",
+                    "journal",
+                    "tax_items",
+                    "original_receipt_id",
+                    "reference_invoice_number",
+                    "reasons",
+                    "created_at",
+                    "updated_at",
+                    "copy"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Račun je izdat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "receipt"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "training",
+                        "proforma",
+                        "advance",
+                        "copy",
+                        "refund"
+                      ]
+                    },
+                    "fiscal_type": {
+                      "type": "string",
+                      "enum": [
+                        "Normal",
+                        "Training",
+                        "Proforma",
+                        "Advance",
+                        "Copy"
+                      ],
+                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                    },
+                    "transaction": {
+                      "type": "string",
+                      "enum": [
+                        "sale",
+                        "refund"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "issued",
+                        "processing",
+                        "outcome_unknown",
+                        "rejected",
+                        "needs_review"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "sent",
+                        "fiscalized",
+                        "failed",
+                        "unknown"
+                      ],
+                      "description": "Spoljno stanje (ADR 0001 (d))."
+                    },
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "production"
+                      ]
+                    },
+                    "sales_point_id": {
+                      "type": "string"
+                    },
+                    "order_ref": {
+                      "type": "string"
+                    },
+                    "cashier": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "unit_price": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "string"
+                          },
+                          "tax_labels": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "quantity",
+                          "unit_price",
+                          "total",
+                          "tax_labels"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counter": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issued_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verification_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "journal": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tax_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "rate_percent": {
+                            "type": "string"
+                          },
+                          "tax_amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "rate_percent",
+                          "tax_amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "original_receipt_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reference_invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "detail"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "copy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                            },
+                            "object": {
+                              "type": "string",
+                              "const": "receipt"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "normal",
+                                "training",
+                                "proforma",
+                                "advance",
+                                "copy",
+                                "refund"
+                              ]
+                            },
+                            "fiscal_type": {
+                              "type": "string",
+                              "enum": [
+                                "Normal",
+                                "Training",
+                                "Proforma",
+                                "Advance",
+                                "Copy"
+                              ],
+                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                            },
+                            "transaction": {
+                              "type": "string",
+                              "enum": [
+                                "sale",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "issued",
+                                "processing",
+                                "outcome_unknown",
+                                "rejected",
+                                "needs_review"
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "created",
+                                "sent",
+                                "fiscalized",
+                                "failed",
+                                "unknown"
+                              ],
+                              "description": "Spoljno stanje (ADR 0001 (d))."
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "sandbox",
+                                "production"
+                              ]
+                            },
+                            "sales_point_id": {
+                              "type": "string"
+                            },
+                            "order_ref": {
+                              "type": "string"
+                            },
+                            "cashier": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unit_price": {
+                                    "type": "string"
+                                  },
+                                  "total": {
+                                    "type": "string"
+                                  },
+                                  "tax_labels": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "quantity",
+                                  "unit_price",
+                                  "total",
+                                  "tax_labels"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "payments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string"
+                                  },
+                                  "amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "counter": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "issued_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "verification_url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "journal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "tax_items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "rate_percent": {
+                                    "type": "string"
+                                  },
+                                  "tax_amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "rate_percent",
+                                  "tax_amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "original_receipt_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reference_invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "detail": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "detail"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "updated_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "object",
+                            "type",
+                            "fiscal_type",
+                            "transaction",
+                            "status",
+                            "state",
+                            "environment",
+                            "sales_point_id",
+                            "order_ref",
+                            "cashier",
+                            "total",
+                            "items",
+                            "payments",
+                            "invoice_number",
+                            "counter",
+                            "issued_at",
+                            "verification_url",
+                            "journal",
+                            "tax_items",
+                            "original_receipt_id",
+                            "reference_invoice_number",
+                            "reasons",
+                            "created_at",
+                            "updated_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Kopija refundacije (kod gotovine se izdaje uz refundaciju)."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "type",
+                    "fiscal_type",
+                    "transaction",
+                    "status",
+                    "state",
+                    "environment",
+                    "sales_point_id",
+                    "order_ref",
+                    "cashier",
+                    "total",
+                    "items",
+                    "payments",
+                    "invoice_number",
+                    "counter",
+                    "issued_at",
+                    "verification_url",
+                    "journal",
+                    "tax_items",
+                    "original_receipt_id",
+                    "reference_invoice_number",
+                    "reasons",
+                    "created_at",
+                    "updated_at",
+                    "copy"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Račun je u obradi ili je ishod kod PFR-a nepoznat; pratiti GET /v1/receipts/{id}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "receipt"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "training",
+                        "proforma",
+                        "advance",
+                        "copy",
+                        "refund"
+                      ]
+                    },
+                    "fiscal_type": {
+                      "type": "string",
+                      "enum": [
+                        "Normal",
+                        "Training",
+                        "Proforma",
+                        "Advance",
+                        "Copy"
+                      ],
+                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                    },
+                    "transaction": {
+                      "type": "string",
+                      "enum": [
+                        "sale",
+                        "refund"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "issued",
+                        "processing",
+                        "outcome_unknown",
+                        "rejected",
+                        "needs_review"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "sent",
+                        "fiscalized",
+                        "failed",
+                        "unknown"
+                      ],
+                      "description": "Spoljno stanje (ADR 0001 (d))."
+                    },
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "production"
+                      ]
+                    },
+                    "sales_point_id": {
+                      "type": "string"
+                    },
+                    "order_ref": {
+                      "type": "string"
+                    },
+                    "cashier": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "unit_price": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "string"
+                          },
+                          "tax_labels": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "quantity",
+                          "unit_price",
+                          "total",
+                          "tax_labels"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counter": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issued_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verification_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "journal": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tax_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "rate_percent": {
+                            "type": "string"
+                          },
+                          "tax_amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "rate_percent",
+                          "tax_amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "original_receipt_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reference_invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "detail"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "copy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                            },
+                            "object": {
+                              "type": "string",
+                              "const": "receipt"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "normal",
+                                "training",
+                                "proforma",
+                                "advance",
+                                "copy",
+                                "refund"
+                              ]
+                            },
+                            "fiscal_type": {
+                              "type": "string",
+                              "enum": [
+                                "Normal",
+                                "Training",
+                                "Proforma",
+                                "Advance",
+                                "Copy"
+                              ],
+                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                            },
+                            "transaction": {
+                              "type": "string",
+                              "enum": [
+                                "sale",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "issued",
+                                "processing",
+                                "outcome_unknown",
+                                "rejected",
+                                "needs_review"
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "created",
+                                "sent",
+                                "fiscalized",
+                                "failed",
+                                "unknown"
+                              ],
+                              "description": "Spoljno stanje (ADR 0001 (d))."
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "sandbox",
+                                "production"
+                              ]
+                            },
+                            "sales_point_id": {
+                              "type": "string"
+                            },
+                            "order_ref": {
+                              "type": "string"
+                            },
+                            "cashier": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unit_price": {
+                                    "type": "string"
+                                  },
+                                  "total": {
+                                    "type": "string"
+                                  },
+                                  "tax_labels": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "quantity",
+                                  "unit_price",
+                                  "total",
+                                  "tax_labels"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "payments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string"
+                                  },
+                                  "amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "counter": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "issued_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "verification_url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "journal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "tax_items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "rate_percent": {
+                                    "type": "string"
+                                  },
+                                  "tax_amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "rate_percent",
+                                  "tax_amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "original_receipt_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reference_invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "detail": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "detail"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "updated_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "object",
+                            "type",
+                            "fiscal_type",
+                            "transaction",
+                            "status",
+                            "state",
+                            "environment",
+                            "sales_point_id",
+                            "order_ref",
+                            "cashier",
+                            "total",
+                            "items",
+                            "payments",
+                            "invoice_number",
+                            "counter",
+                            "issued_at",
+                            "verification_url",
+                            "journal",
+                            "tax_items",
+                            "original_receipt_id",
+                            "reference_invoice_number",
+                            "reasons",
+                            "created_at",
+                            "updated_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Kopija refundacije (kod gotovine se izdaje uz refundaciju)."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "type",
+                    "fiscal_type",
+                    "transaction",
+                    "status",
+                    "state",
+                    "environment",
+                    "sales_point_id",
+                    "order_ref",
+                    "cashier",
+                    "total",
+                    "items",
+                    "payments",
+                    "invoice_number",
+                    "counter",
+                    "issued_at",
+                    "verification_url",
+                    "journal",
+                    "tax_items",
+                    "original_receipt_id",
+                    "reference_invoice_number",
+                    "reasons",
+                    "created_at",
+                    "updated_at",
+                    "copy"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neispravan zahtev (npr. nedostaje Idempotency-Key, pokvaren JSON).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nedostaje ili je neispravan API ključ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nije pronađeno (račun, prodajno mesto ili original; uključuje i resurse drugog okruženja).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, ili radnja nije dozvoljena.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Zahtev nije prošao proveru ili račun nije izdat (receipt_rejected, receipt_needs_review).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Interna greška.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Izdaje fiskalni dokument",
+        "tags": [
+          "receipts"
+        ]
+      }
+    },
+    "/v1/receipts/{id}": {
+      "get": {
+        "operationId": "ReceiptsController_jedan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Identifikator računa iz odgovora na POST.",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "receipt"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "training",
+                        "proforma",
+                        "advance",
+                        "copy",
+                        "refund"
+                      ]
+                    },
+                    "fiscal_type": {
+                      "type": "string",
+                      "enum": [
+                        "Normal",
+                        "Training",
+                        "Proforma",
+                        "Advance",
+                        "Copy"
+                      ],
+                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                    },
+                    "transaction": {
+                      "type": "string",
+                      "enum": [
+                        "sale",
+                        "refund"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "issued",
+                        "processing",
+                        "outcome_unknown",
+                        "rejected",
+                        "needs_review"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "sent",
+                        "fiscalized",
+                        "failed",
+                        "unknown"
+                      ],
+                      "description": "Spoljno stanje (ADR 0001 (d))."
+                    },
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "production"
+                      ]
+                    },
+                    "sales_point_id": {
+                      "type": "string"
+                    },
+                    "order_ref": {
+                      "type": "string"
+                    },
+                    "cashier": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "unit_price": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "string"
+                          },
+                          "tax_labels": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "quantity",
+                          "unit_price",
+                          "total",
+                          "tax_labels"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "payments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counter": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issued_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verification_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "journal": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tax_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "rate_percent": {
+                            "type": "string"
+                          },
+                          "tax_amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "rate_percent",
+                          "tax_amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "original_receipt_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reference_invoice_number": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "detail"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "copy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                            },
+                            "object": {
+                              "type": "string",
+                              "const": "receipt"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "normal",
+                                "training",
+                                "proforma",
+                                "advance",
+                                "copy",
+                                "refund"
+                              ]
+                            },
+                            "fiscal_type": {
+                              "type": "string",
+                              "enum": [
+                                "Normal",
+                                "Training",
+                                "Proforma",
+                                "Advance",
+                                "Copy"
+                              ],
+                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                            },
+                            "transaction": {
+                              "type": "string",
+                              "enum": [
+                                "sale",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "issued",
+                                "processing",
+                                "outcome_unknown",
+                                "rejected",
+                                "needs_review"
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "created",
+                                "sent",
+                                "fiscalized",
+                                "failed",
+                                "unknown"
+                              ],
+                              "description": "Spoljno stanje (ADR 0001 (d))."
+                            },
+                            "environment": {
+                              "type": "string",
+                              "enum": [
+                                "sandbox",
+                                "production"
+                              ]
+                            },
+                            "sales_point_id": {
+                              "type": "string"
+                            },
+                            "order_ref": {
+                              "type": "string"
+                            },
+                            "cashier": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "string"
+                                  },
+                                  "unit_price": {
+                                    "type": "string"
+                                  },
+                                  "total": {
+                                    "type": "string"
+                                  },
+                                  "tax_labels": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "quantity",
+                                  "unit_price",
+                                  "total",
+                                  "tax_labels"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "payments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "method": {
+                                    "type": "string"
+                                  },
+                                  "amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "method",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "counter": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "issued_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "verification_url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "journal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "tax_items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "rate_percent": {
+                                    "type": "string"
+                                  },
+                                  "tax_amount": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "rate_percent",
+                                  "tax_amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "original_receipt_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reference_invoice_number": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "detail": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "detail"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "updated_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "object",
+                            "type",
+                            "fiscal_type",
+                            "transaction",
+                            "status",
+                            "state",
+                            "environment",
+                            "sales_point_id",
+                            "order_ref",
+                            "cashier",
+                            "total",
+                            "items",
+                            "payments",
+                            "invoice_number",
+                            "counter",
+                            "issued_at",
+                            "verification_url",
+                            "journal",
+                            "tax_items",
+                            "original_receipt_id",
+                            "reference_invoice_number",
+                            "reasons",
+                            "created_at",
+                            "updated_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Kopija refundacije (kod gotovine se izdaje uz refundaciju)."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "type",
+                    "fiscal_type",
+                    "transaction",
+                    "status",
+                    "state",
+                    "environment",
+                    "sales_point_id",
+                    "order_ref",
+                    "cashier",
+                    "total",
+                    "items",
+                    "payments",
+                    "invoice_number",
+                    "counter",
+                    "issued_at",
+                    "verification_url",
+                    "journal",
+                    "tax_items",
+                    "original_receipt_id",
+                    "reference_invoice_number",
+                    "reasons",
+                    "created_at",
+                    "updated_at",
+                    "copy"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nedostaje ili je neispravan API ključ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nije pronađeno (račun, prodajno mesto ili original; uključuje i resurse drugog okruženja).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Interna greška.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Vraća račun po identifikatoru",
+        "tags": [
+          "receipts"
+        ]
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "description": "Stope dolaze sa PFR-a (GET /api/v3/status) i razlikuju se između sandbox-a i produkcije.",
+        "operationId": "StatusController_stanje",
+        "parameters": [
+          {
+            "name": "sales_point_id",
+            "required": false,
+            "in": "query",
+            "description": "Samo to prodajno mesto.",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "esir_number": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "version",
+                        "esir_number"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "environment": {
+                      "type": "string",
+                      "enum": [
+                        "sandbox",
+                        "production"
+                      ]
+                    },
+                    "sales_points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "environment": {
+                            "type": "string",
+                            "enum": [
+                              "sandbox",
+                              "production"
+                            ]
+                          },
+                          "pfr": {
+                            "type": "object",
+                            "properties": {
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "time": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "error": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "tax_rates": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "rate_percent": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "category": {
+                                      "type": "string"
+                                    },
+                                    "valid_from": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "label",
+                                    "rate_percent",
+                                    "name",
+                                    "category",
+                                    "valid_from"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "ok",
+                              "time",
+                              "error",
+                              "tax_rates"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "environment",
+                          "pfr"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "environment",
+                    "sales_points"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nedostaje ili je neispravan API ključ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nije pronađeno (račun, prodajno mesto ili original; uključuje i resurse drugog okruženja).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Interna greška.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stanje veze sa PFR-om i važeće poreske stope",
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "HealthController_zdravlje",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "degraded"
+                      ]
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "db": {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
+                    },
+                    "time": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "version",
+                    "db",
+                    "time"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Baza nije dostupna.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "degraded"
+                      ]
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "db": {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
+                    },
+                    "time": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "version",
+                    "db",
+                    "time"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "summary": "Zdravlje servisa (bez autentifikacije)",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "ESIR servis",
+    "description": "Fiskalizacija računa preko V-PFR-a. Autentifikacija: `Authorization: Bearer <API ključ>`; ključ `test_…` radi samo prema sandbox-u i za obuku, `live_…` samo prema produkciji. Svaki POST traži `Idempotency-Key`.",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "API ključ sa prefiksom test_ ili live_"
+      }
+    },
+    "schemas": {}
+  }
+}

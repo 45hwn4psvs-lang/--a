@@ -1,0 +1,203 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  FiscalService,
+  LpfrConnector,
+  TaxCoreProvider,
+  VpfrConnector,
+  VrstaPlacanja,
+  ZA_PREGLED,
+  type Clock,
+  type EmostMesto,
+  type FiscalProvider,
+  type HttpPort,
+  type Logger,
+  type Podesavanje,
+  type Pravilo,
+  type SecretStore,
+  type TabelaPimUPU,
+  type Tabele,
+} from '@e-most/fiskalno-jezgro';
+import { CLOCK, CONFIG, DB, HTTP_PORT, LOGGER, SECRET_STORE } from '../app/tokens.js';
+import type { Config } from '../config.js';
+import type { Db } from '../db/db.js';
+import { PgOutbox } from '../ports/pg-outbox.js';
+import { PgSkladiste } from '../ports/pg-skladiste.js';
+import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
+
+export interface ProdajnoMesto {
+  mesto: EmostMesto;
+  okruzenje: OkruzenjeMesta;
+  pim: TabelaPimUPU;
+}
+
+/** Načini plaćanja iz API-ja → vrsta plaćanja na računu (TaxCore paymentType). Isto za sve tenante. */
+export const NACINI_PLACANJA: Record<string, VrstaPlacanja> = {
+  other: VrstaPlacanja.Other,
+  cash: VrstaPlacanja.Cash,
+  card: VrstaPlacanja.Card,
+  check: VrstaPlacanja.Check,
+  wire_transfer: VrstaPlacanja.WireTransfer,
+  voucher: VrstaPlacanja.Voucher,
+  mobile_money: VrstaPlacanja.MobileMoney,
+};
+
+/**
+ * Poreske oznake su po prodajnom mestu (sandbox i produkcija imaju različite oznake i stope), pa se tabela
+ * PIM → oznaka menja po mestu pre sastavljanja računa. Sve ostalo prepušta jezgru.
+ */
+class ProviderPoMestu implements FiscalProvider {
+  readonly sistem = 'emost' as const;
+
+  constructor(
+    private readonly unutra: TaxCoreProvider,
+    private readonly pimZa: (mestoId: string) => TabelaPimUPU | undefined,
+  ) {}
+
+  pripremi(...[zahtev, mesto, tabele, opcije]: Parameters<FiscalProvider['pripremi']>): ReturnType<FiscalProvider['pripremi']> {
+    return this.unutra.pripremi(zahtev, mesto, { ...tabele, pim: this.pimZa(mesto.id) ?? {} }, opcije);
+  }
+  izdaj(...[mesto, racun, requestId]: Parameters<FiscalProvider['izdaj']>): ReturnType<FiscalProvider['izdaj']> {
+    return this.unutra.izdaj(mesto, racun, requestId);
+  }
+  proveri(...a: Parameters<FiscalProvider['proveri']>): ReturnType<FiscalProvider['proveri']> {
+    return this.unutra.proveri(...a);
+  }
+  proveriVezu(...a: Parameters<FiscalProvider['proveriVezu']>): ReturnType<FiscalProvider['proveriVezu']> {
+    return this.unutra.proveriVezu(...a);
+  }
+}
+
+interface RedMesta {
+  id: string;
+  code: string;
+  name: string;
+  environment: OkruzenjeMesta;
+  pfr_kind: 'v-pfr' | 'l-pfr';
+  pfr_url: string;
+  secret_ref: string;
+  jid: string | null;
+  certificate_valid_until: Date | null;
+  tax_map: Record<string, string>;
+  premises_code: string;
+  pib: string;
+  taxpayer_name: string;
+}
+
+const EPOHA = new Date(0);
+
+/** Jezgro, povezano sa bazom i PFR-om, za jednu organizaciju. Pravi se po zahtevu (ili po obilasku workera). */
+export class OrgFiscal {
+  readonly skladiste: PgSkladiste;
+  readonly outbox: PgOutbox;
+  readonly service: FiscalService;
+  private ucitano: Promise<ProdajnoMesto[]> | undefined;
+  /** PIM tabela po mestu; puni se pri učitavanju mesta, a to se uvek dešava pre sastavljanja računa (podesavanje()). */
+  private readonly pimKes = new Map<string, TabelaPimUPU>();
+
+  constructor(
+    private readonly db: Db,
+    readonly organizationId: string,
+    private readonly okruzenja: readonly OkruzenjeMesta[] | undefined,
+    http: HttpPort,
+    tajne: SecretStore,
+    sat: Clock,
+    log: Logger,
+    private readonly cfg: Config,
+  ) {
+    this.skladiste = new PgSkladiste(db, organizationId);
+    this.outbox = new PgOutbox(db, organizationId);
+    const taxCore = new TaxCoreProvider({
+      skladiste: this.skladiste,
+      http,
+      tajne,
+      log,
+      sat,
+      konektor: (mesto) =>
+        mesto.pfr === 'l-pfr'
+          ? new LpfrConnector()
+          : new VpfrConnector({ mesto, http, tajne, log, sad: () => sat.sad(), timeoutMs: cfg.pfrTimeoutMs }),
+    });
+    this.service = new FiscalService({
+      skladiste: this.skladiste,
+      outbox: this.outbox,
+      sat,
+      log,
+      podesavanje: () => this.podesavanje(),
+      emost: new ProviderPoMestu(taxCore, (id) => this.pimKes.get(id)),
+      magacin: () => 'emost',
+    });
+  }
+
+  /** Prodajna mesta organizacije (samo okruženja koja ključ sme da dotakne; worker vidi sva). */
+  mesta(): Promise<ProdajnoMesto[]> {
+    this.ucitano ??= this.ucitajMesta();
+    return this.ucitano;
+  }
+
+  private async ucitajMesta(): Promise<ProdajnoMesto[]> {
+    const r = await this.db.uOrganizaciji(this.organizationId, (tx) =>
+      tx.query<RedMesta>(
+        `SELECT sp.id, sp.code, sp.name, sp.environment, sp.pfr_kind, sp.pfr_url, sp.secret_ref, sp.jid,
+                sp.certificate_valid_until, sp.tax_map, p.code AS premises_code, t.pib, t.name AS taxpayer_name
+           FROM sales_points sp
+           JOIN premises p ON p.organization_id = sp.organization_id AND p.id = sp.premises_id
+           JOIN taxpayers t ON t.organization_id = p.organization_id AND t.id = p.taxpayer_id
+          WHERE ($1::text[] IS NULL OR sp.environment = ANY($1::text[]))
+          ORDER BY sp.created_at, sp.id`,
+        [this.okruzenja ?? null],
+      ),
+    );
+    const mesta = r.rows.map((x): ProdajnoMesto => {
+      const mesto: EmostMesto = {
+        id: x.id,
+        naziv: x.name,
+        firma: { pib: x.pib, naziv: x.taxpayer_name },
+        sistem: 'emost',
+        poslovniProstor: x.premises_code,
+        uredjaj: x.code,
+        pfr: x.pfr_kind,
+        okruzenje: x.environment === 'sandbox' ? 'proba' : 'produkcija',
+        sertifikatRef: x.secret_ref,
+        vpfrUrl: x.pfr_url,
+      };
+      if (x.jid) mesto.jid = x.jid;
+      if (x.certificate_valid_until) mesto.sertifikatVaziDo = x.certificate_valid_until;
+      return { mesto, okruzenje: x.environment, pim: x.tax_map as TabelaPimUPU };
+    });
+    for (const m of mesta) this.pimKes.set(m.mesto.id, m.pim);
+    return mesta;
+  }
+
+  private async podesavanje(): Promise<Podesavanje> {
+    const mesta = await this.mesta();
+    // Pravilo po prodajnom mestu (prodavnica = id mesta), a sve ostalo ide u Za pregled (jezgro to traži).
+    const pravila: Pravilo[] = mesta.map((m, i) => ({
+      redniBroj: i + 1,
+      prodavnica: m.mesto.id,
+      cilj: m.mesto.id,
+      stampa: 'a4',
+      vaziOd: EPOHA,
+    }));
+    pravila.push({ redniBroj: 100_000, cilj: ZA_PREGLED, stampa: 'a4', vaziOd: EPOHA });
+    const tabele: Tabele = { pim: {}, placanja: NACINI_PLACANJA, rezim: 'standardni' };
+    const p: Podesavanje = { mesta: mesta.map((m) => m.mesto), pravila, tabele };
+    if (this.cfg.resenjePU) p.resenjePU = this.cfg.resenjePU;
+    return p;
+  }
+}
+
+@Injectable()
+export class FiscalFactory {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(HTTP_PORT) private readonly http: HttpPort,
+    @Inject(SECRET_STORE) private readonly tajne: SecretStore,
+    @Inject(CLOCK) private readonly sat: Clock,
+    @Inject(LOGGER) private readonly log: Logger,
+    @Inject(CONFIG) private readonly cfg: Config,
+  ) {}
+
+  forOrg(organizationId: string, okruzenja?: readonly OkruzenjeMesta[]): OrgFiscal {
+    return new OrgFiscal(this.db, organizationId, okruzenja, this.http, this.tajne, this.sat, this.log, this.cfg);
+  }
+}
