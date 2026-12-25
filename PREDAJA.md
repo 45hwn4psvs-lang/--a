@@ -113,8 +113,23 @@ Vlasnik piše glasom, pa su moguće greške u kucanju. U zagradi je kako je poru
 
    Posle serije: proveriti `results.json` i slike, pa predati u tehničkom delu prijave. Predaju odobrava vlasnik.
 3. **Ispravke iz Opus pregleda 7** (webhook isporuka; produkcijski blokeri 1–4, zatim 5, 6, 8): `docs/pregledi/2026-12-25-opus-pregled-7.md`.
-4. **Ubrzanje uskih grla** (rad agenta na brzini). Stanje je u `esir-servis/perf/RESULTS.md`, odeljak „After“ i „Not done“. Taj rad je u commit-u predaje: vidi odeljak 9 za status testova. Posle toga ide Opus pregled tih izmena (charter).
-5. **Test na 4M računa** (zahtev vlasnika): proširiti `perf/seed.ts` i `perf/big.ts`. Disk: 1M zauzima oko 7,3 GB.
+4. **Ubrzanje uskih grla:** kod je napisan i commit-ovan u 9acfab0, i testovi prolaze. **Nije izmereno i nije Opus-pregledano.** Izmene:
+   - worker radi paralelno po prodaji, sa ograničenjem po org-u i po PFR host-u (8);
+   - TLS kontekst se kešira;
+   - 429 kad org ima više od 64 zahteva u toku, 503 kad istekne pool;
+   - istorija koristi keyset paginaciju;
+   - migracije 0019 i 0020.
+
+   Sledeće, redom:
+   - (a) Opus max pregled diff-a `e875a0b..9acfab0` (charter);
+   - (b) `perf/burst.ts` i `perf/fairness.ts` da poštuju `Retry-After`;
+   - (c) ponoviti nalet, mešavinu grešaka, pravednost, merenja na 1M i smoke;
+   - (d) dopisati testove za keep-alive, odgovore 429 i 503 i ograničenja workera.
+
+   Pažnja:
+   - tekstualna pretraga traži collation `und-x-icu` u bazi;
+   - ograničenje od 8 po PFR host-u važi za sve org-ove zajedno, jer je V-PFR host jedan.
+5. **Test na 4M računa** (zahtev vlasnika): u oblaku je učitano 4.000.000 računa (oko 29 GB, PG data dir 38 GB), ali **ništa nije izmereno**. Ta baza ostaje u oblaku i ne prenosi se. Lokalno se pravi ponovo sa `npm run perf:pg` i `npm run perf:seed` (posle 0019 seed ide oko 7.000 računa/s), pa `npm run perf:big`. Treba oko 40 GB slobodnog diska.
 6. **Za eMost** (dogovoreno, nije urađeno), u `esir-servis`:
    - `buyer.id_masked` u odgovorima i izbacivanje punog `buyer.id` iz odgovora POST i GET. Predložena maska: šifra + `•••••` + poslednje 4 cifre, npr. `20:•••••6789`. Pre puštanja javiti tačan oblik.
    - Traženje računa po PFR broju i po `order_ref`, sa `refunded_quantity` po stavci. Tačan oblik poslati eMost sesiji.
@@ -214,8 +229,7 @@ npm run perf:*                 # testovi opterećenja, vidi perf/RESULTS.md
 
 U oblaku su trebale i promenljive `NODE_USE_ENV_PROXY=1` i `ESIR_EXTRA_CA_FILES=<CA proxy-ja>`. **Lokalno nisu potrebne** jer nema proxy-ja.
 
-**Poslednji brojevi testova (pre commit-a predaje, 8d24195/84eddc4):** jezgro 268/268, esir-servis 210/210, prikaz 50/50.
-Brojevi posle rada agenta na brzini su u commit poruci predaje i u `esir-servis/perf/RESULTS.md`.
+**Poslednji brojevi testova (9acfab0):** jezgro 268/268, esir-servis 230/230, prikaz 50/50. Typecheck, build i lint su čisti.
 
 ## 10. Šta postoji SAMO u okruženju oblaka (imena, ne vrednosti)
 
