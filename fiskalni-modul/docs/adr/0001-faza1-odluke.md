@@ -18,7 +18,7 @@
 **Odluka:**
 - Prvo se gradi V-PFR sa fajl sertifikatom, i to već radi na sandbox-u.
 - **Pre predaje zahteva dodaje se L-PFR adapter**, testiran Razvojnim L-PFR-om. Upitnik ga traži za svaki ESIR koji nije samo za internet prodavnicu (R-118, R-119).
-- Pametna kartica se ne podržava (PU-22).
+- Pametna kartica se ne podržava. Upitnik („Подржани типови ПФР-а“): „када изаберете барем једну опцију и сачувате одговоре, остале постају опционе“. Biramo L-PFR i V-PFR sa fajl sertifikatom.
 
 **Pretpostavka:** prvo odobrenje pokriva i kasu u radnji (Shopify POS). Ako vlasnik kaže „samo internet“, L-PFR se pomera za kasnije.
 
@@ -27,6 +27,17 @@
 - Spoljna stanja su `created → sent → fiscalized | failed | unknown`. Interna stanja ostaju iz prototipa: RECEIVED, SUBMITTING, FISCALIZED, REJECTED, NOT_FISCALIZED, OUTCOME_UNKNOWN, RECONCILING.
 - Pre svakog ponavljanja ide provera `GET /invoices/{requestId}`. Kao „ne postoji“ se tumači samo telo `null` ili 404.
 - Provera se ne radi pre isteka **perioda mirovanja** posle vremena isteka prvog slanja, jer V-PFR ne odbacuje duplikate (E-06). Period mirovanja je konfigurabilan, podrazumevano 2 minuta, dok se ne izmeri (UNVERIFIED).
+
+**Dopuna posle Opus pregleda** (`pregledi/2026-12-25-opus-idempotentnost.md`):
+- Svaki pokušaj se upisuje pre slanja: `{requestId, početak, rok, url, otisak sertifikata, UID}`. Period mirovanja se računa od kraja pokušaja.
+- „Ne postoji“ važi tek posle **dva** odgovora `null`, razmaknuta bar za jedan period mirovanja. 404 i prazno telo se tumače kao „nejasno“.
+- Nijedno ponavljanje bez prethodnog GET-a. 409 i 503 se tumače kao „ishod nepoznat“, a „privremeno“ je samo 429.
+- RequestId se pravi po pokušaju (organizacija, zapis, broj pokušaja). Provera ide po svim ranijim RequestId-evima; ako se nađe više računa, stanje je DUPLIKAT, uz alarm i storno.
+- Pre stanja FISCALIZED proverava se da je račun naš: `signedBy`/`requestedBy`, vrsta iz brojača i iznos.
+- Idempotentnost važi i po prodaji: jedinstven indeks (organizacija, prodavnica, porudžbina, vrsta, transakcija, deo).
+- Spoljna stanja: `failed` samo za REJECTED i ZA_PREGLED. NOT_FISCALIZED i RECONCILING se prikazuju kao `unknown`, što znači „ne šalji ponovo novim ključem“.
+- **Transakcija u bazi se nikad ne drži otvorena preko PFR poziva.** SUBMITTING i pokušaj se commit-uju pre HTTP poziva.
+- Sweeper na startu i periodično prebacuje zapise zaostale u SUBMITTING ili RECEIVED.
 
 ## (e) Model tenant-a
 **Odluka:**
@@ -38,7 +49,8 @@
 **Odluka:**
 - REST `/v1`, JSON, OpenAPI 3.1. `Idempotency-Key` je obavezan na svakom POST-u. Isti ključ sa drugim telom vraća 409, a isti ključ sa istim telom vraća isti rezultat.
 - API ključevi su po tenant-u, sa prefiksom `test_` ili `live_`. Test ključ radi samo prema sandbox-u i za obuku, a live ključ samo prema produkciji. Podaci su potpuno odvojeni.
-- Webhook-ovi su potpisani HMAC-SHA256 i ponavljaju se sa rastućim razmakom.
+- Webhook-ovi su potpisani HMAC-SHA256 nad timestamp-om i telom; odstupanje veće od 5 minuta se odbija. Ponavljaju se sa rastućim razmakom.
+- API ključevi se čuvaju samo kao heš. Idempotency-Key važi po (organizacija, okruženje) i ne ističe.
 - Sloj kompatibilnosti za eMost dolazi kasnije, kad stigne odgovor EM-01.
 
 ## (g) Bezbednosni element
@@ -46,7 +58,13 @@
 - V-PFR traži sertifikat na serveru, pa se .pfx obveznika čuva **šifrovan po tenant-u** (envelope, KMS ključ po tenant-u). Dešifruje se samo u memoriji worker-a.
 - Nikad se ne loguje. Pristup se beleži u audit log.
 
-**Otvoreno:** da li je čuvanje dozvoljeno i pod kojim uslovima (PU-09). Do odgovora koristimo samo sandbox sertifikate.
+**Otvoreno:** da li je čuvanje dozvoljeno i pod kojim uslovima (PU-09), što se rešava iz pravilnika o bezbednosnom elementu. Do tada koristimo samo sandbox sertifikate.
+
+**Dopuna posle Opus pregleda:**
+- PFR pozivi i tajne su samo u worker-u; `api` samo upisuje posao u red.
+- Glavni sertifikat dobavljača ne ide u runtime posle prvog testa veze. Za uzorke se traži poseban .pfx za poslovni prostor.
+- URL PFR-a sme da bude samo sa liste dozvoljenih po okruženju, i proverava se prema OID-u iz sertifikata. Tenant ne može da ga promeni.
+- PAC i lozinka se redaktuju u svakom logu i izveštaju o grešci.
 
 ## (h) Žurnal, čuvanje, backup
 **Odluka:**
