@@ -142,13 +142,19 @@ const NAZIV_PLACANJA = new Map<VrstaPlacanja, string>(Object.entries(NACINI_PLAC
 const iso = (d: Date): string => d.toISOString();
 const pare = (n: number): string => uDecimalni(para(n));
 
-export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta): RacunApi {
+export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta, javniIdovi: ReadonlyMap<string, string>): RacunApi {
+  // Id zapisa jezgra zavisi od klijentovog ključa i ne izlazi iz servisa.
+  const javni = (id: string): string => {
+    const j = javniIdovi.get(id);
+    if (!j) throw new Error('zapis nema javni identifikator');
+    return j;
+  };
   const rez = z.rezultat;
   const pr = z.pripremljen;
   const jeRefund = z.transakcija === 'Refund' && z.vrsta !== 'Copy';
   const ukupno = rez?.ukupno ?? z.ukupno;
   return {
-    id: z.id,
+    id: javni(z.id),
     object: 'receipt',
     type: jeRefund ? 'refund' : TIP[z.vrsta],
     fiscal_type: z.vrsta,
@@ -174,7 +180,7 @@ export function prikaziRacun(z: ZapisRacuna, okruzenje: OkruzenjeMesta): RacunAp
     verification_url: rez?.verificationUrl ?? null,
     journal: rez?.journal ?? null,
     tax_items: (rez?.porezi ?? []).map((p) => ({ label: p.oznaka, rate_percent: (p.stopa / 100).toFixed(2), tax_amount: pare(p.porez) })),
-    original_receipt_id: z.originalId ?? null,
+    original_receipt_id: z.originalId ? javni(z.originalId) : null,
     reference_invoice_number: z.referenca?.pfrBroj ?? null,
     reasons: z.razlozi.map((r) => ({ code: r.kod, detail: r.detalj })),
     created_at: iso(z.kreiran),

@@ -1,4 +1,5 @@
 import type { Logger, Polja } from '@e-most/fiskalno-jezgro';
+import { ocistiTekst, UKLONJENO } from './redakcija.js';
 
 /** Imena polja čija vrednost se nikad ne ispisuje, ma šta bila. */
 const OSETLJIVO = /pak|pac|lozink|passw|passphrase|secret|tajn|token|pfx|p12|authorization|api[_-]?key|bearer|cert/i;
@@ -6,7 +7,8 @@ const OSETLJIVO = /pak|pac|lozink|passw|passphrase|secret|tajn|token|pfx|p12|aut
 export function ocisti(polja: Polja | undefined): Polja {
   const izlaz: Polja = {};
   for (const [k, v] of Object.entries(polja ?? {})) {
-    izlaz[k] = OSETLJIVO.test(k) ? '[uklonjeno]' : v;
+    // I tekst u bezazlenom polju (npr. poruka greške) može da nosi tajnu.
+    izlaz[k] = OSETLJIVO.test(k) ? UKLONJENO : typeof v === 'string' ? ocistiTekst(v) : v;
   }
   return izlaz;
 }
@@ -26,7 +28,7 @@ export class JsonLogger implements Logger {
 
   private pisi(nivo: 'info' | 'warn' | 'error', poruka: string, polja?: Polja): void {
     if (!this.nivoi.has(nivo)) return;
-    this.pisac(JSON.stringify({ t: new Date().toISOString(), nivo, poruka, ...this.osnova, ...ocisti(polja) }));
+    this.pisac(JSON.stringify({ t: new Date().toISOString(), nivo, poruka: ocistiTekst(poruka), ...this.osnova, ...ocisti(polja) }));
   }
 
   info(poruka: string, polja?: Polja): void {

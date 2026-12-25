@@ -3,7 +3,9 @@ import { NestFactory } from '@nestjs/core';
 import { ApiModule } from './api/api.module.js';
 import { podesiAplikaciju } from './api/bootstrap.js';
 import { ucitajConfig } from './config.js';
+import { zastitiProces } from './ports/redakcija.js';
 
+zastitiProces();
 const config = ucitajConfig();
 const app = await NestFactory.create(ApiModule.register({ config }), { logger: ['error', 'warn'] });
 podesiAplikaciju(app, config.serviceVersion);

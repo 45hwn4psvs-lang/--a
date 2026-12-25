@@ -3,6 +3,7 @@ import { HttpGreska, type HttpOdgovor, type HttpPort, type HttpZahtev } from '@e
 const STOPE: Record<string, number> = { 'Ђ': 20, 'Е': 10, 'А': 0 };
 
 export const STATUS_PFR = {
+  uid: 'AB12CD34',
   sdcDateTime: '2026-12-25T10:00:00+01:00',
   gsc: ['0000'],
   allTaxRates: [

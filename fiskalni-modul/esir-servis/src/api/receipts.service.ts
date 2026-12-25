@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { jeFiskalnaGreska, type Clock, type Logger, type ZapisRacuna } from '@e-most/fiskalno-jezgro';
 import { CLOCK, CONFIG, DB, LOGGER } from '../app/tokens.js';
 import type { Config } from '../config.js';
-import type { Db } from '../db/db.js';
+import { jeUuid, type Db } from '../db/db.js';
 import { FiscalFactory, type OrgFiscal } from '../fiskal/fiscal-factory.js';
 import { MESTA_ZA_KLJUC, type Autentifikacija } from '../tenancy/api-keys.js';
 import { hesTela } from '../util/canonical-json.js';
@@ -29,8 +29,6 @@ interface RedKljuca {
 }
 
 const spavaj = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-
-const BROJ_RACUNA = /^\d{1,32}$/;
 
 /**
  * Izdavanje i čitanje računa kroz jezgro. Idempotentnost u dva sloja:
@@ -83,9 +81,10 @@ export class ReceiptsService {
   }
 
   async procitaj(auth: Autentifikacija, id: string): Promise<RacunSaKopijomApi> {
-    if (!BROJ_RACUNA.test(id)) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
+    if (!jeUuid(id)) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
     const fiscal = this.fiscal(auth);
-    const z = await fiscal.skladiste.procitaj(id);
+    const interni = await fiscal.skladiste.idZaJavni(id);
+    const z = interni ? await fiscal.skladiste.procitaj(interni) : undefined;
     if (!z || !(await this.uOkruzenju(fiscal, z))) throw new ApiProblem(404, 'receipt_not_found', 'Račun nije pronađen.');
     return this.prikazi(fiscal, auth, z);
   }
@@ -199,7 +198,7 @@ export class ReceiptsService {
           [idemKljuc, glavni.id],
         ),
       );
-      return { racun: this.sastavi(auth, glavni, kopija), ponovljen: false };
+      return { racun: await this.sastavi(fiscal, auth, glavni, kopija), ponovljen: false };
     } catch (e) {
       // Poslovna greška pre nego što je išta zapisano: ključ se oslobađa da klijent može da ispravi zahtev.
       // Ako zapis već postoji (jezgro je rezervisalo ključ), red ostaje i ponovljen zahtev ga nastavlja.
@@ -224,12 +223,14 @@ export class ReceiptsService {
   private async prikazi(fiscal: OrgFiscal, auth: Autentifikacija, z: ZapisRacuna): Promise<RacunSaKopijomApi> {
     let kopija: ZapisRacuna | undefined;
     if (z.transakcija === 'Refund' && z.vrsta !== 'Copy') kopija = await fiscal.skladiste.poKljucu(`${z.kljuc}:kopija`);
-    return this.sastavi(auth, z, kopija);
+    return this.sastavi(fiscal, auth, z, kopija);
   }
 
-  private sastavi(auth: Autentifikacija, z: ZapisRacuna, kopija?: ZapisRacuna): RacunSaKopijomApi {
+  private async sastavi(fiscal: OrgFiscal, auth: Autentifikacija, z: ZapisRacuna, kopija?: ZapisRacuna): Promise<RacunSaKopijomApi> {
     const okruzenje = MESTA_ZA_KLJUC[auth.okruzenje];
-    const glavni: RacunApi = prikaziRacun(z, okruzenje);
-    return { ...glavni, copy: kopija ? prikaziRacun(kopija, okruzenje) : null };
+    const ids = [z, kopija].flatMap((x) => (x ? [x.id, ...(x.originalId ? [x.originalId] : [])] : []));
+    const javni = await fiscal.skladiste.javniIdovi(ids);
+    const glavni: RacunApi = prikaziRacun(z, okruzenje, javni);
+    return { ...glavni, copy: kopija ? prikaziRacun(kopija, okruzenje, javni) : null };
   }
 }

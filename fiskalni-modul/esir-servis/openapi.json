@@ -367,7 +367,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                      "description": "Identifikator računa (UUID koji dodeljuje server)."
                     },
                     "object": {
                       "type": "string",
@@ -595,7 +595,7 @@
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                              "description": "Identifikator računa (UUID koji dodeljuje server)."
                             },
                             "object": {
                               "type": "string",
@@ -895,7 +895,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                      "description": "Identifikator računa (UUID koji dodeljuje server)."
                     },
                     "object": {
                       "type": "string",
@@ -1123,7 +1123,7 @@
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                              "description": "Identifikator računa (UUID koji dodeljuje server)."
                             },
                             "object": {
                               "type": "string",
@@ -1423,7 +1423,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                      "description": "Identifikator računa (UUID koji dodeljuje server)."
                     },
                     "object": {
                       "type": "string",
@@ -1651,7 +1651,7 @@
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                              "description": "Identifikator računa (UUID koji dodeljuje server)."
                             },
                             "object": {
                               "type": "string",
@@ -2192,7 +2192,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                      "description": "Identifikator računa (UUID koji dodeljuje server)."
                     },
                     "object": {
                       "type": "string",
@@ -2420,7 +2420,7 @@
                           "properties": {
                             "id": {
                               "type": "string",
-                              "description": "Identifikator računa (isti je RequestId prema PFR-u)."
+                              "description": "Identifikator računa (UUID koji dodeljuje server)."
                             },
                             "object": {
                               "type": "string",

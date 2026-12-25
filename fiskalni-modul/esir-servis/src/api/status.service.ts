@@ -3,6 +3,7 @@ import { CONFIG } from '../app/tokens.js';
 import type { Config } from '../config.js';
 import { FiscalFactory } from '../fiskal/fiscal-factory.js';
 import { MESTA_ZA_KLJUC, type Autentifikacija } from '../tenancy/api-keys.js';
+import { ocistiTekst } from '../ports/redakcija.js';
 import { ApiProblem } from './errors.js';
 
 export interface StatusOdgovor {
@@ -47,7 +48,7 @@ export class StatusService {
           pfr: {
             ok: veza.ok,
             time: veza.vremePFR ? veza.vremePFR.toISOString() : null,
-            error: veza.ok ? null : (veza.greska ?? 'PFR ne odgovara.'),
+            error: veza.ok ? null : ocistiTekst(veza.greska ?? 'PFR ne odgovara.'),
             tax_rates: (veza.stope?.stope ?? []).map((s) => ({
               label: s.oznaka,
               rate_percent: (s.stopa / 100).toFixed(2),

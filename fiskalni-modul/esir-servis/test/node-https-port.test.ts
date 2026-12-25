@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:https';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo, type Socket } from 'node:net';
+import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TLSSocket } from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HttpGreska, type HttpGreska as TipGreske } from '@e-most/fiskalno-jezgro';
 import { NodeHttpsPort, ucitajCa } from '../src/ports/node-https-port.js';
+import { OID_VPFR_URL, vpfrUrlIzSertifikata } from '../src/ports/pfx-sertifikat.js';
 
 const LOZINKA = 'pfx-lozinka-za-test-8a1f';
 let dir: string;
@@ -197,5 +199,117 @@ describe('NodeHttpsPort', () => {
     expect(pem).toContain('BEGIN CERTIFICATE');
     execFileSync('openssl', ['x509', '-in', ca, '-outform', 'DER', '-out', join(dir, 'ca.der')]);
     expect(await ucitajCa(join(dir, 'ca.der'))).toContain('BEGIN CERTIFICATE');
+  });
+});
+
+describe('NodeHttpsPort kroz HTTPS_PROXY (CONNECT tunel)', () => {
+  let proxy: HttpServer;
+  let proxyUrl: string;
+  let ponasanje: 'ok' | '503' | 'spor' = 'ok';
+  const tuneli: string[] = [];
+  const sockets = new Set<Socket>();
+
+  beforeAll(async () => {
+    proxy = createHttpServer();
+    proxy.on('connect', (req, klijent: Socket, glava: Buffer) => {
+      sockets.add(klijent);
+      klijent.on('error', () => undefined);
+      tuneli.push(req.url ?? '');
+      if (ponasanje === '503') {
+        klijent.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+        return;
+      }
+      setTimeout(
+        () => {
+          const [host, port] = (req.url ?? '').split(':');
+          const cilj = connect(Number(port), host, () => {
+            klijent.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+            cilj.write(glava);
+            cilj.pipe(klijent);
+            klijent.pipe(cilj);
+          });
+          sockets.add(cilj);
+          cilj.on('error', () => klijent.destroy());
+        },
+        ponasanje === 'spor' ? 500 : 0,
+      );
+    });
+    await new Promise<void>((r) => proxy.listen(0, '127.0.0.1', r));
+    proxyUrl = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    for (const s of sockets) s.destroy();
+    await new Promise((r) => proxy.close(r));
+  });
+
+  const port = async (): Promise<NodeHttpsPort> => new NodeHttpsPort({ dodatniCa: [await ucitajCa(ca)], proxyEnv: { HTTPS_PROXY: proxyUrl } });
+  const post = (p: Record<string, unknown> = {}) => zahtev({ metod: 'POST', url: `${url}/api/v3/invoices`, telo: '{}', ...p });
+
+  it('mTLS i zaglavlja prolaze kroz tunel', async () => {
+    const pre = tuneli.length;
+    const o = await (await port()).posalji(post());
+    expect(o.status).toBe(200);
+    expect(tuneli.length).toBe(pre + 1);
+    expect(videno.at(-1)).toMatchObject({ cn: 'esir-test-klijent', pac: 'LAZNI-PAK-IZ-TESTA', telo: '{}' });
+  });
+
+  it('rok posle rukovanja je posle_slanja (rukovanje je završeno pre nego što socket stigne)', async () => {
+    usporenje = 600;
+    try {
+      const e = await greska((await port()).posalji(post({ timeoutMs: 300 })));
+      expect(e).toMatchObject({ faza: 'posle_slanja', vrsta: 'timeout' });
+    } finally {
+      usporenje = 0;
+    }
+  });
+
+  it('prekid veze posle prijema zahteva je posle_slanja', async () => {
+    prekidVeze = true;
+    try {
+      expect((await greska((await port()).posalji(post()))).faza).toBe('posle_slanja');
+    } finally {
+      prekidVeze = false;
+    }
+  });
+
+  it('proxy odbija tunel: pre_slanja, a adresa proxy-ja nije u poruci', async () => {
+    ponasanje = '503';
+    try {
+      const e = await greska((await port()).posalji(post()));
+      expect(e).toMatchObject({ faza: 'pre_slanja', vrsta: 'mreza' });
+      expect(e.message).toContain('503');
+      expect(e.message).not.toContain('127.0.0.1');
+    } finally {
+      ponasanje = 'ok';
+    }
+  });
+
+  it('rok tokom uspostavljanja tunela: pre_slanja, i zahtev ni kasnije ne stiže', async () => {
+    ponasanje = 'spor';
+    const pre = videno.length;
+    try {
+      const e = await greska((await port()).posalji(post({ timeoutMs: 150 })));
+      expect(e).toMatchObject({ faza: 'pre_slanja', vrsta: 'timeout' });
+      await new Promise((r) => setTimeout(r, 700));
+      expect(videno.length).toBe(pre);
+    } finally {
+      ponasanje = 'ok';
+    }
+  });
+
+  it('nepoznat izdavalac servera i pogrešna lozinka .pfx kroz tunel: pre_slanja, TLS', async () => {
+    const bezCa = new NodeHttpsPort({ proxyEnv: { HTTPS_PROXY: proxyUrl } });
+    expect(await greska(bezCa.posalji(post()))).toMatchObject({ faza: 'pre_slanja', vrsta: 'tls' });
+    expect(await greska((await port()).posalji(post({ tls: { pfx: klijentPfx, lozinka: 'pogresna' } })))).toMatchObject({ faza: 'pre_slanja', vrsta: 'tls' });
+  });
+});
+
+describe('adresa V-PFR-a iz sertifikata', () => {
+  it('čita ekstenziju OID 1.3.6.1.4.1.49952.5.8.7; bez nje vraća undefined', () => {
+    potpisi('test-ca', 'sa-oid', 'sa-oid', `extendedKeyUsage=clientAuth\n${OID_VPFR_URL}=ASN1:UTF8String:https://vsdc.suf.purs.gov.rs/\n`);
+    openssl('pkcs12', '-export', '-inkey', 'sa-oid.key', '-in', 'sa-oid.crt', '-out', 'sa-oid.pfx', '-passout', `pass:${LOZINKA}`);
+    expect(vpfrUrlIzSertifikata(readFileSync(join(dir, 'sa-oid.pfx')), LOZINKA)).toBe('https://vsdc.suf.purs.gov.rs/');
+    expect(vpfrUrlIzSertifikata(klijentPfx, LOZINKA)).toBeUndefined();
   });
 });

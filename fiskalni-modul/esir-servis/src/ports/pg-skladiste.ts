@@ -105,7 +105,8 @@ export class PgSkladiste implements Skladiste {
       const g = greska(e);
       if (g.code === ES_NEPROMENLJIV) throw new FiskalnaGreska('NEPROMENLJIV_ZAPIS', `Zapis ${z.id} već ima PFR broj.`);
       if (g.code === ES_IDENTITET) throw new FiskalnaGreska('NEPROMENLJIV_ZAPIS', `Zapis ${z.id}: identitet se ne menja.`);
-      if (g.code === '23505' && g.constraint === 'receipts_pkey') {
+      // Isti zapis upisan dvaput pada na jednom od dva jedinstvena ključa (redosled provere bira baza).
+      if (g.code === '23505' && (g.constraint === 'receipts_pkey' || g.constraint === 'receipts_organization_id_idem_key_key')) {
         throw new FiskalnaGreska('KONFLIKT_VERZIJE', `Zapis ${z.id} već postoji.`);
       }
       throw e;
@@ -115,6 +116,18 @@ export class PgSkladiste implements Skladiste {
   private async citaj(sql: string, parametri: unknown[]): Promise<ZapisRacuna[]> {
     const r = await this.u((tx) => tx.query<{ payload: unknown }>(sql, parametri));
     return r.rows.map((x) => dekodiraj<ZapisRacuna>(x.payload));
+  }
+
+  /** Javni identifikator (UUID sa servera) za id-jeve zapisa jezgra. */
+  async javniIdovi(ids: string[]): Promise<Map<string, string>> {
+    const r = await this.u((tx) => tx.query<{ id: string; public_id: string }>('SELECT id, public_id FROM receipts WHERE id = ANY($1::text[])', [ids]));
+    return new Map(r.rows.map((x) => [x.id, x.public_id]));
+  }
+
+  /** `javniId` mora biti uuid. */
+  async idZaJavni(javniId: string): Promise<string | undefined> {
+    const r = await this.u((tx) => tx.query<{ id: string }>('SELECT id FROM receipts WHERE public_id = $1', [javniId]));
+    return r.rows[0]?.id;
   }
 
   async procitaj(id: string): Promise<ZapisRacuna | undefined> {

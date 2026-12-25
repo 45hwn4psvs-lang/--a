@@ -1,11 +1,15 @@
 // Opt-in provera protiv pravog sandbox-a Poreske uprave: izdaje JEDAN račun za obuku (Training) preko jezgra.
 //   npm run sandbox:smoke
 // Potrebno: ESIR_SANDBOX_ENV=<putanja do fajla sa tajnama> (ESIR_SANDBOX_PFX, _PFX_LOZINKA, _PAK, _JID).
-// Opciono: ESIR_SANDBOX_URL (podrazumevano https://vsdc.sandbox.suf.purs.gov.rs), ESIR_EXTRA_CA_FILES (PEM/DER, zarezom).
+// Opciono: ESIR_EXTRA_CA_FILES (PEM/DER, zarezom). Iza proxy-ja: HTTPS_PROXY i NODE_USE_ENV_PROXY=1.
+// Adresa je samo sandbox (čuvar odbija druge), a PFR uid mora biti jednak ESIR_SANDBOX_JID.
 // Ne koristi bazu. Ispisuje SAMO broj računa i brojač; tajne i odgovor PFR-a se nikad ne ispisuju.
 import { FiscalService, FiskalnaGreska, HttpGreska, kolicina, para, ZA_PREGLED, type EmostMesto, type Podesavanje, type Pravilo, type TabelaPimUPU, type Tabele } from '@e-most/fiskalno-jezgro';
 import { MemorijskiLog, MemorijskiOutbox, MemorijskoSkladiste, PomerljiviSat } from '@e-most/fiskalno-jezgro/testing';
-import { FileSecretStore } from '../src/ports/file-secret-store.js';
+import { readFile } from 'node:fs/promises';
+import { CuvarPfrPort, SANDBOX_PFR_HOST } from '../src/ports/cuvar-pfr-port.js';
+import { FileSecretStore, parsirajEnvFajl } from '../src/ports/file-secret-store.js';
+import { vpfrUrlIzSertifikata } from '../src/ports/pfx-sertifikat.js';
 import { NodeHttpsPort, ucitajCa } from '../src/ports/node-https-port.js';
 import { TajneZaPfr } from '../src/ports/tajne-za-pfr.js';
 import { NACINI_PLACANJA } from '../src/fiskal/fiscal-factory.js';
@@ -18,12 +22,13 @@ function odustani(poruka: string): never {
 
 const envFajl = process.env.ESIR_SANDBOX_ENV;
 if (!envFajl) odustani('ESIR_SANDBOX_ENV nije postavljen.');
-const url = process.env.ESIR_SANDBOX_URL ?? 'https://vsdc.sandbox.suf.purs.gov.rs';
-if (!/^https:\/\/[\w.-]+(:\d+)?\/?$/.test(url)) odustani('ESIR_SANDBOX_URL nije ispravan https URL.');
+const url = `https://${SANDBOX_PFR_HOST}`;
 
 try {
   const ca = await Promise.all((process.env.ESIR_EXTRA_CA_FILES ?? '').split(',').map((s) => s.trim()).filter(Boolean).map(ucitajCa));
-  const http = new NodeHttpsPort(ca.length ? { dodatniCa: ca } : {});
+  const jid = parsirajEnvFajl(await readFile(envFajl, 'utf8')).get('ESIR_SANDBOX_JID');
+  if (!jid) odustani('ESIR_SANDBOX_JID nije u fajlu sa tajnama.');
+  const http = new CuvarPfrPort(new NodeHttpsPort(ca.length ? { dodatniCa: ca } : {}), { okruzenje: 'sandbox', jid }, vpfrUrlIzSertifikata);
   const tajne = new TajneZaPfr(new FileSecretStore(envFajl));
   const log = new MemorijskiLog(); // zapisi ostaju u memoriji; ništa se ne ispisuje
   const sat = new PomerljiviSat(new Date());
@@ -39,7 +44,8 @@ try {
     pfr: 'v-pfr',
     okruzenje: 'proba',
     sertifikatRef: 'sandbox',
-    vpfrUrl: url.replace(/\/$/, ''),
+    vpfrUrl: url,
+    jid,
   };
   let pim: TabelaPimUPU = {};
   const taxCore = new TaxCoreProvider({

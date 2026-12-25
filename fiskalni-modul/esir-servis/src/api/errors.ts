@@ -2,6 +2,7 @@ import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from '
 import { jeFiskalnaGreska, type KodGreske } from '@e-most/fiskalno-jezgro';
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { ocistiTekst } from '../ports/redakcija.js';
 
 /** Greška koju servis svesno vraća klijentu: stabilan `code`, bezbedna poruka, opciono `details`. */
 export class ApiProblem extends Error {
@@ -78,7 +79,7 @@ export class SveGreskeFilter implements ExceptionFilter {
     if (x && typeof x.status === 'number' && x.status >= 400 && x.status < 500) {
       return salji(x.status, x.type === 'entity.parse.failed' ? 'invalid_json' : 'bad_request', x.type === 'entity.parse.failed' ? 'Telo zahteva nije ispravan JSON.' : 'Neispravan zahtev.');
     }
-    process.stderr.write(JSON.stringify({ t: new Date().toISOString(), nivo: 'error', poruka: 'neobrađena greška', request_id: requestId, tip: e instanceof Error ? e.name : typeof e, detalj: e instanceof Error ? e.message.slice(0, 300) : undefined }) + '\n');
+    process.stderr.write(JSON.stringify({ t: new Date().toISOString(), nivo: 'error', poruka: 'neobrađena greška', request_id: requestId, tip: e instanceof Error ? e.name : typeof e, detalj: e instanceof Error ? ocistiTekst(e.message).slice(0, 300) : undefined }) + '\n');
     return salji(500, 'internal_error', 'Interna greška. Navedite request_id pri prijavi.');
   }
 }

@@ -17,9 +17,11 @@ import {
   type TabelaPimUPU,
   type Tabele,
 } from '@e-most/fiskalno-jezgro';
-import { CLOCK, CONFIG, DB, HTTP_PORT, LOGGER, SECRET_STORE } from '../app/tokens.js';
+import { CLOCK, CONFIG, DB, HTTP_PORT, LOGGER, SECRET_STORE, URL_IZ_SERTIFIKATA } from '../app/tokens.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/db.js';
+import { CuvarPfrPort } from '../ports/cuvar-pfr-port.js';
+import type { UrlIzSertifikata } from '../ports/pfx-sertifikat.js';
 import { PgOutbox } from '../ports/pg-outbox.js';
 import { PgSkladiste } from '../ports/pg-skladiste.js';
 import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
@@ -103,6 +105,8 @@ export class OrgFiscal {
     sat: Clock,
     log: Logger,
     private readonly cfg: Config,
+    urlIzSertifikata: UrlIzSertifikata,
+    potvrdjeni: Set<string>,
   ) {
     this.skladiste = new PgSkladiste(db, organizationId);
     this.outbox = new PgOutbox(db, organizationId);
@@ -115,7 +119,15 @@ export class OrgFiscal {
       konektor: (mesto) =>
         mesto.pfr === 'l-pfr'
           ? new LpfrConnector()
-          : new VpfrConnector({ mesto, http, tajne, log, sad: () => sat.sad(), timeoutMs: cfg.pfrTimeoutMs }),
+          : new VpfrConnector({
+              mesto,
+              // PAC i sertifikat izlaze samo na dozvoljen host, a račun tek posle provere uid = JID.
+              http: new CuvarPfrPort(http, { okruzenje: mesto.okruzenje === 'proba' ? 'sandbox' : 'production', jid: mesto.jid }, urlIzSertifikata, potvrdjeni),
+              tajne,
+              log,
+              sad: () => sat.sad(),
+              timeoutMs: cfg.pfrTimeoutMs,
+            }),
     });
     this.service = new FiscalService({
       skladiste: this.skladiste,
@@ -188,6 +200,8 @@ export class OrgFiscal {
 
 @Injectable()
 export class FiscalFactory {
+  private readonly potvrdjeni = new Set<string>();
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(HTTP_PORT) private readonly http: HttpPort,
@@ -195,9 +209,10 @@ export class FiscalFactory {
     @Inject(CLOCK) private readonly sat: Clock,
     @Inject(LOGGER) private readonly log: Logger,
     @Inject(CONFIG) private readonly cfg: Config,
+    @Inject(URL_IZ_SERTIFIKATA) private readonly urlIzSertifikata: UrlIzSertifikata,
   ) {}
 
   forOrg(organizationId: string, okruzenja?: readonly OkruzenjeMesta[]): OrgFiscal {
-    return new OrgFiscal(this.db, organizationId, okruzenja, this.http, this.tajne, this.sat, this.log, this.cfg);
+    return new OrgFiscal(this.db, organizationId, okruzenja, this.http, this.tajne, this.sat, this.log, this.cfg, this.urlIzSertifikata, this.potvrdjeni);
   }
 }

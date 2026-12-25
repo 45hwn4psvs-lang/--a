@@ -6,10 +6,11 @@ import { FiscalFactory } from '../fiskal/fiscal-factory.js';
 import { FileSecretStore, GreskaTajne } from '../ports/file-secret-store.js';
 import { JsonLogger } from '../ports/json-logger.js';
 import { NodeHttpsPort, ucitajCa } from '../ports/node-https-port.js';
+import { vpfrUrlIzSertifikata, type UrlIzSertifikata } from '../ports/pfx-sertifikat.js';
 import { SystemClock } from '../ports/system-clock.js';
 import { TajneZaPfr } from '../ports/tajne-za-pfr.js';
 import { ApiKeyService } from '../tenancy/api-keys.js';
-import { CLOCK, CONFIG, DB, HTTP_PORT, LOGGER, SECRET_STORE } from './tokens.js';
+import { CLOCK, CONFIG, DB, HTTP_PORT, LOGGER, SECRET_STORE, URL_IZ_SERTIFIKATA } from './tokens.js';
 
 /** Zamene za testove i alate; bez njih se sve gradi iz `config`. */
 export interface Zamene {
@@ -19,6 +20,7 @@ export interface Zamene {
   tajne?: SecretStore;
   sat?: Clock;
   log?: Logger;
+  urlIzSertifikata?: UrlIzSertifikata;
   /** Ime procesa u pg_stat_activity (api / worker). */
   proces?: string;
 }
@@ -71,6 +73,7 @@ export class CoreModule {
         },
         { provide: CLOCK, useValue: z.sat ?? new SystemClock() },
         { provide: LOGGER, useValue: z.log ?? new JsonLogger() },
+        { provide: URL_IZ_SERTIFIKATA, useValue: z.urlIzSertifikata ?? vpfrUrlIzSertifikata },
         FiscalFactory,
         ApiKeyService,
       ],

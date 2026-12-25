@@ -1,4 +1,7 @@
+import { zastitiProces } from '../ports/redakcija.js';
 import { pokreniMigracije } from './migrate.js';
+
+zastitiProces();
 
 const url = process.env.MIGRATION_DATABASE_URL;
 if (!url) {

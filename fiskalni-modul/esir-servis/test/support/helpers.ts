@@ -76,7 +76,7 @@ export async function napraviTenanta(db: Db, naziv = 'Test org'): Promise<Tenant
     sifra: 'K1',
     naziv: 'Kasa 1 (sandbox)',
     okruzenje: 'sandbox',
-    pfrUrl: 'https://vpfr.sandbox.test.invalid',
+    pfrUrl: 'https://vsdc.sandbox.suf.purs.gov.rs',
     tajnaRef: 'test-sertifikat',
     jid: 'AB12CD34',
     taxMap: TAX_MAP,
@@ -86,8 +86,9 @@ export async function napraviTenanta(db: Db, naziv = 'Test org'): Promise<Tenant
     sifra: 'K2',
     naziv: 'Kasa 2 (produkcija)',
     okruzenje: 'production',
-    pfrUrl: 'https://vpfr.production.test.invalid',
+    pfrUrl: 'https://vsdc.suf.purs.gov.rs',
     tajnaRef: 'live-sertifikat',
+    jid: 'AB12CD34',
     taxMap: TAX_MAP,
   });
   const t = await napraviApiKljuc(db, org, { naziv: 'test', okruzenje: 'test' });
@@ -101,6 +102,9 @@ export interface PokrenutApi {
   zatvori(): Promise<void>;
 }
 
+/** Lažni .pfx nema sertifikat, pa test zadaje šta bi pisalo u OID-u. */
+const urlIzSertifikata = (): string => 'https://vsdc.suf.purs.gov.rs/';
+
 export interface OpcijeApi {
   db: Db;
   http: HttpPort;
@@ -112,7 +116,7 @@ export interface OpcijeApi {
 export async function pokreniApi(o: OpcijeApi): Promise<PokrenutApi> {
   const config = testConfig(o.config);
   const app = await NestFactory.create(
-    ApiModule.register({ config, db: o.db, http: o.http, tajne: o.tajne ?? tajneZaTest(), ...(o.sat ? { sat: o.sat } : {}), log: tihiLog }),
+    ApiModule.register({ config, urlIzSertifikata, db: o.db, http: o.http, tajne: o.tajne ?? tajneZaTest(), ...(o.sat ? { sat: o.sat } : {}), log: tihiLog }),
     { logger: false },
   );
   podesiAplikaciju(app, config.serviceVersion);
@@ -125,6 +129,7 @@ export async function pokreniWorker(o: OpcijeApi & Pick<ZameneWorkera, 'sink'>):
   const app = await NestFactory.createApplicationContext(
     WorkerModule.register({
       config,
+      urlIzSertifikata,
       db: o.db,
       http: o.http,
       tajne: o.tajne ?? tajneZaTest(),
@@ -209,6 +214,14 @@ export async function sirovo<T>(url: string, org: string | undefined, posao: (c:
   } finally {
     await c.end();
   }
+}
+
+/** Id zapisa jezgra za javni (UUID) id računa. */
+export async function interniId(org: string, javniId: string): Promise<string> {
+  const r = await sirovo(OWNER_URL(), org, (c) => c.query<{ id: string }>('SELECT id FROM receipts WHERE public_id = $1', [javniId]));
+  const id = r.rows[0]?.id;
+  if (!id) throw new Error('nema računa');
+  return id;
 }
 
 /** Izvršava naredbu koja treba da padne i vraća SQLSTATE (transakcija se poništava). */

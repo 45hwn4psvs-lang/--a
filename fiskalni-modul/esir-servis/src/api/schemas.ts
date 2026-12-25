@@ -79,7 +79,7 @@ export type RefundacijaApi = z.infer<typeof refundacija>;
 const razlog = z.object({ code: z.string(), detail: z.string() });
 
 export const racunSema = z.object({
-  id: z.string().describe('Identifikator računa (isti je RequestId prema PFR-u).'),
+  id: z.string().describe('Identifikator računa (UUID koji dodeljuje server).'),
   object: z.literal('receipt'),
   type: z.enum(['normal', 'training', 'proforma', 'advance', 'copy', 'refund']),
   fiscal_type: z.enum(['Normal', 'Training', 'Proforma', 'Advance', 'Copy']).describe('invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training.'),

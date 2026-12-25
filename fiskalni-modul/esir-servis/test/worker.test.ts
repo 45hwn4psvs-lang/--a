@@ -66,8 +66,16 @@ afterAll(async () => {
 });
 
 const requestIdovi = (): string[] => pfr.zahteviPoPutanji('POST', '/api/v3/invoices').map((z) => z.zaglavlja.RequestId ?? '');
-/** Slanja jednog računa (RequestId je id zapisa); ostali računi na čekanju iz drugih testova ne smetaju. */
-const slanja = (id: string): string[] => requestIdovi().filter((x) => x === id);
+/** RequestId zapisa za javni id računa (javni id je UUID servera, a RequestId pravi jezgro). */
+const requestIdZa = async (javniId: string): Promise<string> => {
+  const r = await sirovo(OWNER_URL(), t.org, (c) => c.query<{ request_id: string }>('SELECT request_id FROM receipts WHERE public_id = $1', [javniId]));
+  return r.rows[0]?.request_id ?? '';
+};
+/** Slanja jednog računa; ostali računi na čekanju iz drugih testova ne smetaju. */
+const slanja = async (javniId: string): Promise<string[]> => {
+  const id = await requestIdZa(javniId);
+  return requestIdovi().filter((x) => x === id);
+};
 
 describe('worker: ponovno slanje', () => {
   it('PFR nedostupan (503): račun čeka, worker ga kasnije šalje ISTIM RequestId-em i izdaje', async () => {
@@ -76,7 +84,7 @@ describe('worker: ponovno slanje', () => {
     pfr.ponasanje = 'ok';
     expect(r.status).toBe(202);
     expect(r.telo.status).toBe('processing');
-    expect(slanja(r.telo.id)).toHaveLength(1);
+    expect(await slanja(r.telo.id)).toHaveLength(1);
 
     sat.napred(2 * 60 * MIN); // preko svakog odlaganja ponovnog pokušaja
     const ishod = await worker.obradiOrganizaciju(t.org);
@@ -85,7 +93,7 @@ describe('worker: ponovno slanje', () => {
     const posle = await klijent.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`);
     expect(posle.telo).toMatchObject({ status: 'issued', state: 'fiscalized' });
     expect(posle.telo.invoice_number).toMatch(/^FAKE0001-/);
-    expect(slanja(r.telo.id)).toHaveLength(2); // isti RequestId u oba slanja
+    expect(await slanja(r.telo.id)).toHaveLength(2); // isti RequestId u oba slanja
     expect(pfr.brojIzdatih).toBeGreaterThan(0);
   });
 
@@ -122,7 +130,7 @@ describe('worker: nepoznat ishod (isteklo posle slanja)', () => {
     pfr.ponasanje = 'ok';
     expect(r.status).toBe(202);
     expect(r.telo.status).toBe('outcome_unknown');
-    expect(slanja(r.telo.id)).toHaveLength(1);
+    expect(await slanja(r.telo.id)).toHaveLength(1);
 
     // u periodu mirovanja ništa se ne proverava i ne šalje
     const getovi = pfr.zahteviPoPutanji('GET', '/api/v3/invoices/').length;
@@ -138,7 +146,7 @@ describe('worker: nepoznat ishod (isteklo posle slanja)', () => {
     const posle = await klijent.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`);
     expect(posle.telo.status).toBe('issued');
     expect(posle.telo.invoice_number).toMatch(/^FAKE0001-/);
-    expect(slanja(r.telo.id)).toHaveLength(1); // nije poslato drugi put
+    expect(await slanja(r.telo.id)).toHaveLength(1); // nije poslato drugi put
   });
 
   it('PFR računa nema: posle provere (telo null) šalje se jednom, istim RequestId-em', async () => {
@@ -154,9 +162,9 @@ describe('worker: nepoznat ishod (isteklo posle slanja)', () => {
 
     const posle = await klijent.get<RacunSaKopijomApi>(`/v1/receipts/${r.telo.id}`);
     expect(posle.telo.status).toBe('issued');
-    expect(slanja(r.telo.id)).toHaveLength(2); // prvo slanje (isteklo) i jedno ponovljeno, isti RequestId
+    expect(await slanja(r.telo.id)).toHaveLength(2); // prvo slanje (isteklo) i jedno ponovljeno, isti RequestId
     // tačno jedan račun u PFR-u za taj RequestId
-    expect(pfr.racuni.get(r.telo.id)).toHaveLength(1);
+    expect(pfr.racuni.get(await requestIdZa(r.telo.id))).toHaveLength(1);
   });
 
   it('ponovljeni obilasci ne proveravaju češće od jednom po periodu mirovanja', async () => {
@@ -181,7 +189,10 @@ describe('tajne', () => {
     const kk = new Klijent(api.url, drugi.testKljuc);
     expect((await kk.post('/v1/receipts', prodajaTelo(drugi.sandboxMesto), noviKljuc())).status).toBe(201); // keš stopa
     // sandbox mesto upućuje na referencu koje nema u sefu
-    await db.uOrganizaciji(drugi.org, (tx) => tx.query(`UPDATE sales_points SET secret_ref = 'nema-me' WHERE id = $1`, [drugi.sandboxMesto]));
+    // referencu menja samo administrator baze, ne aplikacija (0005)
+    const vlasnik = new Db({ connectionString: OWNER_URL(), max: 1 });
+    await vlasnik.uOrganizaciji(drugi.org, (tx) => tx.query(`UPDATE sales_points SET secret_ref = 'nema-me' WHERE id = $1`, [drugi.sandboxMesto]));
+    await vlasnik.zatvori();
     const k = new Klijent(api.url, drugi.testKljuc);
     const pre = pfr.brojPostova;
     const r = await k.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(drugi.sandboxMesto), noviKljuc());

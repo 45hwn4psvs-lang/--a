@@ -9,7 +9,7 @@ import {
   Klijent,
   OWNER_URL,
   gotovinskaProdaja,
-  napraviTenanta,
+  interniId, napraviTenanta,
   noviKljuc,
   pokreniApi,
   prodajaTelo,
@@ -261,11 +261,13 @@ describe('izolacija kroz API i port jezgra', () => {
 
   it('PgSkladiste jedne organizacije ne vidi račune druge (po id-u, PFR broju, ključu, stanju, listi)', async () => {
     const skladisteA = new PgSkladiste(db, a.org);
-    expect(await skladisteA.procitaj(racunB.id)).toBeUndefined();
+    const idB = await interniId(b.org, racunB.id);
+    expect(await skladisteA.procitaj(idB)).toBeUndefined();
+    expect(await skladisteA.idZaJavni(racunB.id)).toBeUndefined();
     expect(await skladisteA.poPfrBroju(racunB.invoice_number as string)).toBeUndefined();
     expect(await skladisteA.poPfrBroju(racunA.invoice_number as string)).toBeDefined();
-    expect((await skladisteA.sviZapisi()).some((z) => z.id === racunB.id)).toBe(false);
-    expect((await skladisteA.uStanju(['FISCALIZED'])).some((z) => z.id === racunB.id)).toBe(false);
+    expect((await skladisteA.sviZapisi()).some((z) => z.id === idB)).toBe(false);
+    expect((await skladisteA.uStanju(['FISCALIZED'])).some((z) => z.id === idB)).toBe(false);
     expect(await skladisteA.lanacPorudzbine(`POR-${b.org}`)).toBeUndefined();
     expect(await skladisteA.lanacPorudzbine(`POR-${a.org}`)).toBeDefined();
     expect((await skladisteA.sviLanci()).map((l) => l.id)).toEqual([`lanac:${a.org}`]);

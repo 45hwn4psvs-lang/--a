@@ -1,5 +1,5 @@
-import { request as httpsRequest, type RequestOptions } from 'node:https';
-import { rootCertificates } from 'node:tls';
+import { Agent, globalAgent, request as httpsRequest, type AgentOptions, type RequestOptions } from 'node:https';
+import { createSecureContext, rootCertificates, type SecureContext, type TLSSocket } from 'node:tls';
 import { readFile } from 'node:fs/promises';
 import { X509Certificate } from 'node:crypto';
 import { HttpGreska, type HttpOdgovor, type HttpPort, type HttpZahtev } from '@e-most/fiskalno-jezgro';
@@ -23,7 +23,13 @@ const TLS_KODOVI = new Set([
 export interface NodeHttpsOpcije {
   /** Dodatni korenski sertifikati (PEM), pored sistemskih; npr. CA sandbox-a Poreske uprave. */
   dodatniCa?: string[];
+  /** HTTPS_PROXY / NO_PROXY; podrazumevano ono što je Node preuzeo uz NODE_USE_ENV_PROXY=1 (inače direktno). */
+  proxyEnv?: ProxyEnv;
 }
+
+export type ProxyEnv = Record<string, string | undefined>;
+
+const proxyProcesa = (): ProxyEnv | undefined => (globalAgent.options as { proxyEnv?: ProxyEnv }).proxyEnv;
 
 /** Učitava CA sertifikat iz fajla: PEM ili DER (.cer) → PEM. */
 export async function ucitajCa(putanja: string): Promise<string> {
@@ -40,12 +46,20 @@ export async function ucitajCa(putanja: string): Promise<string> {
  *    sigurno nije stigao;
  *  - posle_slanja: TLS je uspostavljen, pa je zahtev možda stigao (prekid, rok, reset).
  * Poruke grešaka ne sadrže zaglavlja, telo ni putanje sertifikata.
+ *
+ * Proxy: svaki zahtev ima svoj agent (bez keep-alive, pa je svaka veza novo rukovanje) sa `proxyEnv`. Kroz proxy Node
+ * predaje socket tek POSLE rukovanja sa PFR-om (CONNECT tunel), pa se to proverava pri dodeli socketa; neuspeh samog
+ * tunela ili rukovanja je `pre_slanja`.
+ * Sertifikat i lozinka idu u `SecureContext`, a zaglavlja (PAC) preko `setHeader`, pa ih nema u opcijama zahteva
+ * (koje Node ispisuje uz NODE_DEBUG=https).
  */
 export class NodeHttpsPort implements HttpPort {
   private readonly ca: string[] | undefined;
+  private readonly proxyEnv: ProxyEnv | undefined;
 
   constructor(opcije: NodeHttpsOpcije = {}) {
     this.ca = opcije.dodatniCa?.length ? [...rootCertificates, ...opcije.dodatniCa] : undefined;
+    this.proxyEnv = opcije.proxyEnv ?? proxyProcesa();
   }
 
   posalji(z: HttpZahtev): Promise<HttpOdgovor> {
@@ -62,22 +76,37 @@ export class NodeHttpsPort implements HttpPort {
         return;
       }
       const telo = z.telo === undefined ? undefined : Buffer.from(z.telo, 'utf8');
-      const zaglavlja: Record<string, string> = { ...z.zaglavlja };
-      if (telo) zaglavlja['Content-Length'] = String(telo.length);
-      const opcije: RequestOptions = {
+
+      // Pre veze: neispravan .pfx/lozinka mora da padne ovde (kroz tunel bi bacio van ovog Promise-a i oborio proces).
+      let secureContext: SecureContext;
+      try {
+        secureContext = createSecureContext({
+          minVersion: 'TLSv1.2',
+          ...(z.tls ? { pfx: Buffer.from(z.tls.pfx), passphrase: z.tls.lozinka } : {}),
+          ...(this.ca ? { ca: this.ca } : {}),
+        });
+      } catch {
+        // Poruka izvorne greške se ne prenosi.
+        reject(new HttpGreska('pre_slanja', 'tls', 'klijentski sertifikat nije moguće učitati'));
+        return;
+      }
+      let agent: Agent;
+      try {
+        agent = new Agent({ keepAlive: false, ...(this.proxyEnv ? { proxyEnv: this.proxyEnv } : {}) } as AgentOptions);
+      } catch {
+        reject(new HttpGreska('pre_slanja', 'mreza', 'neispravno podešavanje proxy-ja'));
+        return;
+      }
+      const opcije: RequestOptions & { secureContext: SecureContext } = {
         method: z.metod,
         hostname: url.hostname,
         port: url.port || 443,
         path: url.pathname + url.search,
-        headers: zaglavlja,
-        agent: false,
-        minVersion: 'TLSv1.2',
+        agent,
+        secureContext,
+        // Ograničava i uspostavljanje CONNECT tunela.
+        timeout: z.timeoutMs,
       };
-      if (z.tls) {
-        opcije.pfx = Buffer.from(z.tls.pfx);
-        opcije.passphrase = z.tls.lozinka;
-      }
-      if (this.ca) opcije.ca = this.ca;
 
       let uspostavljen = false;
       let zavrseno = false;
@@ -96,6 +125,7 @@ export class NodeHttpsPort implements HttpPort {
       let req: ReturnType<typeof httpsRequest>;
       try {
         req = httpsRequest(opcije, (res) => {
+          uspostavljen = true;
           const delovi: Buffer[] = [];
           let velicina = 0;
           res.on('data', (d: Buffer) => {
@@ -122,15 +152,20 @@ export class NodeHttpsPort implements HttpPort {
             });
           });
         });
+        for (const [ime, vrednost] of Object.entries(z.zaglavlja)) req.setHeader(ime, vrednost);
+        if (telo) req.setHeader('Content-Length', String(telo.length));
       } catch {
-        // Neispravan .pfx ili lozinka bacaju pri pravljenju konteksta; poruka izvorne greške se ne prenosi.
-        reject(new HttpGreska('pre_slanja', 'tls', 'klijentski sertifikat nije moguće učitati'));
+        // npr. nedozvoljen znak u zaglavlju: ništa nije poslato, a vrednost se ne prenosi u poruku.
+        reject(new HttpGreska('pre_slanja', 'mreza', 'zahtev nije moguće sastaviti'));
         return;
       }
       req.on('socket', (s) => {
-        s.once('secureConnect', () => {
-          uspostavljen = true;
-        });
+        // Kroz proxy socket stiže sa već završenim rukovanjem ('secureConnect' više neće doći); direktno još ne.
+        if ((s as TLSSocket).getFinished?.() !== undefined) uspostavljen = true;
+        else
+          s.once('secureConnect', () => {
+            uspostavljen = true;
+          });
       });
       req.on('error', neuspeh);
       rok.tajmer = setTimeout(() => {
@@ -146,6 +181,11 @@ export class NodeHttpsPort implements HttpPort {
 function klasifikuj(e: unknown, faza: 'pre_slanja' | 'posle_slanja'): HttpGreska {
   const kod = e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : '';
   const poruka = e instanceof Error ? e.message : '';
+  if (kod === 'ERR_PROXY_TUNNEL') {
+    const p = e as { statusCode?: number; proxyTunnelTimeout?: number };
+    // Poruka izvorne greške sadrži adresu proxy-ja, pa se ne prenosi.
+    return new HttpGreska(faza, p.proxyTunnelTimeout ? 'timeout' : 'mreza', `proxy tunel nije uspostavljen${p.statusCode ? ` (${p.statusCode})` : ''}`);
+  }
   if (TLS_KODOVI.has(kod) || kod.startsWith('ERR_TLS') || kod.startsWith('ERR_SSL') || /alert|handshake|certificate|ssl/i.test(poruka)) {
     return new HttpGreska(faza, 'tls', `TLS greška${kod ? ` (${kod})` : ''}`);
   }
