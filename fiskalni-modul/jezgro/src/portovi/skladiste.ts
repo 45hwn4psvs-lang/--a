@@ -5,6 +5,16 @@ import type { FilterRacuna, RezultatPretrage, Stranica } from '../servis/pretrag
 
 export type Rezervacija = { nov: true } | { nov: false; zapisId: string; hesTela: string };
 
+/** Samo ono što traži provera niza `totalCounter` (bez celog zapisa). */
+export interface BrojacRacuna {
+  zapisId: string;
+  /** `signedBy`, a bez njega `requestedBy`. */
+  potpisnik: string;
+  totalCounter: number;
+  /** PFR vreme računa. */
+  vreme: Date;
+}
+
 /**
  * Skladište zapisa, ograničeno na jednu organizaciju. E-most implementira nad bazom.
  *
@@ -39,8 +49,16 @@ export interface Skladiste {
    * ne ugnežđuje. Bez nje brava važi samo unutar jednog procesa.
    */
   zakljucano?<T>(predmet: string, posao: () => Promise<T>): Promise<T>;
-  /** Neobavezno: izdati računi sa PFR vremenom od `od` (provera niza `totalCounter`). */
-  izdatiOd?(od: Date): Promise<ZapisRacuna[]>;
+  /**
+   * Neobavezno: izdati računi e-mosta sa PFR vremenom od `od`, samo polja za proveru niza `totalCounter`
+   * (bez njega jezgro čita sve izdate zapise).
+   */
+  brojaciOd?(od: Date): Promise<BrojacRacuna[]>;
+  /**
+   * Neobavezno: dodaje stavku samo ako u organizaciji još nema iste (`dogadjaj`, `detalj`); `false` = već
+   * postoji. Atomično i među procesima (jedinstven indeks).
+   */
+  dodajTokJednom?(t: ZapisToka): Promise<boolean>;
   /** Neobavezno: svi zapisi porudžbine; bez njega jezgro pretražuje sve. */
   poPorudzbini?(porudzbina: string): Promise<ZapisRacuna[]>;
   poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined>;

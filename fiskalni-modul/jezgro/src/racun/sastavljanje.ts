@@ -86,11 +86,6 @@ export function zahtevajReferencu(vrsta: VrstaRacuna, transakcija: Transakcija, 
   }
 }
 
-/** Porez sadržan u bruto iznosu: bruto × stopa / (100% + stopa), half-up. */
-export function porezIzBruto(bruto: Para, stopa: number): Para {
-  return izBigInt(podeliZaokruzi(BigInt(bruto) * BigInt(stopa), 10000n + BigInt(stopa)));
-}
-
 /**
  * Porez po oznaci kao što ga računa V-PFR (sandbox 2026-12-25, 22 računa, dokazi E-09):
  * po stavci porez = ukupno × stopa / (100% + stopa) zaokružen na 4 decimale (half-up),

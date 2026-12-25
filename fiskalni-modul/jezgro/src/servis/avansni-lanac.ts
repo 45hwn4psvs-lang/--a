@@ -2,8 +2,9 @@ import type { AvansniLanac, DokumentLanca, StanjeLanca } from '../domen/avans.js
 import { FiskalnaGreska } from '../domen/greske.js';
 import { JEDAN_KOMAD } from '../domen/kolicina.js';
 import { izBigInt, NULA, type Para } from '../domen/novac.js';
-import type { PimOznaka, Placanje, PoreskaStopa, VrstaRacuna, Transakcija } from '../domen/tipovi.js';
+import { PIM_OZNAKE, type PimOznaka, type Placanje, type PoreskaStopa, type VrstaRacuna, type Transakcija } from '../domen/tipovi.js';
 import type { Kupac } from '../domen/zahtev.js';
+import type { TabelaPimUPU } from '../mapiranje/poreske-oznake.js';
 import { poreziPoOznaci, type PripremljenRacun, type Referenca } from '../racun/sastavljanje.js';
 
 export type PoOznaci = Record<string, Para>;
@@ -124,9 +125,17 @@ const SIFRA_AVANSA: Record<PimOznaka, string> = { S20: '10', S10: '11', Z: '12',
 // PFR sam dopisuje oznaku uz naziv u žurnalu („10: Аванс (Ђ)“). Ako je i mi pošaljemo, ispadne dvaput (sandbox 2026-12-25).
 export const nazivAvansa = (kategorija: PimOznaka): string => `${SIFRA_AVANSA[kategorija]}: Аванс`;
 
-/** Za lanac bez sačuvanih naziva (uvezen avans): kategorija se čita iz stope i oznake. */
-const nazivPoStopi = (oznaka: string, stopa: number): string =>
-  nazivAvansa(stopa === 2000 ? 'S20' : stopa === 1000 ? 'S10' : oznaka === 'А' ? 'OE' : 'E');
+/**
+ * Za lanac bez sačuvanih naziva (uvezen avans): kategorija se čita iz tabele PIM → PU mesta, ne iz stope
+ * (stope se menjaju). Bez veze u tabeli nema podrazumevane šifre.
+ */
+function nazivIzTabele(oznaka: string, pim: TabelaPimUPU): string {
+  const kategorija = PIM_OZNAKE.find((k) => pim[k] === oznaka);
+  if (!kategorija) {
+    throw new FiskalnaGreska('NEISPRAVNO_PODESAVANJE', `Oznaka ${oznaka} nije povezana ni sa jednom PIM oznakom; naziv avansa se ne može odrediti.`);
+  }
+  return nazivAvansa(kategorija);
+}
 
 /** Nazivi redova po oznaci iz dokumenata lanca. */
 export function naziviLanca(l: AvansniLanac): Record<string, string> {
@@ -146,11 +155,13 @@ export function racunAvansa(o: {
   referenca?: Referenca;
   napomena?: string;
   nazivi?: Record<string, string>;
+  /** Tabela PIM → PU mesta lanca: za oznake bez sačuvanog naziva. */
+  pim: TabelaPimUPU;
 }): PripremljenRacun {
   const oznake = Object.keys(o.poOznaci).filter((k) => (o.poOznaci[k] ?? NULA) > 0).sort();
   const stavke = oznake.map((oz) => {
     const iznos = o.poOznaci[oz] ?? NULA;
-    const naziv = o.nazivi?.[oz] ?? nazivPoStopi(oz, o.stope[oz] ?? 0);
+    const naziv = o.nazivi?.[oz] ?? nazivIzTabele(oz, o.pim);
     return { naziv, kolicina: JEDAN_KOMAD, cena: iznos, ukupno: iznos, oznake: [oz] };
   });
   const zaPorez = stavke.map((s) => {

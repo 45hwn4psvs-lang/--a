@@ -1,4 +1,6 @@
+import { FiskalnaGreska, type Logger } from '@e-most/fiskalno-jezgro';
 import pg from 'pg';
+import { JsonLogger } from '../ports/json-logger.js';
 
 const { Pool } = pg;
 
@@ -15,7 +17,18 @@ export interface DbOpcije {
   max?: number;
   /** Ime aplikacije u pg_stat_activity (api / worker). */
   applicationName?: string;
+  /** Najduže čekanje na advisory bravu; posle toga `U_OBRADI` (ponoviti). */
+  lockTimeoutMs?: number;
+  /** Najduže čekanje na konekciju (nova ili slobodna iz pool-a). */
+  connectTimeoutMs?: number;
+  /** Za alarm o izgubljenoj bravi. */
+  log?: Logger;
 }
+
+const PODRAZUMEVANI_LOCK_TIMEOUT_MS = 30_000;
+const PODRAZUMEVANI_CONNECT_TIMEOUT_MS = 10_000;
+const LOCK_NOT_AVAILABLE = '55P03';
+const zauzeto = (): FiskalnaGreska => new FiskalnaGreska('U_OBRADI', 'Ista prodaja se upravo obrađuje; ponovite uskoro.');
 
 /**
  * Pristup bazi pod ulogom esir_app. Svaka operacija nad podacima tenanta ide kroz `uOrganizaciji`:
@@ -27,10 +40,17 @@ export class Db {
   /** Poseban pool: posao pod bravom koristi glavni, pa oni koji čekaju bravu ne mogu da ga iscrpe. */
   private readonly brave: pg.Pool;
 
+  private readonly lockTimeoutMs: number;
+  private readonly log: Logger;
+
   constructor(opcije: DbOpcije) {
+    this.lockTimeoutMs = Math.max(1, Math.trunc(opcije.lockTimeoutMs ?? PODRAZUMEVANI_LOCK_TIMEOUT_MS));
+    this.log = opcije.log ?? new JsonLogger();
+    const connectionTimeoutMillis = opcije.connectTimeoutMs ?? PODRAZUMEVANI_CONNECT_TIMEOUT_MS;
     this.pool = new Pool({
       connectionString: opcije.connectionString,
       max: opcije.max ?? 20,
+      connectionTimeoutMillis,
       ...(opcije.applicationName ? { application_name: opcije.applicationName } : {}),
     });
     // Greška na praznoj konekciji (npr. restart baze) ne sme da obori proces.
@@ -38,14 +58,25 @@ export class Db {
     this.brave = new Pool({
       connectionString: opcije.connectionString,
       max: opcije.max ?? 20,
+      connectionTimeoutMillis,
+      // Poluotvorena veza ne sme da zaglavi proveru brave; čekanje na samu bravu prekida `lock_timeout`.
+      query_timeout: this.lockTimeoutMs + 5_000,
+      keepAlive: true,
       ...(opcije.applicationName ? { application_name: `${opcije.applicationName}-brava` } : {}),
     });
     this.brave.on('error', () => undefined);
   }
 
-  /** Advisory lock po predmetu, zajednički svim procesima nad bazom; traje dok traje `posao`. Ne ugnežđuje se. */
+  /**
+   * Advisory lock po predmetu, zajednički svim procesima nad bazom; traje dok traje `posao`. Ne ugnežđuje se.
+   * Brava je na zasebnoj konekciji, pa se posle posla proverava da je još drži: ako je veza u međuvremenu pukla,
+   * drugi proces je mogao da radi uporedo, i posao se ne proglašava uspelim.
+   */
   async podBravom<T>(predmet: string, posao: () => Promise<T>): Promise<T> {
-    const c = await this.brave.connect();
+    const c = await this.brave.connect().catch((e: unknown) => {
+      if (e instanceof Error && e.message.includes('timeout')) throw zauzeto();
+      throw e;
+    });
     const prekid = (): void => undefined;
     c.on('error', prekid);
     let ispravna = true;
@@ -53,8 +84,21 @@ export class Db {
       await c.query('BEGIN');
       // Posao može da čeka PFR; transakcija koja samo drži bravu ne sme zbog toga da bude prekinuta.
       await c.query('SET LOCAL idle_in_transaction_session_timeout = 0');
-      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [predmet]);
-      return await posao();
+      await c.query(`SET LOCAL lock_timeout = ${this.lockTimeoutMs}`);
+      try {
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [predmet]);
+      } catch (e) {
+        if ((e as { code?: string }).code === LOCK_NOT_AVAILABLE) throw zauzeto();
+        throw e;
+      }
+      const rezultat = await posao();
+      if (!(await this.drziBravu(c))) {
+        ispravna = false;
+        // Predmet se ne loguje (nosi broj porudžbine).
+        this.log.error('fiskal: alarm: brava je izgubljena dok je posao trajao', { alarm: 'brava_izgubljena' });
+        throw new FiskalnaGreska('BRAVA_IZGUBLJENA', 'Veza sa bazom je prekinuta tokom obrade; ponovite zahtev.');
+      }
+      return rezultat;
     } finally {
       try {
         await c.query('COMMIT');
@@ -63,6 +107,17 @@ export class Db {
       }
       c.removeListener('error', prekid);
       c.release(!ispravna);
+    }
+  }
+
+  private async drziBravu(c: pg.PoolClient): Promise<boolean> {
+    try {
+      const r = await c.query<{ drzi: boolean }>(
+        `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted) AS drzi`,
+      );
+      return r.rows[0]?.drzi === true;
+    } catch {
+      return false;
     }
   }
 

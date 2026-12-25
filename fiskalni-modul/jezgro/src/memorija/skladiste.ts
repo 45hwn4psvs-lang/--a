@@ -96,6 +96,13 @@ export class MemorijskoSkladiste implements Skladiste {
     this.dnevnik.push(kopija(t));
   }
 
+  async dodajTokJednom(t: ZapisToka): Promise<boolean> {
+    // Bez `await` pre provere: u jednoj niti je ovo atomično.
+    if (this.dnevnik.some((x) => x.dogadjaj === t.dogadjaj && x.detalj === t.detalj)) return false;
+    this.dnevnik.push(kopija(t));
+    return true;
+  }
+
   async tok(zapisId: string): Promise<ZapisToka[]> {
     return this.dnevnik.filter((t) => t.zapisId === zapisId).map(kopija);
   }

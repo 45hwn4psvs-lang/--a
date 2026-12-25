@@ -27,7 +27,7 @@ import {
 const MIN = 60_000;
 const DAN = 24 * 60 * MIN;
 /** live_ ključ izdaje samo uz rešenje PU i ESIR broj. */
-const PRODUKCIJA = { resenjePU: { broj: '123-45/2027', ibEsir: 'IB-TEST-01', verzija: '0.1.0' }, esirBroj: 'IB-TEST-01/0.1.0' };
+const PRODUKCIJA = { resenjePU: { broj: '123-45/2027', ibEsir: 'IB-TEST-01', verzija: '1.0.0' }, esirBroj: 'IB-TEST-01/1.0.0' };
 type Greska = { error: { code: string; details?: Record<string, never> } };
 
 let db: Db;
@@ -219,6 +219,9 @@ describe('zamena sertifikata (nalaz 3)', () => {
     sat.napred(3 * MIN);
     await worker.obradiOrganizaciju(tenant.org);
     expect((await k.get<RacunSaKopijomApi>(`/v1/receipts/${r.id}`)).telo.status).toBe('issued');
+    // Izdat posle ponovljenog slanja: zamena čeka i naknadnu proveru od 24 h (pregled 4).
+    sat.napred(25 * 60 * MIN);
+    await worker.obradiOrganizaciju(tenant.org);
     await saAdminom((c) => zameniSertifikat(c, o));
     const ref = await sirovo(APP_URL(), tenant.org, (c) => c.query<{ secret_ref: string }>('SELECT secret_ref FROM sales_points WHERE id = $1', [tenant.sandboxMesto]));
     expect(ref.rows[0]?.secret_ref).toBe('novi-sertifikat');

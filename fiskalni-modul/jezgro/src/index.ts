@@ -73,7 +73,7 @@ export { LpfrConnector } from './pfr/lpfr-connector.js';
 export { HttpGreska, type HttpPort, type HttpZahtev, type HttpOdgovor } from './portovi/http.js';
 export type { SecretStore, TajneMesta } from './portovi/tajne.js';
 export type { Logger, Polja } from './portovi/log.js';
-export type { Skladiste, Rezervacija } from './portovi/skladiste.js';
+export type { Skladiste, Rezervacija, BrojacRacuna } from './portovi/skladiste.js';
 export type { Outbox, Dogadjaj, VrstaDogadjaja } from './portovi/outbox.js';
 export type { Clock } from './portovi/sat.js';
 export type { CertificateReader, PodaciSertifikata } from './portovi/sertifikat.js';

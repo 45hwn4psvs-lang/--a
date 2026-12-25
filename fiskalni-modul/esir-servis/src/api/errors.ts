@@ -23,6 +23,8 @@ const KODOVI_JEZGRA: Partial<Record<KodGreske, { status: number; code: string }>
   U_OBRADI: { status: 409, code: 'request_in_progress' },
   PRODAJA_ZAUZETA: { status: 409, code: 'sale_already_recorded' },
   PRODAJA_NA_PROVERI: { status: 409, code: 'sale_pending_check' },
+  PRODAJA_BLOKIRANA: { status: 409, code: 'sale_blocked_needs_operator' },
+  BRAVA_IZGUBLJENA: { status: 409, code: 'concurrent_update' },
   POSTOJI_DUPLIKAT: { status: 409, code: 'duplicate_exists' },
   NEPOZNAT_RACUN: { status: 404, code: 'original_not_found' },
   NEPOZNATO_MESTO: { status: 404, code: 'sales_point_not_found' },

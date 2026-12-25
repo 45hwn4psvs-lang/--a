@@ -55,7 +55,7 @@ export class CoreModule {
         { provide: CONFIG, useValue: z.config },
         {
           provide: DB,
-          useValue: z.db ?? new Db({ connectionString: z.config.databaseUrl, max: z.config.poolMax, applicationName: z.proces ?? 'esir' }),
+          useValue: z.db ?? new Db({ connectionString: z.config.databaseUrl, max: z.config.poolMax, applicationName: z.proces ?? 'esir', ...(z.log ? { log: z.log } : {}) }),
         },
         { provide: DB_VLASNISTVO, useValue: z.db === undefined },
         ZatvaranjeBaze,

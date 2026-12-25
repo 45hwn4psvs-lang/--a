@@ -9,7 +9,10 @@ const sema = z.object({
   PORT: CELO(3000),
   HOST: z.string().default('0.0.0.0'),
   ESIR_DB_POOL_MAX: CELO(20),
-  /** Putanja do fajla sa tajnama (npr. /root/.esir-sandbox/sandbox.env). Sadržaj se nikad ne učitava u env. */
+  /**
+   * Putanja do fajla sa tajnama (npr. /root/.esir-sandbox/sandbox.env). Sadržaj se nikad ne učitava u env.
+   * Zaseban sertifikat po ESIR-u: isti ne sme da koristi nijedan drugi sistem (provera niza `totalCounter`).
+   */
   ESIR_SANDBOX_ENV: z.string().min(1).optional(),
   /** Dodatni korenski sertifikati (PEM ili DER), odvojeni zarezom. */
   ESIR_EXTRA_CA_FILES: z.string().optional(),

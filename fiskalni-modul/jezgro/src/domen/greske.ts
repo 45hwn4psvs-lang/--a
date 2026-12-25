@@ -31,6 +31,10 @@ export type KodGreske =
   | 'PRODAJA_ZAUZETA'
   /** Prolazno: raniji dokument iste prodaje još nije proveren kod PU; ponoviti kasnije. */
   | 'PRODAJA_NA_PROVERI'
+  /** Raniji dokument iste prodaje ne može da se proveri bez odluke operatera: ponavljanje ne pomaže. */
+  | 'PRODAJA_BLOKIRANA'
+  /** Brava skladišta je izgubljena dok je posao trajao (npr. prekinuta veza sa bazom). */
+  | 'BRAVA_IZGUBLJENA'
   /** Za istu prodaju kod PU postoji još jedan račun; prvo se ispravlja (stornira) duplikat. */
   | 'POSTOJI_DUPLIKAT';
 

@@ -134,13 +134,14 @@ export class ReceiptsService {
 
   /**
    * Zauzeta prodaja i duplikat: uz kod greške ide i račun koji smeta (javni id, status, PFR broj), a za prolazno
-   * zauzeće i `Retry-After`. Interni ključevi jezgra ne izlaze iz servisa.
+   * zauzeće i `Retry-After` (blokada koja čeka operatera ga nema). Interni ključevi jezgra ne izlaze iz servisa.
    */
   async saDetaljima<T>(fiscal: OrgFiscal, posao: () => Promise<T>): Promise<T> {
     try {
       return await posao();
     } catch (e) {
-      if (!jeFiskalnaGreska(e) || (e.kod !== 'PRODAJA_ZAUZETA' && e.kod !== 'PRODAJA_NA_PROVERI' && e.kod !== 'POSTOJI_DUPLIKAT')) throw e;
+      const saRacunom = ['PRODAJA_ZAUZETA', 'PRODAJA_NA_PROVERI', 'PRODAJA_BLOKIRANA', 'POSTOJI_DUPLIKAT'];
+      if (!jeFiskalnaGreska(e) || !saRacunom.includes(e.kod)) throw e;
       const d = (e.detalji ?? {}) as { zapisId?: string; duplikati?: { zapisId: string }[] };
       const poruka = e.message.replace(/^[A-Z_]+: /, '');
       const opisi = async (ids: string[]) => {
@@ -153,6 +154,7 @@ export class ReceiptsService {
       }
       const [nosilac] = d.zapisId ? await opisi([d.zapisId]) : [];
       if (e.kod === 'PRODAJA_ZAUZETA') throw new ApiProblem(409, 'sale_already_recorded', poruka, nosilac ? { receipt: nosilac } : undefined);
+      if (e.kod === 'PRODAJA_BLOKIRANA') throw new ApiProblem(409, 'sale_blocked_needs_operator', poruka, nosilac ? { receipt: nosilac } : undefined);
       throw new ApiProblem(409, 'sale_pending_check', poruka, nosilac ? { receipt: nosilac } : undefined, {
         'Retry-After': String(Math.ceil(this.cfg.reconcileQuietMs / 1000)),
       });

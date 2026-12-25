@@ -24,8 +24,8 @@ import {
   type Tenant,
 } from './support/helpers.js';
 
-const ESIR = 'IB-TEST-01/0.1.0';
-const RESENJE = { broj: '123-45/2027', ibEsir: 'IB-TEST-01', verzija: '0.1.0' };
+const ESIR = 'IB-TEST-01/1.0.0';
+const RESENJE = { broj: '123-45/2027', ibEsir: 'IB-TEST-01', verzija: '1.0.0' };
 const KUPAC = { id: '10:123456789' };
 const MIN = 60_000;
 
@@ -497,7 +497,7 @@ describe('ESIR broj', () => {
 
   it('podešavanje: oba polja, bez kose crte, u skladu sa rešenjem PU', () => {
     const osnova = { DATABASE_URL: 'postgres://x/y' };
-    expect(ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '0.1.0' }).esirBroj).toBe('80/0.1.0');
+    expect(ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '1.0.0' }).esirBroj).toBe('80/1.0.0');
     expect(() => ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '2.0.0' })).toThrow('ESIR_VERZIJA');
     expect(ucitajConfig({ ...osnova, ESIR_IB: '80', ESIR_VERZIJA: '2.0.0', ESIR_VERZIJA_IZRICITA: '1' }).esirBroj).toBe('80/2.0.0');
     expect(ucitajConfig(osnova).esirBroj).toBeUndefined();

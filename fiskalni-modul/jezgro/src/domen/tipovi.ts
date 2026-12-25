@@ -101,7 +101,9 @@ export type RazlogZaPregledKod =
   | 'ogranicenje_ponavljanja'
   | 'identitet_pfr_promenjen'
   /** Zamena čeka jer se raniji dokument iste prodaje ne može proveriti kod PU. */
-  | 'raniji_neproveren';
+  | 'raniji_neproveren'
+  /** GET po računu ni 24 h posle slanja ne daje odgovor. */
+  | 'provera_bez_odgovora';
 
 export interface RazlogZaPregled {
   kod: RazlogZaPregledKod;

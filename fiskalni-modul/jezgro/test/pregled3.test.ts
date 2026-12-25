@@ -272,7 +272,7 @@ describe('R3-5 posle 401/403 i zamene sertifikata', () => {
       await s.izdaj(zahtev());
       if (nacin === 'prepisan') prepisi();
       else novaReferenca();
-      expect(await greska(s.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_NA_PROVERI');
+      expect(await greska(s.izdaj(zahtev({ kljucIdempotentnosti: 'k2' })))).toBe('PRODAJA_BLOKIRANA');
       await s.odbaci('k1', { operater: 'ana', razlog: 'nov sertifikat' });
       expect((await s.izdaj(zahtev({ kljucIdempotentnosti: 'k3' }))).stanje).toBe('REJECTED');
     }

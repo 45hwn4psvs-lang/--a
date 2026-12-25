@@ -65,6 +65,8 @@ export class AdvancesService {
     const kljuc = this.racuni.kljucJezgra(auth, idemKljuc);
     const zahtev = (vreme: Date) => zahtevJezgra(b, kljuc, mesto.mesto.id, vreme, porudzbina, true, true);
     zahtev(this.sat.sad()); // samo provera iznosa i kupca
+    // Nazivi avansa bez sačuvanog naziva (uvezen lanac) čitaju se iz PIM tabele mesta lanca.
+    fiscal.zaAvans(mesto.mesto.id);
 
     // Jezgro je idempotentno po ovom ključu: ponovljen zahtev vraća iste račune, ili šalje konačni koji nedostaje.
     const izvrsi = async (vreme: Date): Promise<Ishod<ZatvaranjeApi> & { zapisId: string }> => {
@@ -102,6 +104,7 @@ export class AdvancesService {
     const kljuc = this.racuni.kljucJezgra(auth, idemKljuc);
     const kupac = kupacJezgra(b.buyer, { dozvoljenoPolje: false });
     const placanja = placanjaRefundacijeIzTela(b);
+    fiscal.zaAvans(mesto.mesto.id);
     let poOznaci: Record<string, ReturnType<typeof para>> | undefined;
     if (b.specification) {
       // Jezgro vodi lanac po oznaci stope sa PFR-a; API prima PIM oznaku kao i pri uplati.

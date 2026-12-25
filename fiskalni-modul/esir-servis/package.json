@@ -1,6 +1,6 @@
 {
   "name": "@e-most/esir-servis",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "ESIR servis (faza 1): NestJS API i worker nad fiskalnim jezgrom, PostgreSQL sa RLS-om.",
@@ -17,7 +17,8 @@
     "pg:test:start": "bash scripts/pg-test-cluster.sh start",
     "pg:test:stop": "bash scripts/pg-test-cluster.sh stop",
     "sandbox:smoke": "tsx scripts/sandbox-smoke.ts",
-    "uzorci": "tsx scripts/uzorci.ts"
+    "uzorci": "tsx scripts/uzorci.ts",
+    "avans:100": "tsx scripts/avans-100.ts"
   },
   "dependencies": {
     "@e-most/fiskalno-jezgro": "file:../jezgro",

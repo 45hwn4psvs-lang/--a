@@ -2,6 +2,7 @@ import {
   FiskalnaGreska,
   odgovaraFilteru,
   type AvansniLanac,
+  type BrojacRacuna,
   type FilterRacuna,
   type PoreskeStope,
   type Rezervacija,
@@ -239,8 +240,21 @@ export class PgSkladiste implements Skladiste {
     );
   }
 
-  izdatiOd(od: Date): Promise<ZapisRacuna[]> {
-    return this.citaj(`SELECT payload FROM receipts WHERE state = 'FISCALIZED' AND issued_at >= $1 AND ${uOkruzenju(2)}`, [od, this.okruzenje ?? null]);
+  /** Samo potpisnik, brojač, vreme i id (indeks `receipts_issued_idx`); ceo zapis sa žurnalom se ne prenosi. */
+  async brojaciOd(od: Date): Promise<BrojacRacuna[]> {
+    const r = await this.u((tx) =>
+      tx.query<{ id: string; potpisnik: string; brojac: string; issued_at: Date }>(
+        `SELECT id, COALESCE(payload->'rezultat'->>'signedBy', payload->'rezultat'->>'requestedBy') AS potpisnik,
+                payload->'rezultat'->>'totalCounter' AS brojac, issued_at
+           FROM receipts
+          WHERE organization_id = $1 AND state = 'FISCALIZED' AND issued_at >= $2 AND provider = 'emost'
+            AND payload->'rezultat'->>'totalCounter' IS NOT NULL
+            AND COALESCE(payload->'rezultat'->>'signedBy', payload->'rezultat'->>'requestedBy') IS NOT NULL
+            AND ${uOkruzenju(3)}`,
+        [this.organizationId, od, this.okruzenje ?? null],
+      ),
+    );
+    return r.rows.map((x) => ({ zapisId: x.id, potpisnik: x.potpisnik, totalCounter: Number(x.brojac), vreme: x.issued_at }));
   }
 
   async poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined> {
@@ -284,6 +298,18 @@ export class PgSkladiste implements Skladiste {
 
   async dodajTok(t: ZapisToka): Promise<void> {
     await this.u((tx) => this.upisiTok(tx, t));
+  }
+
+  /** Jedinstvenost daje indeks (`receipt_events_gap_uq`), pa važi i među procesima. */
+  async dodajTokJednom(t: ZapisToka): Promise<boolean> {
+    const r = await this.u((tx) =>
+      tx.query(
+        `INSERT INTO receipt_events (organization_id, receipt_id, at, event, detail) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT DO NOTHING`,
+        [this.organizationId, t.zapisId, t.vreme, t.dogadjaj, t.detalj ?? null],
+      ),
+    );
+    return r.rowCount === 1;
   }
 
   async tok(zapisId: string): Promise<ZapisToka[]> {

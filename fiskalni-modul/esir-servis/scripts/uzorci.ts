@@ -380,28 +380,30 @@ try {
     if (r) await uzorak(id, r);
   }
 
-  // Avansi. Reklama (R-069) nije deo zahteva PFR-u: dodaje je prikaz ispod žurnala.
+  // Avansi. Reklama (R-069) nije deo zahteva PFR-u: dodaje je prikaz ispod žurnala. Oblik teksta je kao u primeru PU:
+  // na avansnom računu artikli sa iznosima (širina žurnala, 40 znakova), na konačnom poslednji avansni račun.
+  const artikal = (naziv: string, iznos: string): string => `* ${naziv}`.padEnd(39 - iznos.length) + ` ${iznos}`;
   const uplata = (iznos: string) => ({
     cashier: KASIR,
     channel: 'web',
     specification: [{ tax_category: 'S20', amount: iznos }],
     payments: [{ method: 'wire_transfer', amount: iznos }],
   });
-  const avans = async (id: string, iznos: string, p: Record<string, unknown>): Promise<AvansApi | undefined> => {
+  const avans = async (id: string, iznos: string, reklama: string, p: Record<string, unknown>): Promise<AvansApi | undefined> => {
     const r = await izdaj<AvansApi>([id], '/v1/advances', {
       ...uplata(iznos),
       sales_point_id: prodajnoMesto,
       order_ref: `UZ-${pokretanje}-${id}`,
       ...p,
     });
-    if (r) await uzorak(id, r, 'Аванс за: Tapeta Procuratie 114/8016, 2 ком');
+    if (r) await uzorak(id, r, reklama);
     return r;
   };
 
-  const ap = await avans('U-13', '10000.00', { buyer: KUPAC, order_total: '29000.00' });
-  await avans('U-14', '3000.00', {});
+  const ap = await avans('U-13', '10000.00', artikal('Tapeta 114/8016, 2 ком', '29.000,00'), { buyer: KUPAC, order_total: '29000.00' });
+  await avans('U-14', '3000.00', artikal('Tapeta 114/8016, 1 ком', '14.500,00'), {});
   // U-15: uplata primljena dan ranije (ESIR vreme, R-057).
-  await avans('U-15', '5000.00', { buyer: KUPAC, paid_at: stanje.paidAt });
+  await avans('U-15', '5000.00', artikal('Tapeta 114/8016, 1 ком', '14.500,00'), { buyer: KUPAC, paid_at: stanje.paidAt });
 
   // U-16 + U-17: zatvaranje U-13 (AP → AR → PP).
   const poslednjiAp = racuni['U-13'];
@@ -421,8 +423,14 @@ try {
     );
     if (z) {
       await uzorak('U-16', z.advance_refund, `Аванс рачун: ${poslednjiAp.invoice_number}`);
-      const datum = new Date(poslednjiAp.issued_at as string).toLocaleDateString('sr-RS', { timeZone: 'Europe/Belgrade' });
-      await uzorak('U-17', z.final_receipt, `Последњи аванс рачун: ${poslednjiAp.invoice_number} од ${datum}`);
+      // dd.mm.yyyy (de-DE daje baš taj oblik).
+      const datum = new Date(poslednjiAp.issued_at as string).toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'Europe/Belgrade',
+      });
+      await uzorak('U-17', z.final_receipt, `Последњи авансни рачун ${poslednjiAp.invoice_number} ${datum}`);
     }
   } else {
     bezOriginala('U-16', 'U-13');

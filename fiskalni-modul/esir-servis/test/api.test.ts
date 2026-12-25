@@ -5,7 +5,7 @@ import type { RacunSaKopijomApi } from '../src/api/schemas.js';
 import { FakePfr } from './support/fake-pfr.js';
 import { APP_URL, Klijent, gotovinskaProdaja, napraviTenanta, noviKljuc, pokreniApi, prodajaTelo, type PokrenutApi, type Tenant } from './support/helpers.js';
 
-const RESENJE = { broj: '123-45/2027', ibEsir: 'IB-TEST-01', verzija: '0.1.0' };
+const RESENJE = { broj: '123-45/2027', ibEsir: 'IB-TEST-01', verzija: '1.0.0' };
 
 let db: Db;
 let pfr: FakePfr;

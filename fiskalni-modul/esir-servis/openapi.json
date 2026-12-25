@@ -2964,7 +2964,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5641,7 +5641,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8345,7 +8345,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9477,7 +9477,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10602,7 +10602,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11663,7 +11663,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15840,7 +15840,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19107,7 +19107,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22462,7 +22462,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25683,7 +25683,7 @@
             }
           },
           "409": {
-            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
+            "description": "Konflikt: Idempotency-Key je već upotrebljen za drugo telo, zahtev je još u obradi, radnja nije dozvoljena, ili: sale_already_recorded (trajno: ista porudžbina već ima drugi račun, ili je refundirana a nema reissue/deo), sale_pending_check (prolazno, uz Retry-After: raniji račun prodaje se još proverava kod PU), sale_blocked_needs_operator (ne ponavljati: raniji račun prodaje ne može da se proveri; operater presuđuje na details.receipt preko reject, a kad PFR ne daje odgovor reject je dozvoljen tek 24 h posle slanja), duplicate_exists (prvo stornirati duplikat). details nosi račun koji smeta.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26164,7 +26164,7 @@
   "info": {
     "title": "ESIR servis",
     "description": "Fiskalizacija računa preko V-PFR-a. Autentifikacija: `Authorization: Bearer <API ključ>`; ključ `test_…` radi samo prema sandbox-u (sve vrste, uključujući obuku), `live_…` samo prema produkciji. Svaki POST traži `Idempotency-Key`.",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "contact": {}
   },
   "tags": [],

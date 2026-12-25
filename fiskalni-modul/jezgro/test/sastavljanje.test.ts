@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sastaviRacun, porezIzBruto, poreziPoOznaci, type Tabele } from '../src/racun/sastavljanje.js';
+import { sastaviRacun, poreziPoOznaci, type Tabele } from '../src/racun/sastavljanje.js';
 import { rasporediPopust } from '../src/racun/popust.js';
 import { proveriKupca } from '../src/racun/kupac.js';
 import { para, parseDinari } from '../src/domen/novac.js';
@@ -56,7 +56,7 @@ describe('sastavljanje računa', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.racun.stavke.map((s) => s.ukupno)).toEqual([93333, 46667]);
-    expect(r.racun.porezi.map((p) => [p.oznaka, p.porez])).toEqual([['Ђ', porezIzBruto(para(93333), 2000)], ['Е', porezIzBruto(para(46667), 1000)]]);
+    expect(r.racun.porezi.map((p) => [p.oznaka, p.porez])).toEqual([['Ђ', 15556], ['Е', 4242]]);
   });
 
   it('podela stavke kad cena posle popusta nije tačna u parama', () => {
