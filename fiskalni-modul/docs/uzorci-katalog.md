@@ -26,7 +26,7 @@
 | U-15 | AP Avans Prodaja | da/ne | **ESIR vreme** bar 1 dan pre PFR vremena (virman; smer UNVERIFIED, Q-07) | | — |
 | U-16 | AR Avans Refundacija | da | Referenca na poslednji AP u lancu | | — |
 | U-17 | PP Promet Prodaja | da | **Zatvara avans**: lanac AP → AR → PP | | — |
-| U-18 | PP preko **L-PFR-a** | — | Bar jedan račun potpisan L-PFR-om, ako obuhvat nije samo internet (R-119) | | — |
+| U-18 | PP preko **L-PFR-a** | — | **Ne traži se:** prvo odobrenje je samo za internet prodavnicu (ADR (c)) | | N/P |
 
 ## Provera pre predaje (česte greške, R-149)
 

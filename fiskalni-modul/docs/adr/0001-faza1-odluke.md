@@ -15,12 +15,11 @@
 **Otvoreno:** PU-02, PU-03, PU-07.
 
 ## (c) Strategija PFR-a
-**Odluka:**
-- Prvo se gradi V-PFR sa fajl sertifikatom, i to već radi na sandbox-u.
-- **Pre predaje zahteva dodaje se L-PFR adapter**, testiran Razvojnim L-PFR-om. Upitnik ga traži za svaki ESIR koji nije samo za internet prodavnicu (R-118, R-119).
-- Pametna kartica se ne podržava. Upitnik („Подржани типови ПФР-а“): „када изаберете барем једну опцију и сачувате одговоре, остале постају опционе“. Biramo L-PFR i V-PFR sa fajl sertifikatom.
-
-**Pretpostavka:** prvo odobrenje pokriva i kasu u radnji (Shopify POS). Ako vlasnik kaže „samo internet“, L-PFR se pomera za kasnije.
+**Odluka vlasnika (2026-12-25): za sada samo V-PFR, bez L-PFR-a.**
+- Prvo odobrenje je **ESIR za internet prodavnicu (daljinsku trgovinu)**, sa V-PFR-om i fajl sertifikatom. Upitnik to dozvoljava: „Сваки ЕСИР производ мора имати могућност рада са Л-ПФР сервисом, осим у случају интернет продавнице.“ Uzorak potpisan L-PFR-om se tada ne traži (R-119).
+- **Posledica:** kasa u radnji (Shopify POS u prodavnici) ne sme da koristi ovu verziju. Ona ulazi kasnije, kao nova verzija sa L-PFR adapterom i novim zahtevom (Uredba čl. 9).
+- Pametna kartica se ne podržava. Upitnik: „када изаберете барем једну опцију и сачувате одговоре, остале постају опционе“.
+- Arhitektura ostaje spremna za L-PFR (PfrAdapter), ali se L-PFR ne gradi ni ne prijavljuje u ovoj verziji.
 
 ## (d) Mašina stanja
 **Odluka:**

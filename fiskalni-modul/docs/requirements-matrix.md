@@ -15,7 +15,7 @@ Testovi su planirani (T-xxx) i još ne postoje. Dokaz je ono što ide u dosije z
 |---|---|---|---|---|---|
 | M-01 | R-006, R-008, R-009, R-018, R-025 | Politika verzija: ESIR broj = IB + „/“ + verzija; zamrznut build sa hešom; novo odobrenje kad se menja izgled računa | T-001 ESIR broj na svakom računu | Hash builda, beleška o izdanju | D, ADR (j) |
 | M-02 | R-027, R-028–R-032 | Razred Napredni, prenosivo: svih 10 kombinacija vrste i transakcije, sa i bez ID kupca | T-010…T-019, po jedan za svaku kombinaciju | Uzorci računa (slike sa PFR brojem) | P za tok, D za uzorke |
-| M-03 | R-118, R-119, R-120, R-128 | **Rad sa L-PFR-om obavezan za ESIR koji nije internet prodavnica**; V-PFR sa fajlom; pametna kartica? | T-020 isti račun preko L-PFR i V-PFR | Bar 1 račun potpisan L-PFR-om i 1 V-PFR-om | **? (blokira)**, ADR (c) |
+| M-03 | R-118, R-119, R-120, R-128 | **Rad sa L-PFR-om obavezan za ESIR koji nije internet prodavnica**; V-PFR sa fajlom; pametna kartica? | T-020 V-PFR | Bar 1 račun potpisan V-PFR-om | Rešeno, ADR (c): prvo odobrenje samo za internet prodavnicu, V-PFR; L-PFR u kasnijoj verziji |
 | M-04 | R-104, R-152 | Nema računa bez PFR podataka; nefunkcionalan BE ili prekid veze daje grešku, ne račun | T-030 PFR nedostupan; T-031 loš PFX/PAK | Izveštaj testa | P (klase ishoda), D (API) |
 | M-05 | R-105, R-140, R-074 | PFR podaci se ne menjaju i ne izostavljaju; žurnal se štampa doslovno | T-032 poređenje sa PFR odgovorom bajt po bajt | Izveštaj testa | P |
 | M-06 | R-106, R-124, R-123 | mTLS sa PFX-om po zahtevu, PAK u zaglavlju; autentifikacija pri pokretanju | T-033 ugovorni test na sandbox V-PFR-u | Log bez tajni | P (port), D (sandbox) |
