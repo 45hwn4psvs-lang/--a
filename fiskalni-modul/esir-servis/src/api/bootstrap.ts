@@ -25,7 +25,7 @@ export function napraviOpenApi(app: INestApplication, verzija: string): OpenAPIO
   const config = new DocumentBuilder()
     .setTitle('ESIR servis')
     .setDescription(
-      'Fiskalizacija računa preko V-PFR-a. Autentifikacija: `Authorization: Bearer <API ključ>`; ključ `test_…` radi samo prema sandbox-u i za obuku, ' +
+      'Fiskalizacija računa preko V-PFR-a. Autentifikacija: `Authorization: Bearer <API ključ>`; ključ `test_…` radi samo prema sandbox-u (sve vrste, uključujući obuku), ' +
         '`live_…` samo prema produkciji. Svaki POST traži `Idempotency-Key`.',
     )
     .setVersion(verzija)

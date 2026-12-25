@@ -30,8 +30,8 @@ export const JEZIK_ZURNALA = 'sr-Cyrl-RS';
 
 const broj = (iznos: Para): number => Number(uDecimalni(iznos));
 
-/** Telo zahteva za potpis računa. */
-export function teloRacuna(r: PripremljenRacun): Record<string, unknown> {
+/** Telo zahteva za potpis računa. `esirBroj` (R-056: IB rešenja + „/“ + verzija) ide u polje `invoiceNumber`. */
+export function teloRacuna(r: PripremljenRacun, esirBroj?: string): Record<string, unknown> {
   const telo: Record<string, unknown> = {
     invoiceType: r.vrsta,
     transactionType: r.transakcija,
@@ -55,6 +55,7 @@ export function teloRacuna(r: PripremljenRacun): Record<string, unknown> {
     telo.referentDocumentDT = isoBeograd(r.referenca.vreme);
   }
   if (r.posTime) telo.dateAndTimeOfIssue = isoBeograd(r.posTime); // TODO(sandbox): vreme ESIR-a
+  if (esirBroj) telo.invoiceNumber = esirBroj;
   return telo;
 }
 

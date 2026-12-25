@@ -16,7 +16,8 @@
     "openapi": "tsx scripts/openapi.ts",
     "pg:test:start": "bash scripts/pg-test-cluster.sh start",
     "pg:test:stop": "bash scripts/pg-test-cluster.sh stop",
-    "sandbox:smoke": "tsx scripts/sandbox-smoke.ts"
+    "sandbox:smoke": "tsx scripts/sandbox-smoke.ts",
+    "uzorci": "tsx scripts/uzorci.ts"
   },
   "dependencies": {
     "@e-most/fiskalno-jezgro": "file:../jezgro",

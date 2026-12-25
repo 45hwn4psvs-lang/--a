@@ -40,6 +40,11 @@ describe('telo zahteva', () => {
     expect(teloRacuna(racun())).toMatchSnapshot();
   });
 
+  it('ESIR broj ide u invoiceNumber samo kad je zadat', () => {
+    expect(teloRacuna(racun(), '80/2.0.0').invoiceNumber).toBe('80/2.0.0');
+    expect(teloRacuna(racun())).not.toHaveProperty('invoiceNumber');
+  });
+
   it('refundacija nosi referencu i kupca', () => {
     const r = sastaviRacun(zahtev({ kupac: { buyerId: '20:AB12345' } }), mesto, STOPE, TABELE, {
       vrsta: 'Normal', transakcija: 'Refund', referenca: { pfrBroj: 'AB12CD34-AB12CD34-1043', vreme: new Date('2026-12-12T13:32:07Z') },

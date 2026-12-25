@@ -4,9 +4,8 @@ import type { OkruzenjeMesta } from '../tenancy/api-keys.js';
 const PUTANJA_IZDAVANJA = '/api/v3/invoices';
 
 /**
- * ESIR broj (R-056: IB rešenja + „/“ + verzija) na zahtevu za potpis računa, u polju `invoiceNumber`.
- * Jezgro ovo polje još ne šalje. TODO(jezgro): premestiti u `pfr/taxcore-polja.ts`.
- * Bez ESIR broja produkcijski račun ne izlazi (ništa nije poslato, pa ostaje na čekanju); sandbox prolazi bez njega.
+ * Bez ESIR broja (R-056) produkcijski račun ne izlazi: ništa nije poslato, pa zapis ostaje na čekanju. Sandbox prolazi
+ * i bez njega. Sam broj u zahtev upisuje jezgro (`VpfrConnector`, opcija `esirBroj`).
  */
 export class EsirBrojPort implements HttpPort {
   constructor(
@@ -16,12 +15,10 @@ export class EsirBrojPort implements HttpPort {
   ) {}
 
   async posalji(z: HttpZahtev): Promise<HttpOdgovor> {
-    if (z.metod !== 'POST' || new URL(z.url).pathname !== PUTANJA_IZDAVANJA) return this.unutra.posalji(z);
-    if (this.esirBroj === undefined) {
-      if (this.okruzenje === 'production') throw new HttpGreska('pre_slanja', 'mreza', 'ESIR broj nije podešen (ESIR_IB, ESIR_VERZIJA)');
-      return this.unutra.posalji(z);
+    const izdavanje = z.metod === 'POST' && new URL(z.url).pathname === PUTANJA_IZDAVANJA;
+    if (izdavanje && this.esirBroj === undefined && this.okruzenje === 'production') {
+      throw new HttpGreska('pre_slanja', 'mreza', 'ESIR broj nije podešen (ESIR_IB, ESIR_VERZIJA)');
     }
-    const telo = JSON.parse(z.telo ?? '{}') as Record<string, unknown>;
-    return this.unutra.posalji({ ...z, telo: JSON.stringify({ ...telo, invoiceNumber: this.esirBroj }) });
+    return this.unutra.posalji(z);
   }
 }

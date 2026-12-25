@@ -54,10 +54,15 @@ class ProviderPoMestu implements FiscalProvider {
   constructor(
     private readonly unutra: TaxCoreProvider,
     private readonly pimZa: (mestoId: string) => TabelaPimUPU | undefined,
+    private readonly jeObuka: (kljuc: string) => Promise<boolean>,
   ) {}
 
-  pripremi(...[zahtev, mesto, tabele, opcije]: Parameters<FiscalProvider['pripremi']>): ReturnType<FiscalProvider['pripremi']> {
-    return this.unutra.pripremi(zahtev, mesto, { ...tabele, pim: this.pimZa(mesto.id) ?? {} }, opcije);
+  async pripremi(...[zahtev, mesto, tabele, opcije]: Parameters<FiscalProvider['pripremi']>): ReturnType<FiscalProvider['pripremi']> {
+    const r = await this.unutra.pripremi(zahtev, mesto, { ...tabele, pim: this.pimZa(mesto.id) ?? {} }, opcije);
+    // Jezgro pri sastavljanju Training svodi na Normal; vrsta zapisa (upisana pre pripreme) ga vraća.
+    // TODO(jezgro): `OpcijeSastavljanja.vrsta` treba da primi i Training.
+    if (r.ok && (await this.jeObuka(zahtev.kljucIdempotentnosti))) return { ok: true, racun: { ...r.racun, vrsta: 'Training' } };
+    return r;
   }
   izdaj(...[mesto, racun, requestId]: Parameters<FiscalProvider['izdaj']>): ReturnType<FiscalProvider['izdaj']> {
     // R-047: opciono polje kupca samo na Promet Prodaji. Jezgro ga prenosi na kopiju, pa se ovde izostavlja.
@@ -120,7 +125,7 @@ export class OrgFiscal {
     potvrdjeni: Set<string>,
   ) {
     this.skladiste = new PgSkladiste(db, organizationId, okruzenja?.length === 1 ? okruzenja[0] : undefined, cfg.esirBroj);
-    this.outbox = new PgOutbox(db, organizationId);
+    this.outbox = new PgOutbox(db, organizationId, okruzenja?.length === 1 ? okruzenja[0] : undefined);
     const taxCore = new TaxCoreProvider({
       skladiste: this.skladiste,
       http,
@@ -143,6 +148,7 @@ export class OrgFiscal {
               log,
               sad: () => sat.sad(),
               timeoutMs: cfg.pfrTimeoutMs,
+              ...(cfg.esirBroj ? { esirBroj: cfg.esirBroj } : {}),
             }),
     });
     this.service = new ServisFiskal({
@@ -155,7 +161,11 @@ export class OrgFiscal {
       sat,
       log,
       podesavanje: () => this.podesavanje(),
-      emost: new ProviderPoMestu(taxCore, (id) => this.pimKes.get(id)),
+      emost: new ProviderPoMestu(
+        taxCore,
+        (id) => this.pimKes.get(id),
+        async (kljuc) => (await this.skladiste.poKljucu(kljuc))?.vrsta === 'Training',
+      ),
       magacin: () => 'emost',
     });
   }

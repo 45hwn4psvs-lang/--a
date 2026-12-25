@@ -23,9 +23,9 @@ describe('sastavljanje računa', () => {
     expect(r.racun.vrsta).toBe('Normal');
   });
 
-  it('proba → Training', () => {
+  it('sandbox (proba) šalje traženu vrstu, ne pretvara u Training (uzorci R-031)', () => {
     const r = sastaviRacun(zahtev(), emostMesto(), STOPE, TABELE, NORMAL);
-    expect(r.ok && r.racun.vrsta).toBe('Training');
+    expect(r.ok && r.racun.vrsta).toBe('Normal');
   });
 
   it('popust 10,00 na tri stavke sa ostatkom', () => {

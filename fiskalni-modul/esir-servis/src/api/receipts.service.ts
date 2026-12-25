@@ -184,8 +184,9 @@ export class ReceiptsService {
     }
     const zahtev = (vreme: Date) => zahtevJezgra(b, kljuc, b.sales_point_id, vreme, b.order_ref ?? idemKljuc, b.type === 'normal');
     zahtev(this.sat.sad()); // samo provera iznosa i kupca; baca ApiProblem
-    const vrsta = b.type === 'proforma' ? 'Proforma' : 'Normal';
-    return this.planJednog(fiscal, auth, kljuc, (vreme) => fiscal.service.izdaj(zahtev(vreme), { vrsta }));
+    const vrsta = ({ normal: 'Normal', training: 'Training', proforma: 'Proforma' } as const)[b.type];
+    // TODO(jezgro): `OpcijeIzdavanja.vrsta` nema Training; do tada cast, a `ProviderPoMestu` vraća Training na račun.
+    return this.planJednog(fiscal, auth, kljuc, (vreme) => fiscal.service.izdaj(zahtev(vreme), { vrsta: vrsta as 'Normal' }));
   }
 
   async trebaMesto(fiscal: OrgFiscal, id: string): Promise<void> {
@@ -229,25 +230,10 @@ export class ReceiptsService {
   }
 
   private async planRefundacijePredracuna(fiscal: OrgFiscal, auth: Autentifikacija, kljuc: string, b: RefundacijaPredracunaApi): Promise<Plan<RacunSaKopijomApi>> {
-    const original = await this.trebaOriginal(fiscal, b.reference.original_invoice_number);
+    await this.trebaOriginal(fiscal, b.reference.original_invoice_number);
     const kupac = kupacJezgra(b.buyer, { dozvoljenoPolje: false });
     const o = { kljuc, kupac, ...(b.cashier ? { kasir: b.cashier } : {}) };
-    const pfrBroj = b.reference.original_invoice_number;
-    // Na sandbox-u jezgro i predračun vodi kao Training, pa je njegova refundacija obična refundacija obuke.
-    const obuka = auth.okruzenje === 'test' && original.vrsta === 'Training';
-    let kopija: ZapisRacuna | undefined;
-    return this.planJednog(
-      fiscal,
-      auth,
-      kljuc,
-      async () => {
-        if (!obuka) return fiscal.service.refundirajPredracun(pfrBroj, o);
-        const [glavni, k] = await fiscal.service.refundiraj(pfrBroj, o);
-        kopija = k;
-        return glavni as ZapisRacuna;
-      },
-      () => kopija,
-    );
+    return this.planJednog(fiscal, auth, kljuc, () => fiscal.service.refundirajPredracun(b.reference.original_invoice_number, o));
   }
 
   private async trebaOriginal(fiscal: OrgFiscal, pfrBroj: string): Promise<ZapisRacuna> {

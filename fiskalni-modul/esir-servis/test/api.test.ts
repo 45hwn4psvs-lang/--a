@@ -71,12 +71,26 @@ describe('autentifikacija', () => {
 });
 
 describe('test_ i live_ ključevi', () => {
-  it('test_ ključ stiže samo do sandbox mesta, a promet na sandbox-u PFR beleži kao Training', async () => {
-    const r = await test.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc());
-    expect(r.status).toBe(201);
-    expect(r.telo).toMatchObject({ environment: 'sandbox', fiscal_type: 'Training', status: 'issued', state: 'fiscalized' });
-    const poslat = JSON.parse(pfr.zahteviPoPutanji('POST', '/api/v3/invoices').at(-1)?.telo ?? '{}') as { invoiceType: string };
-    expect(poslat.invoiceType).toBe('Training');
+  it('test_ ključ stiže samo do sandbox mesta, a PFR dobija traženu vrstu (uzorci za odobrenje)', async () => {
+    for (const [tip, fiskalna] of [['normal', 'Normal'], ['proforma', 'Proforma'], ['training', 'Training']] as const) {
+      const r = await test.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto, { type: tip }), noviKljuc());
+      expect(r.status, tip).toBe(201);
+      expect(r.telo).toMatchObject({ environment: 'sandbox', type: tip, fiscal_type: fiskalna, status: 'issued', state: 'fiscalized' });
+      const poslat = JSON.parse(pfr.zahteviPoPutanji('POST', '/api/v3/invoices').at(-1)?.telo ?? '{}') as { invoiceType: string };
+      expect(poslat.invoiceType, tip).toBe(fiskalna);
+    }
+  });
+
+  it('sandbox prodaja je pravi Promet, ali njen događaj ne razdužuje zalihe', async () => {
+    const s = await test.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc());
+    const p = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva(), noviKljuc());
+    const razduzi = async (broj: string | null): Promise<boolean> => {
+      const r = await db.uOrganizaciji(t.org, (tx) =>
+        tx.query<{ r: boolean }>(`SELECT (payload->>'razduziZalihe')::boolean AS r FROM outbox WHERE event_key = $1`, [`${broj}:racun.fiskalizovan`]),
+      );
+      return r.rows[0]!.r;
+    };
+    expect([await razduzi(s.telo.invoice_number), await razduzi(p.telo.invoice_number)]).toEqual([false, true]);
   });
 
   it('test_ ključ ne vidi produkcijsko mesto, a live_ ne vidi sandbox mesto (404)', async () => {
@@ -219,11 +233,17 @@ describe('vrste dokumenata (produkcija sa rešenjem PU, lažni PFR)', () => {
     expect(losKupac.telo).toMatchObject({ error: { code: 'invalid_buyer' } });
   });
 
-  it('na sandbox-u je i kopija nemoguća jer jezgro sve tamo vodi kao Training (poznato ograničenje jezgra)', async () => {
+  it('kopija sandbox prodaje radi; kopija obuke nije dozvoljena', async () => {
     const original = await test.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto), noviKljuc());
-    const kopija = await test.post('/v1/receipts', { type: 'copy', reference: { original_invoice_number: original.telo.invoice_number } }, noviKljuc());
-    expect(kopija.status).toBe(409);
-    expect(kopija.telo).toMatchObject({ error: { code: 'action_not_allowed' } });
+    const telo = { type: 'copy', reference: { original_invoice_number: original.telo.invoice_number } };
+    const kopija = await test.post<RacunSaKopijomApi>('/v1/receipts', telo, noviKljuc());
+    expect(kopija.status).toBe(201);
+    expect(kopija.telo).toMatchObject({ environment: 'sandbox', type: 'copy', fiscal_type: 'Copy', original_receipt_id: original.telo.id });
+    expect((await liveOdobren.post('/v1/receipts', telo, noviKljuc())).status).toBe(404);
+
+    const obuka = await test.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.sandboxMesto, { type: 'training' }), noviKljuc());
+    const ne = await test.post('/v1/receipts', { type: 'copy', reference: { original_invoice_number: obuka.telo.invoice_number } }, noviKljuc());
+    expect([ne.status, ne.telo]).toMatchObject([409, { error: { code: 'action_not_allowed' } }]);
   });
 });
 

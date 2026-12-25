@@ -176,7 +176,7 @@ export const racunSema = z.object({
   id: z.string().describe('Identifikator računa (UUID koji dodeljuje server).'),
   object: z.literal('receipt'),
   type: z.enum(['normal', 'training', 'proforma', 'advance', 'copy', 'refund']),
-  fiscal_type: z.enum(['Normal', 'Training', 'Proforma', 'Advance', 'Copy']).describe('invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training.'),
+  fiscal_type: z.enum(['Normal', 'Training', 'Proforma', 'Advance', 'Copy']).describe('invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji).'),
   transaction: z.enum(['sale', 'refund']),
   status: z.enum(['issued', 'processing', 'outcome_unknown', 'rejected', 'needs_review', 'otkazan']),
   state: z.enum(['created', 'sent', 'fiscalized', 'failed', 'unknown']).describe('Spoljno stanje (ADR 0001 (d)).'),

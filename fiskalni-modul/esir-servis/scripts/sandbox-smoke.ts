@@ -1,4 +1,4 @@
-// Opt-in provera protiv pravog sandbox-a Poreske uprave: izdaje JEDAN račun za obuku (Training) preko jezgra.
+// Opt-in provera protiv pravog sandbox-a Poreske uprave: izdaje JEDAN račun (Promet Prodaja) preko jezgra.
 //   npm run sandbox:smoke
 // Potrebno: ESIR_SANDBOX_ENV=<putanja do fajla sa tajnama> (ESIR_SANDBOX_PFX, _PFX_LOZINKA, _PAK, _JID).
 // Opciono: ESIR_EXTRA_CA_FILES (PEM/DER, zarezom). Iza proxy-ja: HTTPS_PROXY i NODE_USE_ENV_PROXY=1.
@@ -9,7 +9,6 @@ import { FiscalService, FiskalnaGreska, HttpGreska, kolicina, para, ZA_PREGLED, 
 import { MemorijskiLog, MemorijskiOutbox, MemorijskoSkladiste, PomerljiviSat } from '@e-most/fiskalno-jezgro/testing';
 import { readFile } from 'node:fs/promises';
 import { CuvarPfrPort, SANDBOX_PFR_HOST } from '../src/ports/cuvar-pfr-port.js';
-import { EsirBrojPort } from '../src/ports/esir-broj-port.js';
 import { FileSecretStore, parsirajEnvFajl } from '../src/ports/file-secret-store.js';
 import { vpfrUrlIzSertifikata } from '../src/ports/pfx-sertifikat.js';
 import { NodeHttpsPort, ucitajCa } from '../src/ports/node-https-port.js';
@@ -31,7 +30,7 @@ try {
   const ca = await Promise.all((process.env.ESIR_EXTRA_CA_FILES ?? '').split(',').map((s) => s.trim()).filter(Boolean).map(ucitajCa));
   const jid = parsirajEnvFajl(await readFile(envFajl, 'utf8')).get('ESIR_SANDBOX_JID');
   if (!jid) odustani('ESIR_SANDBOX_JID nije u fajlu sa tajnama.');
-  const veze = new EsirBrojPort(new NodeHttpsPort(ca.length ? { dodatniCa: ca } : {}), esirBroj, 'sandbox');
+  const veze = new NodeHttpsPort(ca.length ? { dodatniCa: ca } : {});
   const http = new CuvarPfrPort(veze, { okruzenje: 'sandbox', jid }, vpfrUrlIzSertifikata);
   const tajne = new TajneZaPfr(new FileSecretStore(envFajl));
   const log = new MemorijskiLog(); // zapisi ostaju u memoriji; ništa se ne ispisuje
@@ -58,7 +57,7 @@ try {
     tajne,
     log,
     sat,
-    konektor: (m) => new VpfrConnector({ mesto: m as EmostMesto, http, tajne, log, sad: () => sat.sad(), timeoutMs: 90_000 }),
+    konektor: (m) => new VpfrConnector({ mesto: m as EmostMesto, http, tajne, log, sad: () => sat.sad(), timeoutMs: 90_000, esirBroj }),
   });
   // Oznake poreskih stopa dolaze iz PFR-a: prvo se čita status, pa se stopa od 20% (inače prva pozitivna) mapira na S20.
   const veza = await taxCore.proveriVezu(mesto);
@@ -98,7 +97,7 @@ try {
   if (zapis.stanje !== 'FISCALIZED' || !zapis.rezultat) {
     odustani(`račun nije izdat (stanje ${zapis.stanje}${zapis.razlozi[0] ? `, razlog ${zapis.razlozi[0].kod}` : ''}).`);
   }
-  if (zapis.vrsta !== 'Training') odustani(`očekivan je Training, a dobijeno je ${zapis.vrsta}.`);
+  if (zapis.vrsta !== 'Normal') odustani(`očekivan je Normal, a dobijeno je ${zapis.vrsta}.`);
   process.stdout.write(`invoiceNumber=${zapis.rezultat.pfrBroj}\ncounter=${zapis.rezultat.brojac}\nesirNumberInJournal=${zapis.rezultat.journal.includes(esirBroj)}\n`);
 } catch (e) {
   // Poruke nose samo vrstu i fazu, nikad zaglavlja, telo ni putanje.

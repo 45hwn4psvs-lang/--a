@@ -3,7 +3,7 @@
   "paths": {
     "/v1/receipts": {
       "post": {
-        "description": "type: normal, training, proforma (stavke i plaćanja), copy (referenca na original), refund ili training_refund (referenca, obavezan kupac), proforma_refund (cela refundacija predračuna). Avansi idu preko /v1/advances. Idempotency-Key je obavezan: isti ključ sa istim telom vraća isti račun (200, Idempotent-Replayed: true), isti ključ sa drugim telom 409. Odgovor je 201 za izdat račun, 202 dok je u obradi ili je ishod nepoznat, a 422 kad račun nije izdat (odbijen ili za pregled). test_ ključ vidi samo sandbox prodajna mesta (svaki promet se tamo beleži kao Training), live_ samo produkcijska. live_ ključ ne izdaje dok ESIR broj nije podešen.",
+        "description": "type: normal, training, proforma (stavke i plaćanja), copy (referenca na original), refund ili training_refund (referenca, obavezan kupac), proforma_refund (cela refundacija predračuna). Avansi idu preko /v1/advances. Idempotency-Key je obavezan: isti ključ sa istim telom vraća isti račun (200, Idempotent-Replayed: true), isti ključ sa drugim telom 409. Odgovor je 201 za izdat račun, 202 dok je u obradi ili je ishod nepoznat, a 422 kad račun nije izdat (odbijen ili za pregled). test_ ključ vidi samo sandbox prodajna mesta (sve vrste dokumenata, bez poreskog dejstva), live_ samo produkcijska. live_ ključ ne izdaje dok ESIR broj nije podešen.",
         "operationId": "ReceiptsController_kreiraj",
         "parameters": [
           {
@@ -462,7 +462,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -795,7 +795,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -1212,7 +1212,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -1545,7 +1545,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -1962,7 +1962,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -2295,7 +2295,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -2965,7 +2965,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -3298,7 +3298,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -3715,7 +3715,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -4048,7 +4048,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -4465,7 +4465,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -4798,7 +4798,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -5495,7 +5495,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -5828,7 +5828,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -6245,7 +6245,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -6578,7 +6578,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -6995,7 +6995,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -7328,7 +7328,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -8033,7 +8033,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -8366,7 +8366,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -9100,7 +9100,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -9433,7 +9433,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -10139,7 +10139,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -10472,7 +10472,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -11094,7 +11094,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -11427,7 +11427,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -12143,7 +12143,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -12476,7 +12476,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -13016,7 +13016,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -13349,7 +13349,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -13889,7 +13889,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -14222,7 +14222,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -15164,7 +15164,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -15497,7 +15497,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -16037,7 +16037,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -16370,7 +16370,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -16910,7 +16910,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -17243,7 +17243,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -18345,7 +18345,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -18719,7 +18719,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -19238,7 +19238,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -19612,7 +19612,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -20131,7 +20131,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -20505,7 +20505,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -21249,7 +21249,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -21582,7 +21582,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -22122,7 +22122,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -22455,7 +22455,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -22995,7 +22995,7 @@
                         "Advance",
                         "Copy"
                       ],
-                      "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                      "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                     },
                     "transaction": {
                       "type": "string",
@@ -23328,7 +23328,7 @@
                                 "Advance",
                                 "Copy"
                               ],
-                              "description": "invoiceType kako je otišao PFR-u. Na sandbox-u je promet Training."
+                              "description": "invoiceType kako je otišao PFR-u (isti na sandbox-u i u produkciji)."
                             },
                             "transaction": {
                               "type": "string",
@@ -24422,7 +24422,7 @@
   },
   "info": {
     "title": "ESIR servis",
-    "description": "Fiskalizacija računa preko V-PFR-a. Autentifikacija: `Authorization: Bearer <API ključ>`; ključ `test_…` radi samo prema sandbox-u i za obuku, `live_…` samo prema produkciji. Svaki POST traži `Idempotency-Key`.",
+    "description": "Fiskalizacija računa preko V-PFR-a. Autentifikacija: `Authorization: Bearer <API ključ>`; ključ `test_…` radi samo prema sandbox-u (sve vrste, uključujući obuku), `live_…` samo prema produkciji. Svaki POST traži `Idempotency-Key`.",
     "version": "0.1.0",
     "contact": {}
   },

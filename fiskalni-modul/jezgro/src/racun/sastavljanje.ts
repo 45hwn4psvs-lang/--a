@@ -175,8 +175,9 @@ export function sastaviRacun(
   if (r2) razlozi.push(r2);
   if (razlozi.length) return { ok: false, razlozi };
 
-  // TODO(sandbox): da li u probnom okruženju PU šalje Training ili Normal.
-  const vrsta: VrstaRacuna = mesto.okruzenje === 'proba' ? 'Training' : opcije.vrsta;
+  // Probno okruženje = sandbox PU (zaseban sistem, bez poreskog dejstva). Šalje se tražena vrsta,
+  // jer uzorci za odobrenje moraju biti pravi Promet/Avans/Kopija/Predračun (R-031). Obuka je posebna vrsta.
+  const vrsta: VrstaRacuna = opcije.vrsta;
   const racun: PripremljenRacun = {
     vrsta,
     transakcija: opcije.transakcija,

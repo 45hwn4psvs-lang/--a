@@ -14,6 +14,7 @@ export interface VpfrOpcije {
   log: Logger;
   sad: () => Date;
   timeoutMs?: number;
+  esirBroj?: string;
 }
 
 /** V-PFR potpisuje sporo pod opterećenjem; prekratak rok pravi nepoznate ishode. TODO(sandbox): izmeriti (PU-16). */
@@ -92,7 +93,7 @@ export class VpfrConnector implements PfrConnector {
   async createInvoice(racun: PripremljenRacun, requestId: string): Promise<IshodPoziva> {
     let z: HttpZahtev;
     try {
-      z = await this.sastavi('POST', PUTANJE.izdaj, { [ZAGLAVLJA.requestId]: requestId }, teloRacuna(racun));
+      z = await this.sastavi('POST', PUTANJE.izdaj, { [ZAGLAVLJA.requestId]: requestId }, teloRacuna(racun, this.o.esirBroj));
     } catch (e) {
       this.o.log.warn('pfr.greska', { mesto: this.o.mesto.id, requestId, klasa: 'NIJE_POSLATO' });
       return { klasa: 'NIJE_POSLATO', poruka: e instanceof Error ? e.message : 'zahtev nije sastavljen' };

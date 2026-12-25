@@ -324,7 +324,7 @@ describe('avansni lanac AP → AP → AR → PP', () => {
     const order_ref = noviKljuc();
     const a = await test.post<AvansApi>('/v1/advances', otvaranje(t.sandboxMesto, order_ref, '800.00'), noviKljuc());
     expect(a.status).toBe(201);
-    expect(a.telo.fiscal_type).toBe('Training'); // na sandbox-u jezgro sve vodi kao obuku
+    expect(a.telo.fiscal_type).toBe('Advance');
     const drugi = await live.post<Greska>(`/v1/advances/${a.telo.chain.id}/payments`, uplata('1.00'), noviKljuc());
     expect([drugi.status, drugi.telo.error.code]).toEqual([404, 'chain_not_found']);
 
@@ -395,9 +395,11 @@ describe('predračun i obuka: prodaja i refundacija', () => {
   it('obuka i predračun na test_ ključu', async () => {
     for (const [tip, povrat] of [['training', 'training_refund'], ['proforma', 'proforma_refund']] as const) {
       const p = (await saPonavljanjem<RacunSaKopijomApi>(test, '/v1/receipts', prodaja(t.sandboxMesto, { type: tip }))).telo;
-      expect(p.fiscal_type).toBe('Training');
+      const vrsta = tip === 'training' ? 'Training' : 'Proforma';
+      expect(p.fiscal_type).toBe(vrsta);
       const r = (await saPonavljanjem<RacunSaKopijomApi>(test, '/v1/receipts', { type: povrat, ...ref(p) })).telo;
-      expect(r).toMatchObject({ type: 'refund', fiscal_type: 'Training', total: p.total, reference_invoice_number: p.invoice_number });
+      expect(r).toMatchObject({ type: 'refund', fiscal_type: vrsta, total: p.total, reference_invoice_number: p.invoice_number });
+      expect(zadnji()).toMatchObject({ invoiceType: vrsta, transactionType: 'Refund' });
     }
     const zivi = await izdaj(live);
     const nije = await live.post<Greska>('/v1/receipts', { type: 'training_refund', ...ref(zivi) }, noviKljuc());

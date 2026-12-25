@@ -104,7 +104,7 @@ export class ReceiptsController {
       'proforma_refund (cela refundacija predračuna). Avansi idu preko /v1/advances. ' +
       'Idempotency-Key je obavezan: isti ključ sa istim telom vraća isti račun (200, Idempotent-Replayed: true), isti ključ sa drugim telom 409. ' +
       'Odgovor je 201 za izdat račun, 202 dok je u obradi ili je ishod nepoznat, a 422 kad račun nije izdat (odbijen ili za pregled). ' +
-      'test_ ključ vidi samo sandbox prodajna mesta (svaki promet se tamo beleži kao Training), live_ samo produkcijska. ' +
+      'test_ ključ vidi samo sandbox prodajna mesta (sve vrste dokumenata, bez poreskog dejstva), live_ samo produkcijska. ' +
       'live_ ključ ne izdaje dok ESIR broj nije podešen.',
   })
   @ApiBody({ schema: jsonSema(zahtevZaRacunSema, 'input') })
