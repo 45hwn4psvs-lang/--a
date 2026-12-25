@@ -21,3 +21,19 @@ Dopuna za 809e6f1..HEAD je tražena i stiže posebno.
 ## Presuda
 - (a) Sandbox: bezbednost (nikad dva, nikad izgubljen) prihvatljiva uz uslove: poseban `order_ref` po uzorku; bez zamene sertifikata/JID/URL tokom serije; worker sa 0007; posle timeout-a ne raditi `cancel` sa novim ključem; pre predaje `/v1/status` čist, bez `duplikat_kod_pu`; ne stornirati original koji ima duplikat.
 - (b) Produkcija: blokiraju nalazi 1–10, detekcija po totalCounter i serija kroz esir-servis nad PostgreSQL-om.
+
+## Dopuna: 809e6f1..6f55b4a
+Nove izmene ne otvaraju nov put do dva računa. Sandbox bezbedan; U-01..U-12 spremni, U-13..U-17 tek posle E1 i E2.
+- E1. Konačni PP posle avansa nema „Плаћено авансом“, „ПДВ на аванс“, „Преостало за плаћање“; plaćanje PFR-u samo za ostatak (primer PU). CONFIRMED.
+- E2. Nazivi avansa bez šifre PU („10: Аванс“ … „13: Аванс“, po kategoriji PDV-a). CONFIRMED.
+- E3. Duplikat AP kroz /v1/advances bez ispravke. CONFIRMED.
+- E4. `uzorci.ts` bez nastavka i bez razrešavanja 202. CONFIRMED.
+- E5. Drugi RR za isti RP prolazi. PLAUSIBLE.
+- E6. Okruženje iz `store`, `forOrg` ga ne zahteva. PLAUSIBLE.
+- E7. 0008: lanac bez mesta postaje produkcijski. PLAUSIBLE.
+- E8. `paid_at` bez granice i bez veze sa virmanom. CONFIRMED.
+- E9. ESIR broj iz konfiguracije trenutnog procesa, ne po pokušaju. CONFIRMED.
+- E10. Training preko cast-a. CONFIRMED.
+
+## Napomena o PDV-u (2026-12-25, sandbox)
+PFR računa PDV po oznaci na nivou dokumenta. Na 17 uzoraka se slaže sa round_half_up(Σbruto × r/(100+r)), osim stavke 1,5 × 33,33 = 50,00 po 11 %: PFR 4,96, naše pravilo 4,95. Pravilo PFR-a za taj slučaj: UNVERIFIED. Posle izdavanja važe iznosi iz `taxItems` PFR-a.
