@@ -67,6 +67,9 @@ class ProviderPoMestu implements FiscalProvider {
   proveriVezu(...a: Parameters<FiscalProvider['proveriVezu']>): ReturnType<FiscalProvider['proveriVezu']> {
     return this.unutra.proveriVezu(...a);
   }
+  identitet(...a: Parameters<NonNullable<FiscalProvider['identitet']>>): ReturnType<NonNullable<FiscalProvider['identitet']>> {
+    return this.unutra.identitet(...a);
+  }
 }
 
 interface RedMesta {

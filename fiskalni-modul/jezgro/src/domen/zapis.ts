@@ -5,6 +5,22 @@ import type { PripremljenRacun, Referenca } from '../racun/sastavljanje.js';
 import type { KlasaIshoda, RezultatPFR } from '../pfr/pfr-connector.js';
 import type { ZahtevZaRacun } from './zahtev.js';
 
+/** Pod čim PFR vidi zahteve: GET po RequestId-u pod drugim identitetom može lažno da kaže „ne postoji“. */
+export interface IdentitetPfr {
+  uid?: string;
+  url: string;
+  /** SHA-256 klijentskog .pfx fajla. */
+  sertifikat?: string;
+}
+
+/** Ručna odluka o nalazu koji jezgro ne sme samo da razreši; ostaje i u dnevniku. */
+export interface OdlukaOperatera {
+  vrsta: 'prihvaceno' | 'odbaceno';
+  operater: string;
+  razlog: string;
+  vreme: Date;
+}
+
 /** Jedno slanje PFR-u. Upisuje se pre POST-a, a `kraj` i `klasa` po završetku. */
 export interface PokusajSlanja {
   broj: number;
@@ -17,6 +33,8 @@ export interface PokusajSlanja {
   klasa?: KlasaIshoda;
   /** PFR je odbio sertifikat odgovorom: pre novog ključa za istu prodaju ide GET. */
   proveriPreNovog?: boolean;
+  /** Identitet pod kojim je poslato; nema ga kod starijih zapisa. */
+  identitet?: IdentitetPfr;
 }
 
 /** Zapis jednog fiskalnog dokumenta (oblik `fiskal.racuni`, PR 2b). Nepromenljiv posle PFR broja. */
@@ -48,6 +66,11 @@ export interface ZapisRacuna {
   pokusajiSlanja?: PokusajSlanja[];
   /** Prvi odgovor „ne postoji“ posle poslednjeg slanja; drugi, posle mirovanja, dozvoljava ponavljanje. */
   nePostojiOd?: Date;
+  /** Id zapisa čiji je ovo višak kod PU. Duplikat ne razdužuje zalihe i ne objavljuje `racun.fiskalizovan`. */
+  duplikatOd?: string;
+  /** Refundacija ili storno duplikata: roba nije ni bila razdužena, pa se ne vraća na stanje. */
+  bezZaliha?: boolean;
+  odluka?: OdlukaOperatera;
   /** Deo porudžbine, kad ona legitimno ima više računa. */
   deo?: string;
   /** Razlozi zbog kojih se dokument ne šalje (čuva se za oporavak posle pada). */

@@ -98,7 +98,8 @@ export type RazlogZaPregledKod =
   | 'pfr_nedostupan'
   | 'duplikat_kod_pu'
   | 'tudji_racun'
-  | 'ogranicenje_ponavljanja';
+  | 'ogranicenje_ponavljanja'
+  | 'identitet_pfr_promenjen';
 
 export interface RazlogZaPregled {
   kod: RazlogZaPregledKod;

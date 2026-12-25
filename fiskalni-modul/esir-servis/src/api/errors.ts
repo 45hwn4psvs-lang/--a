@@ -21,6 +21,7 @@ export class ApiProblem extends Error {
 const KODOVI_JEZGRA: Partial<Record<KodGreske, { status: number; code: string }>> = {
   KLJUC_DRUGO_TELO: { status: 409, code: 'idempotency_key_reused' },
   U_OBRADI: { status: 409, code: 'request_in_progress' },
+  PRODAJA_ZAUZETA: { status: 409, code: 'sale_already_recorded' },
   NEPOZNAT_RACUN: { status: 404, code: 'original_not_found' },
   NEPOZNATO_MESTO: { status: 404, code: 'sales_point_not_found' },
   NEDOZVOLJENA_RADNJA: { status: 409, code: 'action_not_allowed' },

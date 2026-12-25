@@ -20,6 +20,8 @@ let klijentPfx: Buffer;
 let nepoverljivPfx: Buffer;
 let usporenje = 0;
 let prekidVeze = false;
+/** Odgovor koji stalno curi po bajt: veza nikad nije neaktivna. */
+let curenje = false;
 const videno: { cn?: string; pac?: string; metod?: string; putanja?: string; telo: string; requestId?: string }[] = [];
 
 function openssl(...args: string[]): void {
@@ -66,6 +68,12 @@ beforeAll(async () => {
         });
         if (prekidVeze) {
           req.socket.destroy();
+          return;
+        }
+        if (curenje) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          const t = setInterval(() => res.write(' '), 50);
+          res.on('close', () => clearInterval(t));
           return;
         }
         setTimeout(() => {
@@ -173,6 +181,17 @@ describe('NodeHttpsPort', () => {
       expect(e).toMatchObject({ faza: 'posle_slanja', vrsta: 'timeout' });
     } finally {
       usporenje = 0;
+    }
+  });
+
+  it('rok je ukupan: odgovor koji stalno curi se prekida (posle slanja)', async () => {
+    const port = new NodeHttpsPort({ dodatniCa: [await ucitajCa(ca)] });
+    curenje = true;
+    try {
+      const e = await greska(port.posalji(zahtev({ timeoutMs: 400 })));
+      expect(e).toMatchObject({ faza: 'posle_slanja', vrsta: 'timeout' });
+    } finally {
+      curenje = false;
     }
   });
 

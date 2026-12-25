@@ -370,7 +370,6 @@ describe('nalaz 8: greška posle slanja nije odbijanje', () => {
 describe('nalaz 9: nađen račun mora biti naš', () => {
   it.each([
     ['drugi UID', { requestedBy: 'ZZ99ZZ99', signedBy: 'ZZ99ZZ99' }],
-    ['drugi iznos', { totalAmount: 1200 }],
     ['refundacija umesto prodaje', { invoiceCounter: '7/7ПР', invoiceCounterExtension: 'ПР' }],
   ])('%s → ostaje na proveri, ne šalje se ponovo', async (_, izmena) => {
     const o = await okruzenje();
@@ -381,6 +380,18 @@ describe('nalaz 9: nađen račun mora biti naš', () => {
     const z = await o.servis.proveriKodPU('k1');
     expect(z.stanje).toBe('RECONCILING');
     expect(z.razlozi.map((r) => r.kod)).toContain('tudji_racun');
+    await o.servis.obradiNaCekanju();
+    expect(o.pozivi()).toHaveLength(1);
+  });
+
+  it('drugi iznos (isti UID i vrsta) → prihvaćen uz `neslaganje_iznosa`, ne šalje se ponovo', async () => {
+    const o = await okruzenje();
+    o.http.dodaj(() => new HttpGreska('posle_slanja', 'timeout', 't'));
+    o.http.uvek(() => json(200, odgovorIzdat({ totalAmount: 1200 })));
+    await o.servis.izdaj(zahtev());
+    o.sat.pomeri(MIN);
+    const z = await o.servis.proveriKodPU('k1');
+    expect([z.stanje, z.razlozi.map((r) => r.kod)]).toEqual(['FISCALIZED', ['neslaganje_iznosa']]);
     await o.servis.obradiNaCekanju();
     expect(o.pozivi()).toHaveLength(1);
   });

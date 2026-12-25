@@ -124,7 +124,7 @@ export async function pokreniApi(o: OpcijeApi): Promise<PokrenutApi> {
   return { app, url: await app.getUrl(), zatvori: () => app.close() };
 }
 
-export async function pokreniWorker(o: OpcijeApi & Pick<ZameneWorkera, 'sink'>): Promise<{ worker: WorkerService; zatvori(): Promise<void> }> {
+export async function pokreniWorker(o: OpcijeApi & Pick<ZameneWorkera, 'sink'> & { log?: Logger }): Promise<{ worker: WorkerService; zatvori(): Promise<void> }> {
   const config = testConfig(o.config);
   const app = await NestFactory.createApplicationContext(
     WorkerModule.register({
@@ -135,7 +135,7 @@ export async function pokreniWorker(o: OpcijeApi & Pick<ZameneWorkera, 'sink'>):
       tajne: o.tajne ?? tajneZaTest(),
       ...(o.sat ? { sat: o.sat } : {}),
       ...(o.sink ? { sink: o.sink } : {}),
-      log: tihiLog,
+      log: o.log ?? tihiLog,
       pocetniObilazak: false,
     }),
     { logger: false },

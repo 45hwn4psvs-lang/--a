@@ -26,7 +26,9 @@ export type KodGreske =
   | 'KONFLIKT_VERZIJE'
   | 'NEPROMENLJIV_ZAPIS'
   | 'NEDOZVOLJENA_RADNJA'
-  | 'PLACANJE_NEJASNO';
+  | 'PLACANJE_NEJASNO'
+  /** Prodaju (porudžbinu) već drži dokument drugog sadržaja ili sa neproverenim ishodom. */
+  | 'PRODAJA_ZAUZETA';
 
 export class FiskalnaGreska extends Error {
   readonly kod: KodGreske;

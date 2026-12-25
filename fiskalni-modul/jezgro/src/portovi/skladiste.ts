@@ -15,11 +15,11 @@ export type Rezervacija = { nov: true } | { nov: false; zapisId: string; hesTela
  *   UPDATE nad verzijom n−1 (inače KONFLIKT_VERZIJE);
  * - svaka metoda je trajno upisana kad se vrati. SUBMITTING mora biti commit-ovan pre HTTP poziva,
  *   pa se transakcija nikad ne drži otvorena preko PFR poziva;
- * - `dodajTok` samo dodaje.
+ * - `dodajTok` samo dodaje; `tok` uz `sacuvaj` se upisuje u istoj transakciji kao zapis.
  */
 export interface Skladiste {
   rezervisiKljuc(kljuc: string, hesTela: string, zapisId: string): Promise<Rezervacija>;
-  sacuvaj(z: ZapisRacuna): Promise<void>;
+  sacuvaj(z: ZapisRacuna, tok?: ZapisToka[]): Promise<void>;
   procitaj(id: string): Promise<ZapisRacuna | undefined>;
   /** Zapis čiji je `kljuc` jednak zadatom (njegov `id` ne mora biti onaj iz rezervacije). */
   poKljucu(kljuc: string): Promise<ZapisRacuna | undefined>;
@@ -28,6 +28,14 @@ export interface Skladiste {
    * sam dopunjava izgubljene događaje i lanac; bez njega to radi samo `oporavi()`.
    */
   nedovrseni?(): Promise<ZapisRacuna[]>;
+  /**
+   * Neobavezno: kandidati za naknadnu proveru kod PU (razrešeni, sa više pokušaja ili otkazani posle
+   * slanja) kojima je faza dospela a nema je u dnevniku (`naknadna_15m`, `naknadna_24h`). Sme da vrati
+   * i više; bez njega jezgro čita sve razrešene zapise.
+   */
+  zaNaknadnuProveru?(sad: Date): Promise<ZapisRacuna[]>;
+  /** Neobavezno: svi zapisi porudžbine; bez njega jezgro pretražuje sve. */
+  poPorudzbini?(porudzbina: string): Promise<ZapisRacuna[]>;
   poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined>;
   poOriginalu(originalId: string): Promise<ZapisRacuna[]>;
   poLancu(lanacId: string): Promise<ZapisRacuna[]>;

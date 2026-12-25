@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type MemorijskeTajne } from '@e-most/fiskalno-jezgro/testing';
+import { MemorijskiLog, type MemorijskeTajne } from '@e-most/fiskalno-jezgro/testing';
 import { Db } from '../src/db/db.js';
 import type { RacunSaKopijomApi } from '../src/api/schemas.js';
 import type { DogadjajZaIsporuku, OutboxSink } from '../src/worker/outbox-sink.js';
@@ -39,6 +39,7 @@ let sink: SnimacSink;
 let tajne: MemorijskeTajne;
 let api: PokrenutApi;
 let worker: WorkerService;
+const log = new MemorijskiLog();
 let zatvoriWorker: () => Promise<void>;
 let t: Tenant;
 let klijent: Klijent;
@@ -50,7 +51,7 @@ beforeAll(async () => {
   sink = new SnimacSink();
   tajne = tajneZaTest() as MemorijskeTajne;
   api = await pokreniApi({ db, http: pfr, sat, tajne });
-  const w = await pokreniWorker({ db, http: pfr, sat, tajne, sink });
+  const w = await pokreniWorker({ db, http: pfr, sat, tajne, sink, log });
   worker = w.worker;
   zatvoriWorker = w.zatvori;
   t = await napraviTenanta(db, 'worker');
@@ -67,8 +68,8 @@ afterAll(async () => {
 
 const requestIdovi = (): string[] => pfr.zahteviPoPutanji('POST', '/api/v3/invoices').map((z) => z.zaglavlja.RequestId ?? '');
 /** RequestId-evi svih pokušaja zapisa sa javnim id-em (javni id je UUID servera, a RequestId pravi jezgro). */
-const requestIdoviZa = async (javniId: string): Promise<string[]> => {
-  const r = await sirovo(OWNER_URL(), t.org, (c) => c.query<{ attempt_request_ids: string[] }>('SELECT attempt_request_ids FROM receipts WHERE public_id = $1', [javniId]));
+const requestIdoviZa = async (javniId: string, org = t.org): Promise<string[]> => {
+  const r = await sirovo(OWNER_URL(), org, (c) => c.query<{ attempt_request_ids: string[] }>('SELECT attempt_request_ids FROM receipts WHERE public_id = $1', [javniId]));
   return r.rows[0]?.attempt_request_ids ?? [];
 };
 /** Slanja jednog računa; ostali računi na čekanju iz drugih testova ne smetaju. */
@@ -181,6 +182,72 @@ describe('worker: nepoznat ishod (isteklo posle slanja)', () => {
     expect(pfr.zahteviPoPutanji('GET', '/api/v3/invoices/').length).toBe(getovi);
     pfr.ponasanje = 'ok';
     expect(r.status).toBe(202);
+  });
+});
+
+describe('worker: naknadna provera i alarmi', () => {
+  const alarmi = (alarm: string, org: string) => log.zapisi.filter((z) => z.polja?.['alarm'] === alarm && z.polja['organizacija'] === org);
+  const imaPosla = async (org: string): Promise<boolean> =>
+    (await db.bezOrganizacije<{ esir_orgs_with_work: string }>('SELECT esir_orgs_with_work($1)', [sat.sad()])).some((r) => r.esir_orgs_with_work === org);
+
+  it('raniji pokušaj potpisan posle razrešenja: posle 15 min upisuje duplikat, alarm, bez drugog događaja', async () => {
+    const x = await napraviTenanta(db, 'worker-naknadno');
+    const k = new Klijent(api.url, x.testKljuc);
+    expect((await k.post('/v1/receipts', prodajaTelo(x.sandboxMesto), noviKljuc())).status).toBe(201); // keš stopa
+    await worker.obradiOrganizaciju(x.org);
+    pfr.ponasanje = 'istek_posle_slanja_nije_stiglo';
+    const r = await k.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(x.sandboxMesto), noviKljuc());
+    pfr.ponasanje = 'ok';
+    for (let i = 0; i < 2; i++) {
+      sat.napred(3 * MIN);
+      await worker.obradiOrganizaciju(x.org);
+    }
+    const [prvi, drugi] = await requestIdoviZa(r.telo.id, x.org);
+    const izdat = pfr.racuni.get(drugi as string)?.[0];
+    expect(izdat).toBeDefined();
+    await worker.obradiOrganizaciju(x.org); // isporuka događaja
+    const dogadjaji = () => sink.primljeno.filter((d) => d.organizationId === x.org).length;
+    const pre = dogadjaji();
+    expect(await imaPosla(x.org)).toBe(false);
+
+    // PFR tek sada ima račun i za prvi RequestId.
+    pfr.racuni.set(prvi as string, [{ ...izdat!, odgovor: { ...izdat!.odgovor, invoiceNumber: 'FAKE0001-FAKE0001-900' } }]);
+    sat.napred(15 * MIN);
+    expect(await imaPosla(x.org)).toBe(true);
+    const ishod = await worker.obradiOrganizaciju(x.org);
+    expect(ishod.naknadno.nadjeno).toBe(1);
+    const red = await sirovo(OWNER_URL(), x.org, (c) =>
+      c.query<{ dup: string | null; finished_at: Date | null }>(
+        `SELECT r.payload->>'duplikatOd' AS dup, f.finished_at FROM receipts r JOIN receipt_finalization f ON f.receipt_id = r.id
+          WHERE r.pfr_number = 'FAKE0001-FAKE0001-900'`,
+      ),
+    );
+    expect(red.rows[0]?.dup).toBeTruthy();
+    expect(red.rows[0]?.finished_at).toBeTruthy(); // nema šta da se dopunjava ni posle pada
+    expect(alarmi('duplikat_kod_pu', x.org)).toHaveLength(1);
+    await worker.obradiOrganizaciju(x.org);
+    expect(dogadjaji()).toBe(pre + 1); // samo racun.greska, bez drugog racun.fiskalizovan
+    expect(sink.primljeno.at(-1)?.vrsta).toBe('racun.greska');
+    expect(await imaPosla(x.org)).toBe(false);
+
+    sat.napred(24 * 60 * MIN);
+    expect(await imaPosla(x.org)).toBe(true);
+    expect((await worker.obradiOrganizaciju(x.org)).naknadno).toMatchObject({ provereno: 1, nadjeno: 0 });
+    expect(await imaPosla(x.org)).toBe(false);
+  });
+
+  it('ishod nerazrešen duže od 30 min: alarm jednom na 30 min', async () => {
+    const x = await napraviTenanta(db, 'worker-dugo');
+    const k = new Klijent(api.url, x.testKljuc);
+    await k.post('/v1/receipts', prodajaTelo(x.sandboxMesto), noviKljuc());
+    pfr.ponasanje = 'istek_posle_slanja_nije_stiglo';
+    await k.post('/v1/receipts', prodajaTelo(x.sandboxMesto), noviKljuc());
+    pfr.ponasanje = 'ok';
+    expect((await worker.obradiOrganizaciju(x.org)).nerazreseniDugo).toBe(0);
+    sat.napred(31 * MIN);
+    expect((await worker.obradiOrganizaciju(x.org)).nerazreseniDugo).toBe(1); // jedno „ne postoji“ ga još ne razrešava
+    expect((await worker.obradiOrganizaciju(x.org)).nerazreseniDugo).toBe(1);
+    expect(alarmi('reconciling_predugo', x.org)).toHaveLength(1);
   });
 });
 

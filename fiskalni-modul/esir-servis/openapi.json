@@ -42,13 +42,13 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       },
                       "order_ref": {
-                        "description": "Vaša oznaka porudžbine; podrazumevano Idempotency-Key.",
+                        "description": "Vaša oznaka porudžbine. Obavezna za live_ ključ; test_ ključ bez nje uzima Idempotency-Key.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
                       },
                       "deo": {
-                        "description": "Deo porudžbine. Obavezan za svaki sledeći račun iste vrste za isti order_ref (paket, rata); bez njega se vraća postojeći račun.",
+                        "description": "Deo porudžbine. Obavezan za svaki sledeći račun iste vrste za isti order_ref (paket, rata). Bez njega se isti sadržaj vraća kao postojeći račun, a drugi sadržaj daje 409 sale_already_recorded.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100

@@ -3,7 +3,7 @@ import type { Clock, Logger } from '@e-most/fiskalno-jezgro';
 import { CLOCK, CONFIG, DB, LOGGER, OUTBOX_SINK, POCETNI_OBILAZAK } from '../app/tokens.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db/db.js';
-import { FiscalFactory } from '../fiskal/fiscal-factory.js';
+import { FiscalFactory, type OrgFiscal } from '../fiskal/fiscal-factory.js';
 import type { OutboxSink } from './outbox-sink.js';
 
 export interface IshodObilaska {
@@ -13,18 +13,25 @@ export interface IshodObilaska {
   proveraKodPU: number;
   ponovljeno: number;
   izdato: number;
+  /** Naknadne provere kod PU (+15 min, +24 h): zatvorene, novonađeni računi i bez odgovora. */
+  naknadno: { provereno: number; nadjeno: number; nejasno: number };
+  /** Zapisi sa nepoznatim ishodom starijim od 30 min (svaki se i loguje). */
+  nerazreseniDugo: number;
   isporuceno: number;
   neuspesno: number;
 }
 
 const GRUPA_OUTBOXA = 50;
+/** Nerazrešen ishod stariji od ovoga je za alarm; isti zapis se ponavlja na svakih toliko. */
+const PRAG_NERAZRESENOG_MS = 30 * 60_000;
 
 /**
  * Pozadinski proces (ADR (c), (d)): odmah po startu pa periodično, po organizaciji
  *  0. oporavlja posle pada (`oporavi`): zaglavljene zapise i izdate bez događaja ili lanca,
  *  1. proverava kod PU zapise sa nepoznatim ishodom, ali tek posle perioda mirovanja (V-PFR ne odbacuje duplikate, E-06),
  *  2. ponavlja zapise koji sigurno nisu stigli do PFR-a, posle GET-a i sa novim RequestId-em,
- *  3. isporučuje događaje iz outbox tabele.
+ *  3. posle razrešenja (+15 min, +24 h) ponovo pita PU za sve RequestId-eve i prijavljuje predugo nerazrešene,
+ *  4. isporučuje događaje iz outbox tabele.
  * Organizacije sa poslom nalazi preko SECURITY DEFINER funkcije; dalje radi isključivo pod RLS-om te organizacije.
  */
 @Injectable()
@@ -33,6 +40,7 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
   private radi = false;
   private zaustavljen = false;
   private poslednjaProvera = new Map<string, number>();
+  private poslednjiAlarm = new Map<string, number>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -85,7 +93,8 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
 
   async obradiOrganizaciju(org: string): Promise<IshodObilaska> {
     const fiscal = this.factory.forOrg(org);
-    const ishod: IshodObilaska = { organizacija: org, oporavljeno: 0, proveraKodPU: 0, ponovljeno: 0, izdato: 0, isporuceno: 0, neuspesno: 0 };
+    const ishod: IshodObilaska = { organizacija: org, oporavljeno: 0, proveraKodPU: 0, ponovljeno: 0, izdato: 0,
+      naknadno: { provereno: 0, nadjeno: 0, nejasno: 0 }, nerazreseniDugo: 0, isporuceno: 0, neuspesno: 0 };
     const sad = this.sat.sad().getTime();
 
     // 0. Oporavak posle pada (prekinuta slanja, izdati bez događaja).
@@ -112,11 +121,29 @@ export class WorkerService implements OnModuleInit, OnApplicationShutdown {
     ishod.ponovljeno = ob.pokusano;
     ishod.izdato = ob.izdato;
 
-    // 3. Isporuka događaja.
+    // 3. Raniji pokušaj je mogao da bude potpisan i posle razrešenja (nalaz 2).
+    ishod.naknadno = await fiscal.service.naknadnaProvera();
+    ishod.nerazreseniDugo = await this.upozoriNaNerazresene(fiscal, org, sad);
+
+    // 4. Isporuka događaja.
     const o = await this.isporuci(org);
     ishod.isporuceno = o.isporuceno;
     ishod.neuspesno = o.neuspesno;
     return ishod;
+  }
+
+  /** RECONCILING (i nepoznat ishod) stariji od 30 min od poslednjeg slanja. */
+  private async upozoriNaNerazresene(fiscal: OrgFiscal, org: string, sad: number): Promise<number> {
+    let broj = 0;
+    for (const z of await fiscal.skladiste.uStanju(['OUTCOME_UNKNOWN', 'RECONCILING'])) {
+      const od = (z.pokusajiSlanja?.at(-1)?.pocetak ?? z.kreiran).getTime();
+      if (sad - od < PRAG_NERAZRESENOG_MS) continue;
+      broj++;
+      if (sad - (this.poslednjiAlarm.get(z.id) ?? 0) < PRAG_NERAZRESENOG_MS) continue;
+      this.poslednjiAlarm.set(z.id, sad);
+      this.log.error('fiskal: alarm', { alarm: 'reconciling_predugo', zapis: z.id, organizacija: org, minuta: Math.floor((sad - od) / 60_000) });
+    }
+    return broj;
   }
 
   /** Događaji se zaključavaju sa SKIP LOCKED, pa više workera ne isporučuje isti događaj. */

@@ -121,6 +121,10 @@ export class ReceiptsService {
     if (!mesta.some((m) => m.mesto.id === b.sales_point_id)) {
       throw new ApiProblem(404, 'sales_point_not_found', 'Prodajno mesto ne postoji za ovaj ključ (test_ ključ vidi samo sandbox, live_ samo produkciju).');
     }
+    // Bez prave porudžbine ista prodaja pod novim Idempotency-Key bila bi drugi račun.
+    if (auth.okruzenje === 'live' && !b.order_ref?.trim()) {
+      throw new ApiProblem(422, 'order_ref_required', 'Za live_ ključ je obavezan order_ref: ista porudžbina ne sme dobiti drugi račun.');
+    }
     zahtevJezgra(b, kljuc, b.sales_point_id, this.sat.sad(), idemKljuc); // samo provera iznosa; baca ApiProblem
     const vrsta = b.type === 'proforma' ? 'Proforma' : b.type === 'advance' ? 'Advance' : 'Normal';
     return async (vreme) => ({ glavni: await svc.izdaj(zahtevJezgra(b, kljuc, b.sales_point_id, vreme, idemKljuc), { vrsta }) });

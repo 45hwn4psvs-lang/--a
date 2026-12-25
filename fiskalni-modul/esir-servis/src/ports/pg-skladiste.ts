@@ -68,7 +68,7 @@ export class PgSkladiste implements Skladiste {
     });
   }
 
-  async sacuvaj(z: ZapisRacuna): Promise<void> {
+  async sacuvaj(z: ZapisRacuna, tok: ZapisToka[] = []): Promise<void> {
     const payload = JSON.stringify(kodiraj(z));
     const rezultat = z.rezultat;
     try {
@@ -87,6 +87,7 @@ export class PgSkladiste implements Skladiste {
               z.pokusaji, z.sledeciPokusaj ?? null, rezultat?.sdcDateTime ?? null, z.verzija, payload, z.kreiran, z.azuriran,
             ],
           );
+          for (const t of tok) await this.upisiTok(tx, t);
           return;
         }
         const r = await tx.query(
@@ -104,6 +105,7 @@ export class PgSkladiste implements Skladiste {
         if (r.rowCount !== 1) {
           throw new FiskalnaGreska('KONFLIKT_VERZIJE', `Zapis ${z.id}: verzija ${z.verzija} nema prethodnu verziju u bazi.`);
         }
+        for (const t of tok) await this.upisiTok(tx, t);
       });
     } catch (e) {
       const g = greska(e);
@@ -201,6 +203,20 @@ export class PgSkladiste implements Skladiste {
     );
   }
 
+  poPorudzbini(porudzbina: string): Promise<ZapisRacuna[]> {
+    return this.citaj('SELECT payload FROM receipts WHERE order_ref = $1 ORDER BY created_at, id', [porudzbina]);
+  }
+
+  /** Dospele naknadne provere kod PU; uslov je isti kao u `esir_orgs_with_work` (migracija 0007). */
+  zaNaknadnuProveru(sad: Date): Promise<ZapisRacuna[]> {
+    return this.citaj(
+      `SELECT r.payload FROM receipts r
+        WHERE esir_late_check_candidate(r.state, r.attempts, r.payload) AND esir_late_check_due(r.organization_id, r.id, r.updated_at, $1)
+        ORDER BY r.updated_at, r.id`,
+      [sad],
+    );
+  }
+
   async poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined> {
     return (await this.citaj('SELECT payload FROM receipts WHERE pfr_number = $1', [pfrBroj]))[0];
   }
@@ -232,14 +248,16 @@ export class PgSkladiste implements Skladiste {
     return { zapisi: svi.slice(stranica.od, stranica.od + stranica.broj), ukupno: svi.length };
   }
 
-  async dodajTok(t: ZapisToka): Promise<void> {
-    await this.u((tx) =>
-      tx.query(
-        `INSERT INTO receipt_events (organization_id, receipt_id, at, event, from_state, to_state, detail)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [this.organizationId, t.zapisId, t.vreme, t.dogadjaj, t.izStanja ?? null, t.uStanje ?? null, t.detalj ?? null],
-      ),
+  private async upisiTok(tx: Tx, t: ZapisToka): Promise<void> {
+    await tx.query(
+      `INSERT INTO receipt_events (organization_id, receipt_id, at, event, from_state, to_state, detail)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [this.organizationId, t.zapisId, t.vreme, t.dogadjaj, t.izStanja ?? null, t.uStanje ?? null, t.detalj ?? null],
     );
+  }
+
+  async dodajTok(t: ZapisToka): Promise<void> {
+    await this.u((tx) => this.upisiTok(tx, t));
   }
 
   async tok(zapisId: string): Promise<ZapisToka[]> {

@@ -24,7 +24,7 @@ export class MemorijskoSkladiste implements Skladiste {
     return { nov: true };
   }
 
-  async sacuvaj(z: ZapisRacuna): Promise<void> {
+  async sacuvaj(z: ZapisRacuna, tok: ZapisToka[] = []): Promise<void> {
     const stari = this.zapisi.get(z.id);
     const ocekivana = stari ? stari.verzija + 1 : 1;
     if (z.verzija !== ocekivana) {
@@ -34,6 +34,7 @@ export class MemorijskoSkladiste implements Skladiste {
       throw new FiskalnaGreska('NEPROMENLJIV_ZAPIS', `Zapis ${z.id} već ima PFR broj.`);
     }
     this.zapisi.set(z.id, kopija(z));
+    this.dnevnik.push(...kopija(tok));
   }
 
   async procitaj(id: string): Promise<ZapisRacuna | undefined> {
@@ -44,7 +45,7 @@ export class MemorijskoSkladiste implements Skladiste {
   async poKljucu(kljuc: string): Promise<ZapisRacuna | undefined> {
     const r = this.kljucevi.get(kljuc);
     const z = r && (await this.procitaj(r.zapisId));
-    if (z) return z;
+    if (z?.kljuc === kljuc) return z;
     for (const x of this.zapisi.values()) if (x.kljuc === kljuc) return kopija(x);
     return undefined;
   }
@@ -52,6 +53,10 @@ export class MemorijskoSkladiste implements Skladiste {
   async nedovrseni(): Promise<ZapisRacuna[]> {
     const dovrseni = new Set(this.dnevnik.filter((t) => t.dogadjaj === 'dovrsen').map((t) => t.zapisId));
     return [...this.zapisi.values()].filter((z) => z.stanje === 'FISCALIZED' && !dovrseni.has(z.id)).map(kopija);
+  }
+
+  async poPorudzbini(porudzbina: string): Promise<ZapisRacuna[]> {
+    return kopija([...this.zapisi.values()].filter((z) => z.porudzbina === porudzbina));
   }
 
   async poPfrBroju(pfrBroj: string): Promise<ZapisRacuna | undefined> {

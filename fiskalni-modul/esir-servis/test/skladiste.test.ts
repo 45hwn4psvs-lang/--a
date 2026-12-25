@@ -147,6 +147,37 @@ describe('Skladiste nad PostgreSQL-om', () => {
     expect(await skladiste.stope(t.sandboxMesto)).toEqual(stope);
   });
 
+  it('sacuvaj sa dnevnikom je jedna transakcija', async () => {
+    const z = zapis();
+    const tok = [{ zapisId: z.id, vreme: z.kreiran, dogadjaj: 'duplikat' }];
+    await skladiste.sacuvaj(z, tok);
+    expect((await skladiste.tok(z.id)).map((x) => x.dogadjaj)).toEqual(['duplikat']);
+    await expect(skladiste.sacuvaj(z, tok)).rejects.toThrow(/KONFLIKT_VERZIJE|već postoji/);
+    expect(await skladiste.tok(z.id)).toHaveLength(1);
+  });
+
+  it('po porudžbini i kandidati za naknadnu proveru', async () => {
+    const sad = new Date('2026-12-25T10:00:00Z');
+    const posle = (ms: number) => new Date(sad.getTime() + ms);
+    const p = { porudzbina: `POR-${randomUUID()}`, kreiran: sad, azuriran: sad };
+    const vise = zapis({ ...p, stanje: 'REJECTED', pokusaji: 2 });
+    const posle403 = zapis({ ...p, stanje: 'REJECTED', pokusaji: 1, pokusajiSlanja: [{ broj: 1, requestId: 'r403', pocetak: sad, rokMs: 1, proveriPreNovog: true }] });
+    const otkazan = zapis({ ...p, stanje: 'OTKAZAN', pokusaji: 1 });
+    const jedan = zapis({ ...p, stanje: 'REJECTED', pokusaji: 1 });
+    const duplikat = zapis({ ...p, stanje: 'REJECTED', pokusaji: 2, duplikatOd: vise.id });
+    for (const z of [vise, posle403, otkazan, jedan, duplikat]) await skladiste.sacuvaj(z);
+    expect((await skladiste.poPorudzbini(p.porudzbina)).map((z) => z.id).sort()).toEqual([vise, posle403, otkazan, jedan, duplikat].map((z) => z.id).sort());
+    const kandidati = async (t: Date) => (await skladiste.zaNaknadnuProveru(t)).filter((z) => z.porudzbina === p.porudzbina).map((z) => z.id).sort();
+    const ocekivani = [vise, posle403, otkazan].map((z) => z.id).sort();
+    expect(await kandidati(posle(14 * 60_000))).toEqual([]);
+    expect(await kandidati(posle(15 * 60_000))).toEqual(ocekivani);
+    for (const id of ocekivani) await skladiste.dodajTok({ zapisId: id, vreme: posle(15 * 60_000), dogadjaj: 'naknadna_15m' });
+    expect(await kandidati(posle(23 * 3_600_000))).toEqual([]);
+    expect(await kandidati(posle(24 * 3_600_000))).toEqual(ocekivani);
+    for (const id of ocekivani) await skladiste.dodajTok({ zapisId: id, vreme: posle(24 * 3_600_000), dogadjaj: 'naknadna_24h' });
+    expect(await kandidati(posle(48 * 3_600_000))).toEqual([]);
+  });
+
   it('PFR broj je jedinstven u organizaciji', async () => {
     const rezultat = (broj: string) => ({
       pfrBroj: broj,

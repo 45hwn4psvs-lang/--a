@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { FiskalnaGreska } from '../domen/greske.js';
+import type { IdentitetPfr } from '../domen/zapis.js';
 import type { EmostMesto, FiskalnoMesto } from '../domen/fiskalno-mesto.js';
 import type { PoreskeStope } from '../domen/tipovi.js';
 import type { ZahtevZaRacun } from '../domen/zahtev.js';
@@ -45,7 +47,8 @@ export class TaxCoreProvider implements FiscalProvider {
   }
 
   private konektor(mesto: EmostMesto): PfrConnector {
-    const kljuc = `${mesto.organizationId ?? ''}:${mesto.id}`;
+    // Adresa i sertifikat su u ključu: posle izmene mesta ne sme da ostane konektor sa starim.
+    const kljuc = JSON.stringify([mesto.organizationId ?? '', mesto.id, mesto.vpfrUrl, mesto.sertifikatRef]);
     const postojeci = this.konektori.get(kljuc);
     if (postojeci) return postojeci;
     const k = this.o.konektor
@@ -87,6 +90,19 @@ export class TaxCoreProvider implements FiscalProvider {
 
   async proveri(mesto: FiskalnoMesto, requestId: string): Promise<IshodProvere> {
     return this.konektor(samoEmost(mesto)).getInvoice(requestId);
+  }
+
+  async identitet(mesto: FiskalnoMesto): Promise<IdentitetPfr> {
+    const m = samoEmost(mesto);
+    const i: IdentitetPfr = { url: m.vpfrUrl.replace(/\/$/, '') };
+    if (m.jid) i.uid = m.jid;
+    try {
+      const t = await this.o.tajne.procitaj(m.sertifikatRef);
+      i.sertifikat = createHash('sha256').update(t.pfx).digest('hex');
+    } catch {
+      // Bez tajni ionako nema slanja.
+    }
+    return i;
   }
 
   async proveriVezu(mesto: FiskalnoMesto): Promise<StanjeVeze> {

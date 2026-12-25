@@ -2,7 +2,7 @@
 import type { FiskalnoMesto } from '../domen/fiskalno-mesto.js';
 import type { Transakcija, VrstaRacuna } from '../domen/tipovi.js';
 import type { ZahtevZaRacun } from '../domen/zahtev.js';
-import type { ZapisRacuna } from '../domen/zapis.js';
+import type { IdentitetPfr, PokusajSlanja, ZapisRacuna } from '../domen/zapis.js';
 import type { RezultatPFR } from '../pfr/pfr-connector.js';
 import { hesTela, kanonskiJson } from './idempotentnost.js';
 
@@ -23,9 +23,27 @@ export function krajSlanja(z: ZapisRacuna): number | undefined {
   return z.pokusaji > 0 && !z.nePostojiOd ? z.azuriran.getTime() : undefined;
 }
 
-export function sviRequestIdovi(z: ZapisRacuna): string[] {
-  const svi = (z.pokusajiSlanja ?? []).map((p) => p.requestId);
-  return svi.length ? [...new Set(svi)] : [z.requestId];
+/** Pokušaji za GET; stariji zapis bez liste ima samo poslednji RequestId. */
+export function pokusajiZaProveru(z: ZapisRacuna): Pick<PokusajSlanja, 'requestId' | 'identitet' | 'klasa' | 'proveriPreNovog'>[] {
+  return z.pokusajiSlanja?.length ? z.pokusajiSlanja : [{ requestId: z.requestId }];
+}
+
+export function istiIdentitet(poslato: IdentitetPfr | undefined, sada: IdentitetPfr | undefined): boolean {
+  if (!poslato) return true;
+  return poslato.uid === sada?.uid && poslato.url === sada?.url && (poslato.sertifikat === undefined || poslato.sertifikat === sada?.sertifikat);
+}
+
+/** Zahtev sigurno nije stigao do PFR-a (veza, TLS ili adresa): posle ispravke podešavanja ne koči ponavljanje. */
+export const sigurnoNijeStiglo = (p: Pick<PokusajSlanja, 'klasa' | 'proveriPreNovog'>): boolean =>
+  p.klasa === 'NIJE_POSLATO' || (p.klasa === 'SERTIFIKAT' && !p.proveriPreNovog);
+
+/**
+ * Razrešen zapis čiji raniji pokušaj PFR još može da potpiše (ili je već potpisao): posle razrešenja se
+ * svi RequestId-evi proveravaju ponovo.
+ */
+export function trebaNaknadnuProveru(z: ZapisRacuna): boolean {
+  if (z.duplikatOd !== undefined || !(z.stanje === 'FISCALIZED' || oslobodjen(z))) return false;
+  return z.pokusaji > 1 || (z.stanje === 'OTKAZAN' && z.pokusaji > 0) || (z.pokusajiSlanja ?? []).some((p) => p.proveriPreNovog);
 }
 
 /**
@@ -39,8 +57,11 @@ export function kljucProdaje(
 ): string | undefined {
   if (d.vrsta === 'Copy' || d.vrsta === 'Proforma' || !zahtev.porudzbina) return undefined;
   // Refundacije avansa (pri zatvaranju i povraćaj kupcu) nemaju original i dele isti ključ: isti novac.
+  // Prodavnica nije u njemu: povraćaj i zatvaranje ne moraju doći iz iste (uvezen lanac, drugi kanal).
+  const povracajAvansa = d.vrsta === 'Advance' && d.transakcija === 'Refund' && d.originalId === undefined;
   const izvor = d.transakcija === 'Refund' ? (d.originalId ?? null) : null;
-  return `prodaja:${hesTela([organizationId, zahtev.prodavnica, zahtev.porudzbina, d.vrsta, d.transakcija, izvor, zahtev.deo ?? ''])}`;
+  const prodavnica = povracajAvansa ? null : zahtev.prodavnica;
+  return `prodaja:${hesTela([organizationId, prodavnica, zahtev.porudzbina, d.vrsta, d.transakcija, izvor, zahtev.deo ?? ''])}`;
 }
 
 /** Da li dva zahteva opisuju istu robu i iznos (ponovljen zahtev pod novim ključem). */
@@ -58,9 +79,11 @@ const SLOVO_VRSTE: Partial<Record<VrstaRacuna, string[]>> = {
 };
 const SLOVO_TRANSAKCIJE: Record<Transakcija, string[]> = { Sale: ['П', 'S'], Refund: ['Р', 'R'] };
 
-/** Za račun nađen kod PU: razlog zbog kog ga ne smemo prihvatiti kao svoj, ili `undefined`. */
+/**
+ * Za račun nađen kod PU: razlog zbog kog ga ne smemo prihvatiti kao svoj, ili `undefined`. Razlika samo
+ * u iznosu nije razlog: račun postoji, prihvata se uz `neslaganje_iznosa` (kao direktan odgovor).
+ */
 export function zastoNijeNas(z: ZapisRacuna, mesto: FiskalnoMesto, r: RezultatPFR): string | undefined {
-  if (z.ukupno !== undefined && r.ukupno !== z.ukupno) return 'iznos se ne poklapa';
   if (mesto.sistem !== 'emost') return undefined;
   // Kod V-PFR-a `signedBy` je UID V-PFR-a, a `requestedBy` naš (R-059).
   if (mesto.jid && r.requestedBy !== mesto.jid && r.signedBy !== mesto.jid) return 'UID se ne poklapa';

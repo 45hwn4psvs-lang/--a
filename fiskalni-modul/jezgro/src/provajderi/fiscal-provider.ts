@@ -1,6 +1,7 @@
 import type { FiskalnoMesto } from '../domen/fiskalno-mesto.js';
 import type { PoreskeStope, RazlogZaPregled } from '../domen/tipovi.js';
 import type { ZahtevZaRacun } from '../domen/zahtev.js';
+import type { IdentitetPfr } from '../domen/zapis.js';
 import type { IshodPoziva, IshodProvere } from '../pfr/pfr-connector.js';
 import type { OpcijeSastavljanja, PripremljenRacun, Tabele } from '../racun/sastavljanje.js';
 
@@ -27,4 +28,6 @@ export interface FiscalProvider {
   izdaj(mesto: FiskalnoMesto, racun: PripremljenRacun, requestId: string, zahtev: ZahtevZaRacun): Promise<IshodPoziva>;
   proveri(mesto: FiskalnoMesto, requestId: string): Promise<IshodProvere>;
   proveriVezu(mesto: FiskalnoMesto): Promise<StanjeVeze>;
+  /** Neobavezno: identitet koji se pamti uz svaki pokušaj; GET ide samo pod istim. */
+  identitet?(mesto: FiskalnoMesto): Promise<IdentitetPfr>;
 }

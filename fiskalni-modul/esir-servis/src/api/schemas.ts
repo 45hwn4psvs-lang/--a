@@ -36,13 +36,13 @@ const referenca = z.strictObject({
 const prodaja = z.strictObject({
   type: z.enum(TIPOVI_PRODAJE),
   sales_point_id: z.uuid(),
-  order_ref: z.string().min(1).max(100).optional().describe('Vaša oznaka porudžbine; podrazumevano Idempotency-Key.'),
+  order_ref: z.string().min(1).max(100).optional().describe('Vaša oznaka porudžbine. Obavezna za live_ ključ; test_ ključ bez nje uzima Idempotency-Key.'),
   deo: z
     .string()
     .min(1)
     .max(100)
     .optional()
-    .describe('Deo porudžbine. Obavezan za svaki sledeći račun iste vrste za isti order_ref (paket, rata); bez njega se vraća postojeći račun.'),
+    .describe('Deo porudžbine. Obavezan za svaki sledeći račun iste vrste za isti order_ref (paket, rata). Bez njega se isti sadržaj vraća kao postojeći račun, a drugi sadržaj daje 409 sale_already_recorded.'),
   channel: z.enum(['web', 'pos', 'b2b', 'manual']).default('manual'),
   location: z.string().min(1).max(100).optional(),
   cashier: z.string().min(1).max(100),

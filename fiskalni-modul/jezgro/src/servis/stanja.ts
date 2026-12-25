@@ -2,7 +2,7 @@ import { FiskalnaGreska } from '../domen/greske.js';
 import type { RazlogZaPregled, StanjeObrade } from '../domen/tipovi.js';
 import type { ZapisRacuna, ZapisToka } from '../domen/zapis.js';
 
-/** Dozvoljeni prelazi (PR 4). FISCALIZED i REJECTED su krajnja stanja; OTKAZAN skoro. */
+/** Dozvoljeni prelazi (PR 4). FISCALIZED je krajnje stanje; REJECTED i OTKAZAN skoro. */
 const PRELAZI: Record<StanjeObrade, readonly StanjeObrade[]> = {
   RECEIVED: ['SUBMITTING', 'ZA_PREGLED', 'OTKAZAN'],
   SUBMITTING: ['FISCALIZED', 'REJECTED', 'NOT_FISCALIZED', 'OUTCOME_UNKNOWN'],
@@ -13,7 +13,8 @@ const PRELAZI: Record<StanjeObrade, readonly StanjeObrade[]> = {
   // Zaustavljeno pre PFR-a: posle ispravke podešavanja isti ključ sme ponovo kroz pripremu.
   ZA_PREGLED: ['RECEIVED', 'OTKAZAN'],
   FISCALIZED: [],
-  REJECTED: [],
+  // Samo ako se ipak nađe račun kod PU (401/403 posle potpisa, kasni odgovor).
+  REJECTED: ['RECONCILING'],
   // Samo ako odgovor na slanje stigne posle otkazivanja: račun postoji i mora u žurnal.
   OTKAZAN: ['FISCALIZED'],
 };

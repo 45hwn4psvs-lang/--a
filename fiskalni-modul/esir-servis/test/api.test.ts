@@ -33,6 +33,9 @@ afterAll(async () => {
   await db.zatvori();
 });
 
+/** Prodaja na produkciji: live_ ključ traži order_ref, svaka je nova porudžbina. */
+const ziva = (p: Record<string, unknown> = {}): Record<string, unknown> => prodajaTelo(t.produkcijaMesto, { order_ref: noviKljuc(), ...p });
+
 describe('autentifikacija', () => {
   it('bez ključa, sa neispravnim ključem i sa opozvanim ključem je 401', async () => {
     const bez = await new Klijent(sandboxApi.url).get('/v1/status');
@@ -103,7 +106,7 @@ describe('test_ i live_ ključevi', () => {
 
   it('produkcijsko mesto bez rešenja PU je zaključano: račun ne ide PFR-u i čeka pregled', async () => {
     const postovaPre = pfr.brojPostova;
-    const r = await live.post<{ error: { code: string; details: { receipt: RacunSaKopijomApi } } }>('/v1/receipts', prodajaTelo(t.produkcijaMesto), noviKljuc());
+    const r = await live.post<{ error: { code: string; details: { receipt: RacunSaKopijomApi } } }>('/v1/receipts', ziva(), noviKljuc());
     expect(r.status).toBe(422);
     expect(r.telo.error.code).toBe('receipt_needs_review');
     expect(r.telo.error.details.receipt.reasons.map((x) => x.code)).toContain('mesto_zakljucano');
@@ -112,10 +115,35 @@ describe('test_ i live_ ključevi', () => {
   });
 });
 
+describe('order_ref i ključ prodaje', () => {
+  it('live_ ključ bez order_ref je 422 i ne troši Idempotency-Key', async () => {
+    const kljuc = noviKljuc();
+    const pre = pfr.brojPostova;
+    const bez = await liveOdobren.post('/v1/receipts', prodajaTelo(t.produkcijaMesto), kljuc);
+    expect([bez.status, bez.telo]).toMatchObject([422, { error: { code: 'order_ref_required' } }]);
+    expect(pfr.brojPostova).toBe(pre);
+    expect((await liveOdobren.post('/v1/receipts', ziva(), kljuc)).status).toBe(201);
+  });
+
+  it('ista porudžbina sa drugim sadržajem je 409 sale_already_recorded; sa `deo` je nov račun', async () => {
+    const order_ref = noviKljuc();
+    const prvi = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva({ order_ref }), noviKljuc());
+    const pre = pfr.brojPostova;
+    const ponovo = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva({ order_ref }), noviKljuc());
+    expect([ponovo.status, ponovo.telo.id]).toEqual([200, prvi.telo.id]);
+    const drugo = { order_ref, items: [{ name: 'Lepak kom', quantity: '1', unit_price: '1200.00', tax_category: 'S20' }], payments: [{ method: 'card', amount: '1200.00' }] };
+    const kljuc = noviKljuc();
+    const zauzeto = await liveOdobren.post('/v1/receipts', ziva(drugo), kljuc);
+    expect([zauzeto.status, zauzeto.telo]).toMatchObject([409, { error: { code: 'sale_already_recorded' } }]);
+    expect(pfr.brojPostova).toBe(pre);
+    expect((await liveOdobren.post('/v1/receipts', ziva({ ...drugo, deo: 'dopuna' }), noviKljuc())).status).toBe(201);
+  });
+});
+
 describe('vrste dokumenata (produkcija sa rešenjem PU, lažni PFR)', () => {
   it('normal, proforma i advance idu kao svoje vrste', async () => {
     for (const [tip, fiskalna] of [['normal', 'Normal'], ['proforma', 'Proforma'], ['advance', 'Advance']] as const) {
-      const r = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.produkcijaMesto, { type: tip }), noviKljuc());
+      const r = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva({ type: tip }), noviKljuc());
       expect(r.status, tip).toBe(201);
       expect(r.telo).toMatchObject({ type: tip, fiscal_type: fiskalna, environment: 'production', transaction: 'sale', status: 'issued' });
       expect(r.telo.invoice_number).toMatch(/^FAKE0001-/);
@@ -124,7 +152,7 @@ describe('vrste dokumenata (produkcija sa rešenjem PU, lažni PFR)', () => {
   });
 
   it('copy: kopija izdatog računa sa referencom na original', async () => {
-    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.produkcijaMesto), noviKljuc());
+    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva(), noviKljuc());
     const kopija = await liveOdobren.post<RacunSaKopijomApi>(
       '/v1/receipts',
       { type: 'copy', reference: { original_invoice_number: original.telo.invoice_number } },
@@ -144,7 +172,7 @@ describe('vrste dokumenata (produkcija sa rešenjem PU, lažni PFR)', () => {
   });
 
   it('refund sa referencom na original: cela refundacija, kod gotovine uz kopiju', async () => {
-    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', gotovinskaProdaja(t.produkcijaMesto), noviKljuc());
+    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', gotovinskaProdaja(t.produkcijaMesto, { order_ref: noviKljuc() }), noviKljuc());
     const r = await liveOdobren.post<RacunSaKopijomApi>(
       '/v1/receipts',
       { type: 'refund', reference: { original_invoice_number: original.telo.invoice_number }, buyer: { id: '10:123456789' } },
@@ -165,7 +193,7 @@ describe('vrste dokumenata (produkcija sa rešenjem PU, lažni PFR)', () => {
   });
 
   it('delimična refundacija po stavkama i zaštita od refundacije preko originala', async () => {
-    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.produkcijaMesto), noviKljuc());
+    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva(), noviKljuc());
     const ref = { original_invoice_number: original.telo.invoice_number };
     const buyer = { id: '10:123456789' };
     const prva = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', { type: 'refund', reference: ref, buyer, items: [{ index: 0, quantity: '1' }] }, noviKljuc());
@@ -178,7 +206,7 @@ describe('vrste dokumenata (produkcija sa rešenjem PU, lažni PFR)', () => {
   });
 
   it('refund traži kupca, a nepoznat original je 404', async () => {
-    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', prodajaTelo(t.produkcijaMesto), noviKljuc());
+    const original = await liveOdobren.post<RacunSaKopijomApi>('/v1/receipts', ziva(), noviKljuc());
     const bezKupca = await liveOdobren.post('/v1/receipts', { type: 'refund', reference: { original_invoice_number: original.telo.invoice_number } }, noviKljuc());
     expect(bezKupca.status).toBe(422);
     expect(bezKupca.telo).toMatchObject({ error: { code: 'validation_failed' } });
