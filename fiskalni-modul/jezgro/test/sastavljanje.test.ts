@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sastaviRacun, porezIzBruto, type Tabele } from '../src/racun/sastavljanje.js';
+import { sastaviRacun, porezIzBruto, poreziPoOznaci, type Tabele } from '../src/racun/sastavljanje.js';
 import { rasporediPopust } from '../src/racun/popust.js';
 import { proveriKupca } from '../src/racun/kupac.js';
 import { para, parseDinari } from '../src/domen/novac.js';
@@ -113,5 +113,27 @@ describe('cena bez popusta ostaje kakva je zadata (sandbox U-02)', () => {
     expect(r.racun.stavke).toHaveLength(1);
     expect(r.racun.stavke[0]!.cena).toBe(parseDinari('99.99'));
     expect(r.racun.stavke[0]!.ukupno).toBe(parseDinari('33.30'));
+  });
+});
+
+describe('porez po oznaci kao V-PFR (sandbox 2026-12-25)', () => {
+  const Ж = { oznaka: 'Ж', stopa: 1900 } as never;
+  const F = { oznaka: 'F', stopa: 1100 } as never;
+  const A = { oznaka: 'A', stopa: 1000 } as never;
+  const porez = (st: { ukupno: string; stopa: never }[]) =>
+    poreziPoOznaci(st.map((s) => ({ ukupno: parseDinari(s.ukupno), stopa: s.stopa })))[0]!.porez;
+  it('50,00 po 11 % → 4,96 (4,9550 pa 2 decimale), ne 4,95', () => expect(porez([{ ukupno: '50.00', stopa: F }])).toBe(parseDinari('4.96')));
+  it('1.600,00 po 10 % → 145,45', () => expect(porez([{ ukupno: '1600.00', stopa: A }])).toBe(parseDinari('145.45')));
+  it('475,03 i 475,95 po 19 % → 75,85 i 75,99', () => {
+    expect(porez([{ ukupno: '475.03', stopa: Ж }])).toBe(parseDinari('75.85'));
+    expect(porez([{ ukupno: '475.95', stopa: Ж }])).toBe(parseDinari('75.99'));
+  });
+  it('1490 + 1490 + 350 i 2 × 1490 + 350 po 19 % → 531,68', () => {
+    expect(porez([{ ukupno: '1490.00', stopa: Ж }, { ukupno: '1490.00', stopa: Ж }, { ukupno: '350.00', stopa: Ж }])).toBe(parseDinari('531.68'));
+    expect(porez([{ ukupno: '2980.00', stopa: Ж }, { ukupno: '350.00', stopa: Ж }])).toBe(parseDinari('531.68'));
+  });
+  it('14.500,00 po 19 % → 2.315,13; 2 × 1.200 → 383,19', () => {
+    expect(porez([{ ukupno: '14500.00', stopa: Ж }])).toBe(parseDinari('2315.13'));
+    expect(porez([{ ukupno: '2400.00', stopa: Ж }])).toBe(parseDinari('383.19'));
   });
 });

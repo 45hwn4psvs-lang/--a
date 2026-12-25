@@ -91,16 +91,24 @@ export function porezIzBruto(bruto: Para, stopa: number): Para {
   return izBigInt(podeliZaokruzi(BigInt(bruto) * BigInt(stopa), 10000n + BigInt(stopa)));
 }
 
+/**
+ * Porez po oznaci kao što ga računa V-PFR (sandbox 2026-12-25, 22 računa, dokazi E-09):
+ * po stavci porez = ukupno × stopa / (100% + stopa) zaokružen na 4 decimale (half-up),
+ * zbir po oznaci, pa zaokruženje na 2 decimale. `taxItems.amount` u odgovoru PFR-a ima 4 decimale.
+ * Primer: 1490 + 1490 + 350 po 19 % → 531,6808; 2 × 1490 + 350 → 531,6807; 50,00 po 11 % → 4,9550 → 4,96.
+ */
 export function poreziPoOznaci(stavke: { ukupno: Para; stopa: PoreskaStopa }[]): PorezPoOznaci[] {
-  const grupe = new Map<string, { stopa: number; bruto: bigint }>();
+  const grupe = new Map<string, { stopa: number; bruto: bigint; porez4: bigint }>();
   for (const s of stavke) {
-    const g = grupe.get(s.stopa.oznaka) ?? { stopa: s.stopa.stopa, bruto: 0n };
+    const g = grupe.get(s.stopa.oznaka) ?? { stopa: s.stopa.stopa, bruto: 0n, porez4: 0n };
     g.bruto += BigInt(s.ukupno);
+    // pare × 100 = jedinice od 0,0001 dinara
+    g.porez4 += podeliZaokruzi(BigInt(s.ukupno) * 100n * BigInt(s.stopa.stopa), 10000n + BigInt(s.stopa.stopa));
     grupe.set(s.stopa.oznaka, g);
   }
   return [...grupe.entries()].map(([oznaka, g]) => {
     const bruto = izBigInt(g.bruto);
-    const porez = porezIzBruto(bruto, g.stopa);
+    const porez = izBigInt(podeliZaokruzi(g.porez4, 100n));
     return { oznaka, stopa: g.stopa, osnovica: oduzmi(bruto, porez), porez };
   });
 }
